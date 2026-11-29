@@ -6,11 +6,22 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Changed
+- Second ban phase (Ranked 5s and Clash ban again after three picks each):
+  once the enemy already has a champion in your lane, the ban card stops
+  suggesting champions of your lane (that ban would be wasted) and suggests
+  the strongest champions of the positions the enemy still has to fill,
+  saying which one. Checked against a real Ranked 5s champ select (30/11).
+
 ### Fixed
 - Ranked 5s (queue 710, five-stacks on weekend nights) and Swiftplay (480)
   games were hidden from History. Ranked 5s now counts as ranked in History
   and "My champions", and its whole season is downloaded like Solo/Duo, Flex
   and Clash. Team mode and the post-game coach already handled it.
+- "Your turn to ban / pick" (voice and Windows notice) went off for any turn
+  of yours still to come, not the one in progress: at the start of champ
+  select it said "ban" and "pick" at once, then stayed quiet on your real
+  turns. Now it speaks when your turn actually starts.
 
 ## [0.6.9] — 2026-11-24
 

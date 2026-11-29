@@ -1579,7 +1579,8 @@
     "badMatchups": "Unfavorable matchups",
     "banEnemyMain": "Enemy main{{name}}: {{k}}k mastery",
     "banPersonal": "You lose {{wr}}% vs them in {{role}} ({{games}}g)",
-    "banGlobal": "S-tier in {{role}} ({{wr}}% global)"
+    "banGlobal": "S-tier in {{role}} ({{wr}}% global)",
+    "banOpenRole": "Enemy still needs {{role}}: among the strongest there ({{wr}}%)"
   },
   "runeTrees": {
     "Precision": "Precision",
@@ -2039,6 +2040,7 @@
     "banWhy": {
       "personal": "You lose a lot against them: {{lost}} of {{games}} games.",
       "global": "Very strong right now: wins {{wr}} of every 100 games.",
+      "openRole": "The enemy still needs {{role}}, and this is among the strongest there: wins {{wr}} of every 100 games.",
       "scout": "An enemy plays it a lot. Take it away."
     },
     "why": {

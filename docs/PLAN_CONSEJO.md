@@ -302,6 +302,28 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
     ver CHANGELOG y la nota de "Medir el coach…"). Servidor 2026-11-25.1;
     firma idéntica al .sig; instalador 6 872 504 bytes descarga bien; /health
     y una llamada a Riot por el servidor responden bien.
+  - **30/11 (sin publicar):** vista una selección real de Ranked 5s (cola
+    710, 5 en la sala; forma sin nombres en
+    `D:\Claude\draftboard\lcu-muestras\`): bans 3+3, picks 3+3, bans 2+2
+    (empieza el rival), picks 2+2. Arreglado: el aviso "te toca" saltaba por
+    turnos futuros (al empezar decía banea y elige a la vez y luego callaba).
+    Nuevo: en la 2.ª fase de bans, si tu rival de línea ya eligió, se
+    banea para las posiciones que le faltan al rival. La app no estaba
+    abierta en esa partida: el modo equipo sigue sin probar en directo.
+  - **30/11, consejo completo** ("qué hacer primero del modo equipo grande
+    tras el 11/12"): 4 de 5 dicen **nada grande todavía**; el optimista, plan
+    de Clash en pequeño si hay señal. Veredicto: probar lo que ya hay antes
+    de construir encima. Pasos: (1) prueba de 5 min con los 5 en una sala
+    personalizada; (2) fin de semana 5-6/12 (el único antes del 11/12):
+    Ranked 5s con la app abierta los 5 ("Abrir con Windows" en Preferencias);
+    (3) al acabar, preguntar: ¿la miraste?, ¿te cambió un pick o un ban?,
+    ¿qué echaste en falta?; (4) averiguar la fecha del Clash. Qué cuenta como
+    "volver" (decidido hoy, no el 11/12): 3 o más probadores la abren en
+    partidas de equipo y al menos 2 piden lo mismo. Entonces se hace solo
+    eso, en versión mínima (1 semana): plan de bans para Clash si piden
+    "qué banear a este equipo" (comprobando antes normas y cupo de Riot), o
+    vista de capitán si la pide quien habla por Discord. Si no se cumple:
+    congelar sin culpa y pasar al juego de Steam.
 - 24/11: el plan de 7 días no se borra nunca (se guarda en la base de datos);
   parecía perdido porque la ventana abría en "Generar nuevo". Ahora abre en
   el plan de esta semana. Las respuestas de la IA salían con "vos" (jugá):

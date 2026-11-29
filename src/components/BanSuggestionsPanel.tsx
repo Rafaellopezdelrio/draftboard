@@ -17,6 +17,8 @@ interface Props {
   pickedKeys: string[];
   /** Enemy summoner ids (lobby cells) → used to scout their comfort mains. */
   enemySummonerIds?: number[];
+  /** Enemy champions locked: the second ban phase targets their open positions. */
+  enemyKeys?: string[];
 }
 
 export function BanSuggestionsPanel({
@@ -25,6 +27,7 @@ export function BanSuggestionsPanel({
   bannedKeys,
   pickedKeys,
   enemySummonerIds = [],
+  enemyKeys = [],
 }: Props) {
   const { t } = useTranslation();
   const [matchups, setMatchups] = useState<PersonalMatchupStat[]>([]);
@@ -56,6 +59,7 @@ export function BanSuggestionsPanel({
     bannedKeys,
     pickedKeys,
     enemyMains,
+    enemyKeys,
     limit: 5,
   });
 

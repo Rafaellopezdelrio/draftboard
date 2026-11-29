@@ -230,3 +230,64 @@ describe("suggestBans", () => {
     spy.mockRestore();
   });
 });
+
+describe("suggestBans — second ban phase (Ranked 5s, Clash)", () => {
+  // Real DDragon ids: the enemy positions are guessed from them.
+  const real: ChampionDb = {
+    patch: "16.10",
+    champions: {
+      "122": { ...ch("122", "Darius"), id: "Darius" },
+      "64": { ...ch("64", "LeeSin"), id: "LeeSin" },
+      "103": { ...ch("103", "Ahri"), id: "Ahri" },
+      "134": { ...ch("134", "Syndra"), id: "Syndra" },
+      "222": { ...ch("222", "Jinx"), id: "Jinx" },
+      "51": { ...ch("51", "Caitlyn"), id: "Caitlyn" },
+      "412": { ...ch("412", "Thresh"), id: "Thresh" },
+      "111": { ...ch("111", "Nautilus"), id: "Nautilus" },
+      "254": { ...ch("254", "Vi"), id: "Vi" },
+    },
+    meta: [
+      meta("254", "JUNGLE", 0.56, "S"),
+      meta("134", "MIDDLE", 0.54, "S"),
+      meta("51", "BOTTOM", 0.535, "S+"),
+      meta("111", "UTILITY", 0.53, "S"),
+      meta("222", "BOTTOM", 0.51, "S"), // below 52 %: not a ban
+    ],
+    counters: [],
+    fetchedAt: 0,
+  };
+
+  it("my lane rival already picked → bans for the positions the enemy still needs", () => {
+    // Enemy locked top, jungle and mid; I am the jungler.
+    const result = suggestBans({
+      db: real,
+      role: "JUNGLE",
+      matchups: [matchup(254, 0.2, 8, "JUNGLE")], // my jungle nightmare: pointless now
+      bannedKeys: [],
+      pickedKeys: ["122", "64", "103"],
+      enemyKeys: ["122", "64", "103"],
+    });
+    expect(result.map((s) => s.championKey)).toEqual(["51", "111"]);
+    expect(result.map((s) => s.forRole)).toEqual(["BOTTOM", "UTILITY"]);
+  });
+
+  it("my lane still open → the usual bans for my lane", () => {
+    const result = suggestBans({
+      db: real,
+      role: "MIDDLE",
+      matchups: [],
+      bannedKeys: [],
+      pickedKeys: ["122", "64"],
+      enemyKeys: ["122", "64"],
+    });
+    expect(result.map((s) => s.championKey)).toEqual(["134"]);
+    expect(result[0].forRole).toBeUndefined();
+  });
+
+  it("no enemy picks (first ban phase) → unchanged", () => {
+    const withEmpty = suggestBans({ db: real, role: "JUNGLE", matchups: [], bannedKeys: [], pickedKeys: [], enemyKeys: [] });
+    const without = suggestBans({ db: real, role: "JUNGLE", matchups: [], bannedKeys: [], pickedKeys: [] });
+    expect(withEmpty).toEqual(without);
+    expect(withEmpty.map((s) => s.championKey)).toEqual(["254"]);
+  });
+});

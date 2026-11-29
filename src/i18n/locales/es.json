@@ -1579,7 +1579,8 @@
     "badMatchups": "Matchups desfavorables",
     "banEnemyMain": "Main enemigo{{name}}: {{k}}k maestría",
     "banPersonal": "Pierdes {{wr}}% vs él en {{role}} ({{games}}g)",
-    "banGlobal": "S-tier en {{role}} ({{wr}}% global)"
+    "banGlobal": "S-tier en {{role}} ({{wr}}% global)",
+    "banOpenRole": "Al rival le falta {{role}}: de lo más fuerte ahí ({{wr}}%)"
   },
   "runeTrees": {
     "Precision": "Precisión",
@@ -2039,6 +2040,7 @@
     "banWhy": {
       "personal": "Pierdes mucho contra él: {{lost}} de {{games}} partidas.",
       "global": "Muy fuerte ahora mismo: gana {{wr}} de cada 100 partidas.",
+      "openRole": "Al rival aún le falta {{role}}, y este es de lo más fuerte ahí: gana {{wr}} de cada 100 partidas.",
       "scout": "Un rival lo juega muchísimo. Quítaselo."
     },
     "why": {

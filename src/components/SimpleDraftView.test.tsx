@@ -197,6 +197,18 @@ describe("SimpleDraftView", () => {
     expect(ban.textContent).not.toMatch(/S-tier|global|maestría/);
   });
 
+  // Ranked 5s / Clash second ban phase: the ban names the enemy's open position.
+  it("second ban phase: says which position the enemy still needs, and passes the enemy picks", () => {
+    vi.mocked(suggestBans).mockReturnValue([
+      { championKey: "254", championName: "Vi", iconUrl: "", reason: "x", severity: "medium", source: "global", globalWinRate: 0.535, forRole: "BOTTOM" },
+    ]);
+    render(<SimpleDraftView {...base} enemyKeys={["238"]} />);
+    const ban = screen.getByRole("region", { name: "Banea" });
+    expect(within(ban).getByText("Al rival aún le falta ADC, y este es de lo más fuerte ahí: gana 54 de cada 100 partidas.")).toBeInTheDocument();
+    const calls = vi.mocked(suggestBans).mock.calls;
+    expect(calls[calls.length - 1][0].enemyKeys).toEqual(["238"]);
+  });
+
   it("pick reasons use the plain wording", () => {
     render(<SimpleDraftView {...base} suggestions={[sug("64", true, ["suggestions.reason.strongMeta", "suggestions.reason.hardMatchup"])]} />);
     expect(screen.getByText("muy fuerte ahora mismo · ⚠ rival difícil en tu línea")).toBeInTheDocument();

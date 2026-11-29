@@ -1,6 +1,9 @@
 import type { ChampionDb, Role } from "../types/champion";
 import type { PersonalMatchupStat } from "../services/matchRepo";
+import { inferEnemyRoles } from "../data/matchupTips";
 import { i18n } from "../i18n";
+
+const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
 export interface BanSuggestion {
   championKey: string;
@@ -12,6 +15,8 @@ export interface BanSuggestion {
   personalGames?: number;
   personalWinRate?: number;
   globalWinRate?: number;
+  /** Second ban phase: the enemy position this ban takes a champion from. */
+  forRole?: Role;
 }
 
 /** A high-mastery champion a specific enemy is likely to play (from scouting
@@ -32,8 +37,14 @@ interface SuggestArgs {
   pickedKeys: string[]; // already picked / locked, can't ban
   /** High-mastery enemy mains (from lobby scout) — deny their comfort pick. */
   enemyMains?: EnemyMain[];
+  /** Enemy champions already locked. In a second ban phase (Ranked 5s,
+   * Clash) they tell which positions the enemy still has to fill. */
+  enemyKeys?: string[];
   limit?: number;
 }
+
+/** Second ban phase per open enemy position: the strongest champions there. */
+const OPEN_ROLE_THREATS = 2;
 
 export function suggestBans({
   db,
@@ -42,9 +53,21 @@ export function suggestBans({
   bannedKeys,
   pickedKeys,
   enemyMains = [],
+  enemyKeys = [],
   limit = 5,
 }: SuggestArgs): BanSuggestion[] {
   const taken = new Set([...bannedKeys, ...pickedKeys]);
+
+  // Tournament draft (Ranked 5s, Clash) bans again after three picks each.
+  // Once the enemy already has a champion in the player's lane, banning
+  // that lane wastes the ban: take the best champions of the positions the
+  // enemy still has to fill instead, for the whole team.
+  const filled = inferEnemyRoles(enemyKeys.map((k) => db.champions[k]?.id)).filter(
+    (r): r is Role => r !== null
+  );
+  if (role && filled.includes(role)) {
+    return openRoleBans(db, ROLES.filter((r) => !filled.includes(r)), taken, limit);
+  }
 
   const suggestions: BanSuggestion[] = [];
 
@@ -147,4 +170,41 @@ export function suggestBans({
   });
 
   return suggestions.slice(0, limit);
+}
+
+/** The strongest S-tier champions of each position the enemy has left, the
+ * highest win rate first. */
+function openRoleBans(db: ChampionDb, open: Role[], taken: Set<string>, limit: number): BanSuggestion[] {
+  const out: BanSuggestion[] = [];
+  for (const r of open) {
+    const threats = db.meta
+      .filter(
+        (m) =>
+          m.role === r &&
+          (m.tier === "S+" || m.tier === "S") &&
+          m.winRate >= 0.52 &&
+          !taken.has(m.championKey) &&
+          !out.some((s) => s.championKey === m.championKey)
+      )
+      .sort((a, b) => b.winRate - a.winRate)
+      .slice(0, OPEN_ROLE_THREATS);
+    for (const g of threats) {
+      const champ = db.champions[g.championKey];
+      if (!champ) continue;
+      out.push({
+        championKey: g.championKey,
+        championName: champ.name,
+        iconUrl: champ.iconUrl,
+        reason: i18n.t("engine.banOpenRole", {
+          role: i18n.t(`coach.roles.${r}`),
+          wr: (g.winRate * 100).toFixed(0),
+        }),
+        severity: "medium",
+        source: "global",
+        globalWinRate: g.winRate,
+        forRole: r,
+      });
+    }
+  }
+  return out.sort((a, b) => (b.globalWinRate ?? 0) - (a.globalWinRate ?? 0)).slice(0, limit);
 }

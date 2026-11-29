@@ -212,6 +212,7 @@ export function SimpleDraftView({
             bannedKeys,
             pickedKeys: [...allyKeys, ...enemyKeys],
             enemyMains,
+            enemyKeys,
             limit: 6,
           })
             // Never tell the player to ban what step 2 tells them to pick.
@@ -260,6 +261,11 @@ export function SimpleDraftView({
       return t("simple.banWhy.personal", {
         lost: Math.round(b.personalGames * (1 - b.personalWinRate)),
         games: b.personalGames,
+      });
+    if (b.source === "global" && b.globalWinRate != null && b.forRole)
+      return t("simple.banWhy.openRole", {
+        role: t(`coach.roles.${b.forRole}`),
+        wr: Math.round(b.globalWinRate * 100),
       });
     if (b.source === "global" && b.globalWinRate != null)
       return t("simple.banWhy.global", { wr: Math.round(b.globalWinRate * 100) });
