@@ -240,8 +240,8 @@ async function riotApiSync(
   return { matches: saved, masteries: masteries.length, rank: null, source: "Riot API" };
 }
 
-/** Queues whose whole season is downloaded: Solo/Duo, Flex, Clash. */
-export const SEASON_QUEUES = [420, 440, 700] as const;
+/** Queues whose whole season is downloaded: Solo/Duo, Flex, Ranked 5s, Clash. */
+export const SEASON_QUEUES = [420, 440, 710, 700] as const;
 const PAGE = 100;
 /** The proxy accepts start ≤ 1000: up to 1100 games per queue. */
 const MAX_START = 1000;

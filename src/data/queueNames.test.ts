@@ -5,12 +5,16 @@ describe("isRelevantQueue", () => {
   it("accepts modern ranked queues", () => {
     expect(isRelevantQueue(420)).toBe(true); // SoloQ
     expect(isRelevantQueue(440)).toBe(true); // Flex
+    expect(isRelevantQueue(710)).toBe(true); // Ranked 5s
+    expect(queueLabel(710)).toBe("Ranked 5s");
   });
 
   it("accepts modern normal queues", () => {
     expect(isRelevantQueue(400)).toBe(true); // Normal draft
     expect(isRelevantQueue(430)).toBe(true); // Normal blind
     expect(isRelevantQueue(490)).toBe(true); // Quickplay
+    expect(isRelevantQueue(480)).toBe(true); // Swiftplay
+    expect(queueLabel(480)).toBe("Swiftplay");
   });
 
   it("accepts ARAM variants", () => {

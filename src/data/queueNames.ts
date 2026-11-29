@@ -8,8 +8,11 @@ export const QUEUE_NAMES: Record<number, string> = {
   440: "Flex",
   450: "ARAM",
   720: "ARAM Clash",
+  480: "Swiftplay",
   490: "Normal Quickplay",
   700: "Clash",
+  // Not in queues.json yet; read from the client's queue list (29/11/2026).
+  710: "Ranked 5s",
   830: "Co-op vs AI Intro",
   840: "Co-op vs AI Beginner",
   850: "Co-op vs AI Intermediate",
@@ -34,7 +37,7 @@ export const QUEUE_NAMES: Record<number, string> = {
 // Queues we consider "real PvP ranked-relevant matches" — used to filter noise
 // (custom games, tutorials, very old modes).
 export const RELEVANT_QUEUE_IDS = new Set<number>([
-  400, 420, 430, 440, 450, 490, 700, 720, 900, 1020, 1300, 1400, 1700, 1900,
+  400, 420, 430, 440, 450, 480, 490, 700, 710, 720, 900, 1020, 1300, 1400, 1700, 1900,
 ]);
 
 export function isRelevantQueue(queueId: number): boolean {

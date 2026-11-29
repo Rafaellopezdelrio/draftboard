@@ -4,6 +4,14 @@ All notable changes to Draftboard are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/);
 versions match the Tauri app version + the `vX.Y.Z` git tags.
 
+## [Unreleased]
+
+### Fixed
+- Ranked 5s (queue 710, five-stacks on weekend nights) and Swiftplay (480)
+  games were hidden from History. Ranked 5s now counts as ranked in History
+  and "My champions", and its whole season is downloaded like Solo/Duo, Flex
+  and Clash. Team mode and the post-game coach already handled it.
+
 ## [0.6.9] — 2026-11-24
 
 The post-game coach checked against real games: 40 Master+ EUW and 132 Gold

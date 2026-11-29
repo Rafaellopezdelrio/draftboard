@@ -28,11 +28,11 @@ type QueueFilter = "ALL" | "RANKED" | "NORMAL" | "ARAM" | "ROTATION" | number;
 // render site via t() so the filter tabs localize.
 const QUEUE_TABS: Array<{ value: QueueFilter; label: string; ids?: number[] }> = [
   // Ranked SR
-  { value: "RANKED", label: "history.queue.ranked", ids: [420, 440] },
+  { value: "RANKED", label: "history.queue.ranked", ids: [420, 440, 710] },
   { value: 420, label: "history.queue.soloq", ids: [420] },
   { value: 440, label: "history.queue.flex", ids: [440] },
   // Normal SR
-  { value: "NORMAL", label: "history.queue.normal", ids: [400, 430, 490] },
+  { value: "NORMAL", label: "history.queue.normal", ids: [400, 430, 480, 490] },
   // ARAM (Howling Abyss only)
   { value: "ARAM", label: "history.queue.aram", ids: [450, 720] },
   // Arena (permanent 2v2v2v2 mode, separate tab)

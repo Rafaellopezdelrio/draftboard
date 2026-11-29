@@ -25,7 +25,7 @@ export interface ChampionLine {
 /** Queues this table covers. Ranked first (the default); Clash is an extra
  * for tournament players, never mixed into the default view. */
 export const QUEUE_GROUPS = {
-  ranked: [420, 440],
+  ranked: [420, 440, 710], // 710 = Ranked 5s
   solo: [420],
   flex: [440],
   clash: [700],

@@ -58,7 +58,7 @@ vi.mock("./lcuPersonalData", () => ({
   lcuRank: () => lcuRankMock(),
 }));
 
-import { syncPersonalData, backfillSeason, seasonStartMs, type SyncProgress } from "./personalDataSync";
+import { syncPersonalData, backfillSeason, seasonStartMs, SEASON_QUEUES, type SyncProgress } from "./personalDataSync";
 
 const SETTINGS = {
   apiKey: "RGAPI-test",
@@ -401,7 +401,7 @@ describe("backfillSeason", () => {
     storedMatchEndsMock.mockResolvedValue(new Map([["EUW1_0", lastYear]]));
     expect(await backfillSeason(CFG, () => {}, NOW)).toBe(0);
     expect(getMatchMock).not.toHaveBeenCalled();
-    expect(seasonIdsMock).toHaveBeenCalledTimes(3); // one page per queue
+    expect(seasonIdsMock).toHaveBeenCalledTimes(SEASON_QUEUES.length); // one page per queue
   });
 
   it("a game that fails to download is skipped, the rest still saved", async () => {
