@@ -53,3 +53,49 @@ describe("lcuSync — my-turn notification language", () => {
     expect(arg.body).toBe(i18n.t(bodyKey));
   });
 });
+
+describe("lcuSync — my-turn alert only on the turn in progress", () => {
+  beforeEach(() => {
+    applySession(null);
+    useDraftStore.getState().reset();
+    nativeNotify.mockReset();
+  });
+
+  // Ranked 5s draft (real shape, 30/11): every turn is listed from the start.
+  // I am cell 1: ban in group 3, pick in group 11.
+  const act = (id: number, actorCellId: number, type: string, inProgress: boolean) => ({
+    id,
+    actorCellId,
+    championId: 0,
+    completed: false,
+    isInProgress: inProgress,
+    isAllyAction: actorCellId < 5,
+    type,
+  });
+  const draft = (current: number): Session =>
+    ({
+      localPlayerCellId: 1,
+      myTeam: [{ cellId: 1, championId: 0, championPickIntent: 0, assignedPosition: "jungle", summonerId: 1 }],
+      theirTeam: [],
+      bans: { myTeamBans: [], theirTeamBans: [] },
+      actions: [
+        [act(1, 0, "ban", current === 1)],
+        [act(2, 5, "ban", current === 2)],
+        [act(3, 1, "ban", current === 3)],
+        [act(11, 1, "pick", current === 11)],
+      ],
+      timer: { phase: "BAN_PICK", adjustedTimeLeftInPhase: 30000 },
+    }) as unknown as Session;
+
+  it("stays quiet while someone else bans, then alerts once on each of my turns", () => {
+    applySession(draft(1));
+    applySession(draft(2));
+    expect(nativeNotify).not.toHaveBeenCalled();
+    applySession(draft(3));
+    expect(nativeNotify).toHaveBeenCalledTimes(1);
+    expect((nativeNotify.mock.calls[0][0] as { title: string }).title).toBe(i18n.t("voice.banTurn"));
+    applySession(draft(11));
+    expect(nativeNotify).toHaveBeenCalledTimes(2);
+    expect((nativeNotify.mock.calls[1][0] as { title: string }).title).toBe(i18n.t("voice.pickTurn"));
+  });
+});

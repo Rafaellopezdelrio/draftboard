@@ -602,9 +602,13 @@ function applySession(s: LcuChampSelectSession | null | undefined) {
             enemyCompletedBansThisFrame.add(act.championId);
           }
         }
-        // Turn detection — `actorCellId === myCell && !completed` means
-        // it's MY turn right now. Distinguish ban vs pick to tailor speech.
-        if (act.actorCellId === myCell && !act.completed) {
+        // Turn detection — my unfinished action that is in progress right
+        // now. The session lists every turn of the draft from the start, so
+        // `!completed` alone also matched my later turns: at the start of
+        // a Ranked 5s draft (30/11) it said "ban" and "pick" at once, then
+        // stayed quiet on the real turns (each action speaks once). Shapes
+        // without the flag keep the old check. Ban vs pick tailors speech.
+        if (act.actorCellId === myCell && !act.completed && act.isInProgress !== false) {
           if (act.type === "ban") myTurnActiveBan = act.id;
           else if (act.type === "pick") myTurnActivePick = act.id;
         }
