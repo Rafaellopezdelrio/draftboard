@@ -5,11 +5,13 @@ open. Not user documentation — see [`../README.md`](../README.md) for that.
 
 ## Status
 
-- **2026-11-29 — security pass (skill proteger-app), worker NOT deployed.**
+- **2026-11-29 — security pass (skill proteger-app); worker 2026-11-29.1
+  deployed** (Rafael: "publica el servidor"; version 0354b3de). Live check:
+  /health 2026-11-29.1, gpt-oss-20b 200, llama-3.1-405b 400 "model not
+  allowed", manifest still offers 0.6.9.
   Worker: `/groq` only forwards the app's models (`GROQ_ALLOWED_MODELS`,
   400 otherwise, the app moves on to its next model); app test
-  `aiProvider.workerModels` keeps both lists in sync. Needs `wrangler deploy`
-  (bump `WORKER_VERSION`) in the next package. Checked and fine: rate limits,
+  `aiProvider.workerModels` keeps both lists in sync. Checked and fine: rate limits,
   no real key in git history, parameterised SQL, signed updates, cargo audit 0
   vulns. Left on purpose: `*.workers.dev` in CSP/http scope (self-hosted
   proxies use it), the spell-text allowlist sanitizer (tested, keeps Riot's
