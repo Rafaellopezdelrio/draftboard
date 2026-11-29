@@ -5,6 +5,15 @@ open. Not user documentation — see [`../README.md`](../README.md) for that.
 
 ## Status
 
+- **2026-11-29 — security pass (skill proteger-app), worker NOT deployed.**
+  Worker: `/groq` only forwards the app's models (`GROQ_ALLOWED_MODELS`,
+  400 otherwise, the app moves on to its next model); app test
+  `aiProvider.workerModels` keeps both lists in sync. Needs `wrangler deploy`
+  (bump `WORKER_VERSION`) in the next package. Checked and fine: rate limits,
+  no real key in git history, parameterised SQL, signed updates, cargo audit 0
+  vulns. Left on purpose: `*.workers.dev` in CSP/http scope (self-hosted
+  proxies use it), the spell-text allowlist sanitizer (tested, keeps Riot's
+  colours), i18next moderate advisory (only our own bundles; needs a major).
 - **2026-11-23 — v0.6.6 published** (Rafael: "despliega", server + app;
   it breaks the 0.6.5 tester freeze, his call). Worker 2026-11-23.2 deployed
   (version 47d81ec7): manifest offers 0.6.6, signature checked identical to

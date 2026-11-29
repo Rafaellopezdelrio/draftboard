@@ -29,6 +29,8 @@ const ENDPOINTS: Record<AiProvider, string> = {
 // Groq retires models without notice: llama-3.3-70b-versatile vanished in
 // 2026-10 and the AI coach silently stopped answering. Tried in order; a
 // "model not found / decommissioned" answer moves on to the next one.
+// The hosted worker only forwards these: add any new one to its
+// GROQ_ALLOWED_MODELS too (and deploy) or it answers 400.
 export const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 
 const MODELS: Record<AiProvider, string> = {
