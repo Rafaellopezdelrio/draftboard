@@ -234,7 +234,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
             <button
               type="button"
               onClick={onOpenReview}
-              className="rounded-xl bg-accent text-black font-semibold text-sm px-4 py-2 hover:brightness-110 transition"
+              className="rounded-xl bg-accent text-white font-semibold text-sm px-4 py-2 hover:brightness-110 transition"
             >
               {t("simpleHome.review")}
             </button>

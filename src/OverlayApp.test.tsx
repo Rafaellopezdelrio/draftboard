@@ -323,7 +323,7 @@ describe("OverlayApp", () => {
     expect(ro.instances).toHaveLength(1);
     const obs = ro.instances[0];
     expect(obs.observe).toHaveBeenCalledTimes(1);
-    expect(obs.observe.mock.calls[0][0]).toHaveClass("ring-1");
+    expect(obs.observe.mock.calls[0][0]).toHaveClass("rounded-xl");
 
     rect = { width: 300, height: 150 };
     obs.cb();

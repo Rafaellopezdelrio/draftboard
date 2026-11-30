@@ -61,7 +61,7 @@ export function UpdateBanner() {
       <button
         onClick={handleInstall}
         disabled={installing}
-        className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded bg-accent text-black hover:bg-accent/90 transition disabled:opacity-50"
+        className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded bg-accent text-white hover:bg-accent/90 transition disabled:opacity-50"
       >
         {installing ? `${pct}%...` : t("update.install")}
       </button>

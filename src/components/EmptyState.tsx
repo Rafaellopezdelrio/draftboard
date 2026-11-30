@@ -16,7 +16,7 @@ export function EmptyState({ icon = "💭", title, description, action }: Props)
       {action && (
         <button
           onClick={action.onClick}
-          className="mt-2 px-3 py-1.5 text-xs bg-accent text-black rounded font-medium"
+          className="mt-2 px-3 py-1.5 text-xs bg-accent text-white rounded font-medium"
         >
           {action.label}
         </button>

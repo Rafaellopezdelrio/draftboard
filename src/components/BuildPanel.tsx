@@ -369,7 +369,7 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
             </p>
             {showRuneButton && (
             <button
-              className="text-xs font-medium px-2 py-0.5 bg-accent text-black rounded hover:bg-accent-deep transition"
+              className="text-xs font-medium px-2 py-0.5 bg-accent text-white rounded hover:bg-accent-deep transition"
               onClick={async () => {
                 // Same checks as the auto-apply: the client rejects an
                 // illegal page, so never send one.

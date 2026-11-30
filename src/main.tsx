@@ -215,7 +215,7 @@ function ErrorScreen({ error, reset }: { error: unknown; reset: () => void }) {
         <div className="flex gap-2">
           <button
             onClick={reset}
-            className="flex-1 px-4 py-2 bg-accent text-black font-medium rounded hover:bg-accent-deep transition"
+            className="flex-1 px-4 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition"
           >
             Reintentar
           </button>

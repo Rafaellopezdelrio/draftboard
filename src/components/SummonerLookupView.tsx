@@ -297,12 +297,12 @@ export function SummonerLookupView({ db, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={SUMMONER_TITLE_ID}
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[720px] max-h-[90vh] flex flex-col overflow-hidden"
+        className="animate-fade-in iv-panel w-[720px] max-h-[calc(100vh-40px)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -377,7 +377,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
             <button
               type="submit"
               disabled={loading || !name || !tag}
-              className="px-5 py-2 bg-accent text-black font-medium rounded-md text-sm disabled:opacity-50 hover:bg-accent-deep transition shadow-[0_0_12px_rgba(78,205,196,0.3)]"
+              className="px-5 py-2 bg-accent text-white font-medium rounded-md text-sm disabled:opacity-50 hover:bg-accent-deep transition"
             >
               {loading ? "..." : t("summonerLookup.search")}
             </button>
@@ -462,7 +462,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                           <img
                             src={emblem}
                             alt={data.rank?.tier ?? ""}
-                            className="w-20 h-20 drop-shadow-[0_0_18px_rgba(78,205,196,0.5)]"
+                            className="w-20 h-20"
                             onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
                           />
                         ) : (
@@ -609,7 +609,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                         .map((m) => (m.deaths === 0 ? m.kills + m.assists : (m.kills + m.assists) / m.deaths))}
                       width={680}
                       height={20}
-                      color="rgb(78,205,196)"
+                      color="rgb(123,109,255)"
                     />
                   )}
                 </Panel>
@@ -641,7 +641,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                             <span
                               className={`absolute -top-1.5 -right-1.5 text-[9px] font-bold px-1 rounded ring-1 ${
                                 m.championLevel >= 10
-                                  ? "bg-accent text-black ring-accent shadow-[0_0_6px_rgba(78,205,196,0.5)]"
+                                  ? "bg-accent text-white ring-accent"
                                   : m.championLevel >= 7
                                     ? "bg-accent/30 text-accent ring-accent/40"
                                     : "bg-bg-elev text-white/55 ring-border-subtle"

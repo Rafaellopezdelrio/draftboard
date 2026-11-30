@@ -81,12 +81,12 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={CHAMP_GUIDE_TITLE_ID}
-      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[860px] max-h-[90vh] flex flex-col overflow-hidden"
+        className="animate-fade-in iv-panel w-[860px] max-h-[calc(100vh-40px)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Hero header with splash */}
@@ -530,7 +530,7 @@ function AiGuideTab({
           <button
             onClick={() => generate(false)}
             disabled={!ready}
-            className="px-3 py-1.5 bg-accent text-black font-medium rounded-md text-xs disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-accent text-white font-medium rounded-md text-xs disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             <Sparkles className="w-3 h-3" />
             {t("championGuide.ai.generate")}

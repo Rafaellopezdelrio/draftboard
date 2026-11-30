@@ -72,7 +72,7 @@ export function OnboardingView({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center">
-      <div className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-6 w-[520px] space-y-4">
+      <div className="animate-fade-in iv-float p-6 w-[520px] space-y-4">
         {step === "welcome" && (
           <>
             <h2 className="text-2xl font-bold text-accent">
@@ -92,7 +92,7 @@ export function OnboardingView({ onClose }: Props) {
             </div>
             <button
               onClick={handleStart}
-              className="w-full py-3 bg-accent text-black font-medium rounded"
+              className="w-full py-3 bg-accent text-white font-medium rounded"
             >
               {t("onboarding.start")}
             </button>
@@ -188,7 +188,7 @@ export function OnboardingView({ onClose }: Props) {
             </div>
             <button
               onClick={handleFinish}
-              className="w-full py-3 bg-accent text-black font-medium rounded"
+              className="w-full py-3 bg-accent text-white font-medium rounded"
             >
               {t("onboarding.finish")}
             </button>

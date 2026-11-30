@@ -18,10 +18,10 @@ function scoreToGrade(score01: number): { grade: string; tier: "splus" | "s" | "
 }
 
 const STYLES = {
-  splus: "bg-gradient-to-br from-accent-soft to-accent text-black ring-accent shadow-[0_0_12px_rgba(78,205,196,0.55)]",
-  s: "bg-gradient-to-br from-accent to-accent-deep text-black ring-accent",
-  a: "bg-gradient-to-br from-cyan-300 to-cyan-600 text-black ring-cyan-400",
-  b: "bg-gradient-to-br from-emerald-400 to-emerald-700 text-black ring-emerald-400",
+  splus: "bg-tier-s/15 text-tier-s ring-tier-s/45",
+  s: "bg-tier-a/12 text-tier-a ring-tier-a/35",
+  a: "bg-good/12 text-good ring-good/35",
+  b: "bg-bg-card text-white/85 ring-border-strong",
   c: "bg-bg-card text-white/70 ring-border-strong",
   d: "bg-bg-card text-white/40 ring-border-subtle",
 } as const;

@@ -33,7 +33,10 @@
     "liveSimple": "In game",
     "cache": "Cache",
     "cacheTitle": "Showing saved data — refreshing in the background.",
-    "basicDataTitle": "The meta sources (op.gg/dpm) did not answer — showing basic backup data. Retrying in the background; the tier list and suggestions get more precise once they are back."
+    "basicDataTitle": "The meta sources (op.gg/dpm) did not answer — showing basic backup data. Retrying in the background; the tier list and suggestions get more precise once they are back.",
+    "home": "Home",
+    "liveGame": "Live game",
+    "searchHint": "Search champions, views, actions..."
   },
   "winConditions": {
     "title": "Game plan",

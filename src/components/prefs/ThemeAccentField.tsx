@@ -8,7 +8,7 @@ import { usePrefsStore } from "../../state/prefsStore";
 type Theme = "mint" | "sapphire" | "amber" | "rose";
 
 const THEMES: Array<{ key: Theme; label: string; hex: string; emoji: string }> = [
-  { key: "mint", label: "Mint", hex: "#4ecdc4", emoji: "🌿" },
+  { key: "mint", label: "Violet", hex: "#7b6dff", emoji: "🔮" },
   { key: "sapphire", label: "Sapphire", hex: "#4dabf7", emoji: "💎" },
   { key: "amber", label: "Amber", hex: "#fbbf24", emoji: "🏆" },
   { key: "rose", label: "Rose", hex: "#ff6b8a", emoji: "🌸" },

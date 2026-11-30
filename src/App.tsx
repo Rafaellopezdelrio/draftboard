@@ -19,7 +19,6 @@ import { PhaseTimer } from "./components/PhaseTimer";
 import { Toaster } from "./components/Toaster";
 import { ViewBoundary } from "./components/ViewBoundary";
 import { PanelBoundary } from "./components/PanelBoundary";
-import { Logo } from "./components/ui/Logo";
 import {
   Sparkles,
   GraduationCap,
@@ -28,9 +27,9 @@ import {
   Swords,
   Activity,
   SlidersHorizontal,
-  Wifi,
-  WifiOff,
   Cog,
+  Home,
+  Search,
   Trophy,
   UserSearch,
   Calendar,
@@ -139,7 +138,7 @@ import { useTrayHealth } from "./hooks/useTrayHealth";
 /** Single-panel skeleton used during the initial champion DB cold-load. */
 function SkeletonPanel({ rows, title }: { rows: number; title?: string }) {
   return (
-    <div className="glass border border-border-subtle rounded-xl p-4 space-y-2">
+    <div className="iv-panel p-4 space-y-2">
       {title && (
         <p className="text-[10px] uppercase tracking-widest text-white/30 mb-2">
           {title}
@@ -160,7 +159,7 @@ import { TipCarousel } from "./components/TipCarousel";
 import { TradeSuggestionPanel } from "./components/TradeSuggestionPanel";
 import { CommandPalette } from "./components/CommandPalette";
 import { buildAppCommands } from "./components/appCommands";
-import { HeaderMenu } from "./components/ui/HeaderMenu";
+import { SideNav } from "./components/SideNav";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useScheduledJobs } from "./state/scheduledJobs";
 import { useGamePhase } from "./state/inGameDetection";
@@ -322,6 +321,11 @@ function App() {
   // Theme accent variant → <html data-accent>. Extracted into a hook
   // so App.tsx stays focused on layout glue.
   useThemeAccent();
+  // The main window has the left navigation; pages offset by its width.
+  useEffect(() => {
+    document.documentElement.classList.add("has-nav");
+    return () => document.documentElement.classList.remove("has-nav");
+  }, []);
 
 
   // Global keyboard shortcuts (palette, role hotkeys, reset, esc) — extracted
@@ -675,7 +679,7 @@ function App() {
           <div className="flex gap-2">
             <button
               onClick={retryDbBoot}
-              className="flex-1 px-3 py-2 bg-accent text-black font-medium rounded hover:bg-accent-deep transition"
+              className="flex-1 px-3 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition"
             >
               {t("common.retry")}
             </button>
@@ -705,7 +709,7 @@ function App() {
           {/* Replicate the real layout with skeletons so content lands in
               place when the DB resolves — avoids the page jump from a
               full-screen spinner to a full-screen layout. */}
-          <div className="glass border border-border-subtle rounded-xl px-4 py-3 flex items-center gap-3 animate-pulse">
+          <div className="iv-panel px-4 py-3 flex items-center gap-3 animate-pulse">
             <div className="w-10 h-10 rounded-full bg-white/10" />
             <div className="flex-1 space-y-2">
               <div className="h-3 w-32 bg-white/10 rounded" />
@@ -724,9 +728,35 @@ function App() {
     );
   }
 
+  // Left navigation: one place open at a time. goTo() closes every page view
+  // (and the champion guide) before opening the chosen one; no argument = Home.
+  const pageSetters = [
+    setShowSettings, setShowHistory, setShowCoach, setShowTrends, setShowChampions,
+    setShowPrefs, setShowDiag, setShowChat, setShowPrivacy, setShowTierList,
+    setShowLookup, setShowProPlayers, setShowLessonPlan, setShowLiveGame,
+  ];
+  const goTo = (open?: (v: boolean) => void) => {
+    pageSetters.forEach((s) => s(false));
+    setGuideChampionKey(null);
+    open?.(true);
+  };
+  const activeNav = showChat ? "ai"
+    : showTierList ? "tier"
+    : showLookup ? "search"
+    : showLiveGame ? "live"
+    : showCoach ? "coach"
+    : showTrends ? "trends"
+    : showHistory ? "history"
+    : showChampions ? "champions"
+    : showLessonPlan ? "lesson"
+    : showPrefs ? "prefs"
+    : showSettings ? "riot"
+    : showDiag ? "diag"
+    : "home";
+
   return (
     <TermsGate>
-    <main className="min-h-full p-4 space-y-4">
+    <main className="min-h-full p-4 space-y-4" style={{ paddingLeft: "calc(var(--nav-w) + 16px)" }}>
       <UpdateBanner />
       <NetworkStatusBanner />
       <FirstRunHealthBanner
@@ -744,114 +774,72 @@ function App() {
       {(lcuStatus.connected || !!gamePhase.phase) && (
         <TrackingStatusBar lcuStatus={lcuStatus} gamePhase={gamePhase.phase} />
       )}
-      <header className="glass border border-border-subtle rounded-xl px-4 py-3 flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-4">
-          <Logo />
-          <div className="flex items-center gap-2">
-            {lcuStatus.connected ? (
-              <span
-                className="inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-md font-medium bg-good/15 text-good ring-1 ring-good/40"
-                title={t("nav.connected")}
-              >
-                <Wifi className="w-3 h-3" />
-                {t("nav.connected")}
-              </span>
-            ) : (
-              <span
-                className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-white/35"
-                title={lcuStatus.reason ?? t("nav.waitingClientTip")}
-              >
-                <WifiOff className="w-3 h-3" />
-                {t("nav.waitingClient")}
-              </span>
-            )}
-            {prefs.liveTimer && <PhaseTimer />}
-            <span className="text-[10px] uppercase tracking-widest text-white/40 font-medium">
-              {t("nav.patch")} {displayPatch(db.patch)}
+      <SideNav
+        active={activeNav}
+        connected={lcuStatus.connected}
+        connectedLabel={t("nav.connected")}
+        waitingLabel={t("nav.waitingClient")}
+        patchLabel={`${t("nav.patch")} ${displayPatch(db.patch)}`}
+        groups={[
+          [
+            { key: "home", label: t("nav.home"), icon: <Home />, onClick: () => { goTo(); setShowDetails(false); } },
+            { key: "live", label: t("nav.liveGame"), icon: <Radio />, onClick: () => goTo(setShowLiveGame), dot: gamePhase.phase === "InProgress" },
+            { key: "ai", label: t("nav.aiCoach"), icon: <Sparkles />, onClick: () => goTo(setShowChat) },
+          ],
+          [
+            { key: "tier", label: t("nav.tierList"), icon: <Trophy />, onClick: () => goTo(setShowTierList) },
+            { key: "search", label: t("nav.search"), icon: <UserSearch />, onClick: () => goTo(setShowLookup) },
+          ],
+          [
+            { key: "coach", label: t("nav.postGameCoach"), icon: <GraduationCap />, onClick: () => goTo(setShowCoach) },
+            { key: "trends", label: t("nav.trends"), icon: <TrendingUp />, onClick: () => goTo(setShowTrends) },
+            { key: "history", label: t("nav.history"), icon: <History />, onClick: () => goTo(setShowHistory) },
+            { key: "champions", label: t("nav.champions"), icon: <Swords />, onClick: () => goTo(setShowChampions) },
+            { key: "lesson", label: t("nav.lessonPlan"), icon: <Calendar />, onClick: () => goTo(setShowLessonPlan) },
+          ],
+        ]}
+        footer={[
+          { key: "prefs", label: t("nav.preferences"), icon: <SlidersHorizontal />, onClick: () => goTo(setShowPrefs) },
+          { key: "riot", label: t("nav.riotConfig"), icon: <Cog />, onClick: () => goTo(setShowSettings) },
+          { key: "diag", label: t("nav.diagnostics"), icon: <Activity />, onClick: () => goTo(setShowDiag) },
+          { key: "feedback", label: t("nav.feedback"), icon: <MessageSquare />, onClick: () => setShowFeedback(true) },
+        ]}
+      />
+      <header className="flex items-center justify-between flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={() => setShowPalette(true)}
+          className="iv-btn inline-flex items-center gap-2 h-8 px-3 text-[13px] text-white/50 hover:text-white/80 w-full max-w-[340px]"
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span className="truncate">{t("nav.searchHint")}</span>
+          <kbd className="ml-auto text-[11px] font-sans text-white/35">Ctrl K</kbd>
+        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {prefs.liveTimer && <PhaseTimer />}
+          {usingStaleCache && (
+            <span
+              className="text-[12px] text-meh font-medium px-2 py-0.5 rounded-sm bg-meh/10"
+              title={t("nav.cacheTitle")}
+            >
+              {t("nav.cache")}
             </span>
-            {usingStaleCache && (
-              <span
-                className="text-[10px] uppercase tracking-widest text-meh font-medium px-1.5 py-0.5 rounded ring-1 ring-meh/40"
-                title={t("nav.cacheTitle")}
-              >
-                {t("nav.cache")}
-              </span>
-            )}
-            {db.metaSourceUsed === "static" && (
-              <span
-                className="text-[10px] uppercase tracking-widest text-bad font-medium px-1.5 py-0.5 rounded ring-1 ring-bad/40"
-                title={t("nav.basicDataTitle")}
-              >
-                {t("nav.basicData")}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {prefs.simpleView ? (
-            <>
-              {/* Simple view: four entries. Everything else is one menu away. */}
-              <HeaderBtn onClick={() => setShowDetails(false)} primary icon={<Radio className="w-3.5 h-3.5" />} label={t("nav.match")} />
-              <HeaderMenu
-                label={t("nav.coach")}
-                icon={<GraduationCap className="w-3.5 h-3.5" />}
-                items={[
-                  { label: t("nav.aiCoachSimple"), icon: <Sparkles className="w-3.5 h-3.5" />, onClick: () => setShowChat(true) },
-                  { label: t("nav.postGameCoach"), icon: <GraduationCap className="w-3.5 h-3.5" />, onClick: () => setShowCoach(true) },
-                  { label: t("nav.trends"), icon: <TrendingUp className="w-3.5 h-3.5" />, onClick: () => setShowTrends(true) },
-                  { label: t("nav.history"), icon: <History className="w-3.5 h-3.5" />, onClick: () => setShowHistory(true) },
-                  { label: t("nav.champions"), icon: <Swords className="w-3.5 h-3.5" />, onClick: () => setShowChampions(true) },
-                  { label: t("nav.lessonPlan"), icon: <Calendar className="w-3.5 h-3.5" />, onClick: () => setShowLessonPlan(true) },
-                ]}
-              />
-              <HeaderBtn onClick={() => setShowLookup(true)} icon={<UserSearch className="w-3.5 h-3.5" />} label={t("nav.search")} />
-              <HeaderMenu
-                label={t("nav.settings")}
-                icon={<Cog className="w-3.5 h-3.5" />}
-                items={[
-                  { label: t("nav.preferences"), icon: <SlidersHorizontal className="w-3.5 h-3.5" />, onClick: () => setShowPrefs(true) },
-                  { label: t("nav.riotConfig"), icon: <Cog className="w-3.5 h-3.5" />, onClick: () => setShowSettings(true) },
-                  { label: t("nav.tierListSimple"), icon: <Trophy className="w-3.5 h-3.5" />, onClick: () => setShowTierList(true) },
-                  { label: t("nav.liveSimple"), icon: <Radio className="w-3.5 h-3.5" />, onClick: () => setShowLiveGame(true) },
-                  { label: t("nav.diagnostics"), icon: <Activity className="w-3.5 h-3.5" />, onClick: () => setShowDiag(true) },
-                ]}
-              />
-            </>
-          ) : (
-            <>
-          <HeaderBtn onClick={() => setShowChat(true)} primary icon={<Sparkles className="w-3.5 h-3.5" />} label={t("nav.aiCoach")} />
-          <HeaderBtn onClick={() => setShowTierList(true)} icon={<Trophy className="w-3.5 h-3.5" />} label={t("nav.tierList")} />
-          <HeaderBtn onClick={() => setShowLookup(true)} icon={<UserSearch className="w-3.5 h-3.5" />} label={t("nav.search")} />
-          <HeaderBtn onClick={() => setShowLiveGame(true)} icon={<Radio className="w-3.5 h-3.5" />} label={t("nav.live")} />
-          <HeaderMenu
-            label={t("nav.myGame")}
-            icon={<GraduationCap className="w-3.5 h-3.5" />}
-            items={[
-              { label: t("nav.postGameCoach"), icon: <GraduationCap className="w-3.5 h-3.5" />, onClick: () => setShowCoach(true) },
-              { label: t("nav.trends"), icon: <TrendingUp className="w-3.5 h-3.5" />, onClick: () => setShowTrends(true) },
-              { label: t("nav.history"), icon: <History className="w-3.5 h-3.5" />, onClick: () => setShowHistory(true) },
-              { label: t("nav.champions"), icon: <Swords className="w-3.5 h-3.5" />, onClick: () => setShowChampions(true) },
-              { label: t("nav.lessonPlan"), icon: <Calendar className="w-3.5 h-3.5" />, onClick: () => setShowLessonPlan(true) },
-            ]}
-          />
-          <HeaderMenu
-            label={t("nav.settings")}
-            icon={<Cog className="w-3.5 h-3.5" />}
-            items={[
-              { label: t("nav.preferences"), icon: <SlidersHorizontal className="w-3.5 h-3.5" />, onClick: () => setShowPrefs(true) },
-              { label: t("nav.riotConfig"), icon: <Cog className="w-3.5 h-3.5" />, onClick: () => setShowSettings(true) },
-              { label: t("nav.diagnostics"), icon: <Activity className="w-3.5 h-3.5" />, onClick: () => setShowDiag(true) },
-            ]}
-          />
-            </>
           )}
-          <HeaderBtn onClick={() => setShowFeedback(true)} icon={<MessageSquare className="w-3.5 h-3.5" />} label={t("nav.feedback")} />
+          {db.metaSourceUsed === "static" && (
+            <span
+              className="text-[12px] text-bad font-medium px-2 py-0.5 rounded-sm bg-bad/10"
+              title={t("nav.basicDataTitle")}
+            >
+              {t("nav.basicData")}
+            </span>
+          )}
           <select
             value={myRole ?? ""}
             onChange={(e) =>
               setMyRole((e.target.value || null) as Role | null)
             }
-            className="bg-bg-elev text-white text-sm px-2 py-1 rounded border border-border-subtle"
+            aria-label={t("nav.myRole")}
+            className="iv-btn text-white text-[13px] h-8 px-2"
           >
             <option value="">{t("nav.myRole")}</option>
             {ROLES.map((r) => (
@@ -862,11 +850,7 @@ function App() {
           </select>
           {/* UI language toggle — always visible so users never confuse it
               with the AI-coach language picker buried in Preferences. */}
-          <div
-            className="flex items-center rounded border border-border-subtle overflow-hidden text-[11px] font-semibold"
-            role="group"
-            aria-label={t("nav.uiLanguage")}
-          >
+          <div className="iv-seg" role="group" aria-label={t("nav.uiLanguage")}>
             {(["es", "en"] as const).map((loc) => (
               <button
                 key={loc}
@@ -876,11 +860,7 @@ function App() {
                   setPref("aiCoachLanguage", loc);
                 }}
                 aria-pressed={uiLocale === loc}
-                className={`px-2 py-1 uppercase transition ${
-                  uiLocale === loc
-                    ? "bg-accent text-black"
-                    : "text-white/55 hover:text-white hover:bg-bg-hover"
-                }`}
+                className="iv-seg-key uppercase"
               >
                 {loc}
               </button>
@@ -998,7 +978,7 @@ function App() {
                   aria-pressed={centerTab === id}
                   className={`flex-1 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                     centerTab === id
-                      ? "bg-accent text-black"
+                      ? "bg-accent text-white"
                       : "text-white/55 hover:text-white hover:bg-bg-hover"
                   }`}
                 >
@@ -1314,27 +1294,6 @@ function App() {
       <ChangelogModal />
     </main>
     </TermsGate>
-  );
-}
-
-interface HeaderBtnProps {
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-  primary?: boolean;
-  title?: string;
-}
-
-function HeaderBtn({ onClick, icon, label, primary, title }: HeaderBtnProps) {
-  const base = "inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md transition";
-  const styles = primary
-    ? "bg-gradient-to-br from-accent-soft/20 to-accent/15 text-accent ring-1 ring-accent/40 hover:ring-accent hover:from-accent-soft/30"
-    : "bg-bg-elev/60 text-white/75 ring-1 ring-border-subtle hover:ring-accent/60 hover:text-white";
-  return (
-    <button onClick={onClick} className={`${base} ${styles}`} title={title ?? label}>
-      {icon}
-      {label && <span className="font-medium">{label}</span>}
-    </button>
   );
 }
 

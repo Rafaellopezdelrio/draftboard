@@ -155,12 +155,12 @@ export function LessonPlanView({ db, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={LESSONPLAN_TITLE_ID}
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[680px] max-h-[88vh] flex flex-col"
+        className="animate-fade-in iv-panel w-[680px] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 pt-5 pb-2 border-b border-border-subtle">
@@ -194,7 +194,7 @@ export function LessonPlanView({ db, onClose }: Props) {
                   <button
                     onClick={generate}
                     disabled={loading || !ready}
-                    className="mt-3 w-full px-4 py-2 bg-accent text-black font-medium rounded-md text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    className="mt-3 w-full px-4 py-2 bg-accent text-white font-medium rounded-md text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
                   >
                     <Sparkles className="w-4 h-4" />
                     {t("lessonPlan.generate")}

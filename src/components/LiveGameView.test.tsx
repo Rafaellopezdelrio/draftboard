@@ -58,7 +58,7 @@ async function renderView(onClose = vi.fn()) {
 }
 
 function teamPanel(title: string): HTMLElement {
-  return screen.getByText(title).closest(".rounded-lg") as HTMLElement;
+  return screen.getByText(title).closest(".iv-panel") as HTMLElement;
 }
 
 beforeEach(() => {

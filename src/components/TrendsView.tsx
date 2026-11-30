@@ -288,15 +288,15 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[680px] max-h-[85vh] flex flex-col"
+        className="animate-fade-in iv-panel p-4 w-[680px] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-lg font-semibold text-accent">{t("trends.title")}</h2>
+          <h2 className="text-[20px] font-semibold text-white">{t("trends.title")}</h2>
           <span className="text-xs text-white/40">
             {t("trends.matchCount", { count: filtered.length })}
           </span>
@@ -483,7 +483,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
               <button
                 onClick={runAi}
                 disabled={aiLoading || !aiUsable}
-                className="text-xs px-2 py-1 bg-accent text-black rounded disabled:opacity-50"
+                className="text-xs px-2 py-1 bg-accent text-white rounded disabled:opacity-50"
               >
                 {aiLoading
                   ? t("trends.analyzing")

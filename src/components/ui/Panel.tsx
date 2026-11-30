@@ -68,17 +68,17 @@ export function Panel({
     const headPad = padding === "sm" ? "px-3 py-2.5" : padding === "none" ? "px-2 py-2" : "px-4 py-3";
     const bodyPad = padding === "sm" ? "px-3 pb-3" : padding === "none" ? "" : "px-4 pb-4";
     return (
-      <div className={`bg-bg-elev/50 ring-1 ring-border-subtle rounded-lg ${className}`}>
+      <div className={`iv-panel ${className}`}>
         <button
           type="button"
           onClick={toggle}
           id={`${bodyId}-h`}
           aria-expanded={open}
           aria-controls={bodyId}
-          className={`w-full flex items-center gap-1.5 ${headPad} text-left hover:bg-bg-hover/40 rounded-lg transition-colors`}
+          className={`w-full flex items-center gap-1.5 ${headPad} text-left hover:bg-white/[0.025] rounded-lg transition-colors`}
         >
-          {icon && <span className="text-white/40">{icon}</span>}
-          <h3 className="text-[11px] uppercase tracking-widest font-semibold text-white/50">
+          {icon && <span className="text-white/45">{icon}</span>}
+          <h3 className="text-[14px] font-semibold text-white/90">
             {title}
           </h3>
           {!open && summary != null && (
@@ -106,7 +106,7 @@ export function Panel({
 
   return (
     <div
-      className={`bg-bg-elev/50 ring-1 ring-border-subtle rounded-lg ${p} ${className}`}
+      className={`iv-panel ${p} ${className}`}
     >
       {children}
     </div>
@@ -124,12 +124,12 @@ export function PanelHeader({ icon, title, subtitle, action }: PanelHeaderProps)
   return (
     <div className="flex items-center justify-between mb-2.5">
       <div className="flex items-center gap-1.5">
-        {icon && <span className="text-white/40">{icon}</span>}
-        <h3 className="text-[11px] uppercase tracking-widest font-semibold text-white/50">
+        {icon && <span className="text-white/45">{icon}</span>}
+        <h3 className="text-[14px] font-semibold text-white/90">
           {title}
         </h3>
         {subtitle && (
-          <span className="text-[10px] text-white/30 ml-1">{subtitle}</span>
+          <span className="text-[12px] text-white/40 ml-1">{subtitle}</span>
         )}
       </div>
       {action}

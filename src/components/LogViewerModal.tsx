@@ -95,12 +95,12 @@ export function LogViewerModal({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="logviewer-title"
-      className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-black/55 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="bg-bg-card border border-border-strong rounded-lg w-full max-w-3xl max-h-[80vh] flex flex-col shadow-2xl"
+        className="iv-float w-full max-w-3xl max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between p-4 border-b border-border-subtle">

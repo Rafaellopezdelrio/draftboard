@@ -57,7 +57,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-black/55 flex items-center justify-center p-4"
       onClick={onCancel}
     >
       <div
@@ -104,7 +104,7 @@ export function ConfirmDialog({
             className={`flex-1 px-3 py-2 font-medium rounded text-sm ${
               destructive
                 ? "bg-bad text-white hover:bg-bad/90"
-                : "bg-accent text-black hover:bg-accent-deep"
+                : "bg-accent text-white hover:bg-accent-deep"
             }`}
           >
             {confirmLabel}

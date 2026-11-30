@@ -31,7 +31,7 @@ export function RiotProxyField() {
         <button
           type="button"
           onClick={() => set("riotProxyUrl", DEFAULT_PREFS.riotProxyUrl)}
-          className="px-3 py-1.5 text-xs rounded bg-accent text-black font-medium"
+          className="px-3 py-1.5 text-xs rounded bg-accent text-white font-medium"
         >
           {t("prefs.proxy.restoreDefault")}
         </button>

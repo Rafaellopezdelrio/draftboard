@@ -63,8 +63,8 @@ export function Tabs<T extends string | number>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(t.value)}
             data-tab-index={idx}
-            className={`relative px-3 py-2 text-xs font-medium transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-sm ${
-              isActive ? "text-accent" : "text-white/50 hover:text-white/80"
+            className={`relative px-3 py-2 text-[13px] font-medium transition flex items-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-sm ${
+              isActive ? "text-white" : "text-white/50 hover:text-white/85"
             }`}
           >
             {t.icon}
@@ -81,7 +81,7 @@ export function Tabs<T extends string | number>({
             {isActive && (
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-accent to-transparent"
+                className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent rounded-full"
               />
             )}
           </button>

@@ -60,11 +60,11 @@ export function ShortcutsHelp({ onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="bg-bg-card border border-border-strong rounded-lg w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[80vh] overflow-y-auto"
+        className="iv-float w-full max-w-lg p-6 space-y-4 max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

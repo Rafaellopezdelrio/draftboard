@@ -28,7 +28,7 @@ function MasteryChevron({ level, large = false }: { level: number; large?: boole
     level >= 10
       ? "bg-red-500 ring-red-300"
       : level >= 7
-        ? "bg-accent ring-accent/70 text-black"
+        ? "bg-accent ring-accent/70 text-white"
         : level >= 6
           ? "bg-purple-500 ring-purple-300"
           : level >= 5
@@ -163,7 +163,7 @@ function PickHero({ suggestion: s, beginner }: { suggestion: ScoredSuggestion; b
       {/* Top-right badges row */}
       <div className="absolute -top-2 right-3 flex gap-1">
         {isPerfect && (
-          <span className="bg-gradient-to-r from-accent to-yellow-300 text-black text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full shadow-lg flex items-center gap-1">
+          <span className="bg-accent text-white text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full shadow-lg flex items-center gap-1">
             <Star className="w-2.5 h-2.5 fill-current" />
             {t("suggestions.perfectPick")}
           </span>
@@ -183,7 +183,7 @@ function PickHero({ suggestion: s, beginner }: { suggestion: ScoredSuggestion; b
             className="w-16 h-16 rounded-md ring-2 ring-accent/40"
           />
           {isOneTrick && (
-            <div className="absolute -top-1.5 -right-1.5 bg-gradient-to-br from-accent-soft to-accent text-black rounded-full p-1 shadow-lg">
+            <div className="absolute -top-1.5 -right-1.5 bg-accent text-white rounded-full p-1 shadow-lg">
               <Crown className="w-3 h-3" />
             </div>
           )}

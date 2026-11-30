@@ -1,37 +1,103 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
 
+/* Look: night ink lit by one soft violet light from the top right,
+ * translucent lit sheets, colour only where it means something
+ * (violet = Draftboard itself, blue = good for you, red = bad for you,
+ * gold = gold / top tier). Calm: no neon, no gradient text, no glow. */
 @theme {
-  /* Mint/teal accent palette. Premium look with cool tone — more
-   * modern than the old LoL-gold and matches the user's brand
-   * preference. Deep base unchanged so contrast stays high. */
-  --color-bg: #07090f;
-  --color-bg-elev: #11151f;
-  --color-bg-card: #181d2a;
-  --color-bg-hover: #1f2433;
-  --color-border-subtle: #252b3d;
-  --color-border-strong: #353c54;
-  --color-good: #22c55e;
-  --color-meh: #eab308;
-  --color-bad: #ef4444;
-  /* Mint accent. Main #4ECDC4 reads well on dark bg and pairs with
-   * a lighter mint (highlights) + deeper mint (shadows/hover). */
-  --color-accent: #4ecdc4;
-  --color-accent-soft: #a8ebe5;
-  --color-accent-deep: #2a8a82;
+  --color-bg: #0d0e13;
+  --color-bg-elev: #14151c;
+  --color-bg-card: #1b1c25;
+  --color-bg-hover: #23242f;
+  --color-border-subtle: rgb(255 255 255 / 0.07);
+  --color-border-strong: rgb(255 255 255 / 0.13);
+  /* Polarity: blue = good for you, red = bad for you. */
+  --color-good: #4c9bff;
+  --color-meh: #ffb547;
+  --color-bad: #ff5d6e;
+  /* Brand violet: the app itself (active place, focus, primary action). */
+  --color-accent: #7b6dff;
+  --color-accent-soft: #a99fff;
+  --color-accent-deep: #6c5df5;
 
-  /* Tier metal colors — kept warm so tier badges still feel like
-   * "achievement" rewards instead of melting into the mint accent. */
-  --color-tier-s: #ffd76a;
-  --color-tier-a: #c8aa6e;
-  --color-tier-b: #a3a3a3;
-  --color-tier-c: #cd7f32;
-  --color-tier-d: #6b6b6b;
+  /* Tier list grades: gold on top, then cooling down. */
+  --color-tier-s: #f4d27a;
+  --color-tier-a: #e2b25a;
+  --color-tier-b: #a6a7b8;
+  --color-tier-c: #b0714d;
+  --color-tier-d: #6f7085;
 
-  --animate-fade-in: fadeIn 200ms ease-out;
-  --animate-slide-up: slideUp 250ms ease-out;
-  --animate-scale-in: scaleIn 180ms ease-out;
+  /* Only four radii: 3, 5, 8, 12. */
+  --radius-xs: 3px;
+  --radius-sm: 3px;
+  --radius: 5px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --animate-fade-in: fadeIn 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-slide-up: fadeIn 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-scale-in: fadeIn 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-glow-pulse: glowPulse 2.5s ease-in-out infinite;
   --animate-shimmer: shimmer 2s linear infinite;
+}
+
+/* Surfaces, light and controls (not Tailwind colours, used by the
+ * recipes below and by a few components through var()). */
+:root {
+  --ink-0: #08090c;
+  --ink-1: #0d0e13;
+  --brand-rgb: 123 109 255;
+  --surface-1: rgb(190 190 255 / 0.04);
+  --surface-2: rgb(190 190 255 / 0.065);
+  --surface-3: rgb(190 190 255 / 0.09);
+  --solid-1: #14151c;
+  --solid-2: #1b1c25;
+  --well: rgb(0 0 0 / 0.22);
+  --line: rgb(255 255 255 / 0.06);
+  --line-2: rgb(255 255 255 / 0.1);
+  --text-1: #ececf3;
+  --text-2: #a6a7b8;
+  --text-3: #6f7085;
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.028), rgb(255 255 255 / 0) 55%);
+  --lit: inset 0 1px 0 rgb(255 255 255 / 0.075), inset 0 0 0 1px rgb(255 255 255 / 0.028);
+  --row: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
+  --contact: 0 1px 2px rgb(0 0 0 / 0.45);
+  --btn: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.015)), var(--surface-2);
+  --btn-hover: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03)), var(--surface-3);
+  --btn-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), var(--contact);
+  --primary: linear-gradient(180deg, #8f83ff, #6c5df5);
+  --primary-hover: linear-gradient(180deg, #9b90ff, #7869fa);
+  --primary-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 16px -6px rgb(var(--brand-rgb) / 0.55);
+  --shadow-2: 0 10px 28px -10px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  --focus: 0 0 0 2px rgb(var(--brand-rgb) / 0.55);
+  /* The light: one soft violet light from above the top right. */
+  --light: radial-gradient(90% 75% at 75% -15%,
+    rgb(var(--brand-rgb) / 0.06), rgb(var(--brand-rgb) / 0.058) 10%,
+    rgb(var(--brand-rgb) / 0.0525) 20%, rgb(var(--brand-rgb) / 0.0443) 30%,
+    rgb(var(--brand-rgb) / 0.0349) 40%, rgb(var(--brand-rgb) / 0.0256) 50%,
+    rgb(var(--brand-rgb) / 0.0172) 60%, rgb(var(--brand-rgb) / 0.0105) 70%,
+    rgb(var(--brand-rgb) / 0.0055) 80%, rgb(var(--brand-rgb) / 0.0021) 90%,
+    rgb(var(--brand-rgb) / 0));
+  /* Fine grain so the light never bands. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Segmented control: an inset well with a raised key. */
+  --inset: rgb(0 0 0 / 0.24);
+  --inset-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
+  --key: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.06)), var(--solid-1);
+  --key-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 3px rgb(0 0 0 / 0.55);
+  /* Width of the left navigation (0 when it is not shown). */
+  --nav-w: 0px;
+}
+html.has-nav { --nav-w: 60px; }
+@media (min-width: 1024px) {
+  html.has-nav { --nav-w: 216px; }
 }
 
 @keyframes fadeIn {
@@ -47,40 +113,28 @@
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes glowPulse {
-  /* Mint accent glow — matches --color-accent. Lighter highlight at
-   * 50% (accent-soft) gives the breathing effect a subtle cool shimmer. */
-  0%, 100% { box-shadow: 0 0 12px rgba(78, 205, 196, 0.4), 0 0 0 1px rgba(78, 205, 196, 0.6); }
-  50% { box-shadow: 0 0 24px rgba(78, 205, 196, 0.6), 0 0 0 2px rgba(168, 235, 229, 0.65); }
+  /* Calm breathing ring for "act now" items: no neon halo. */
+  0%, 100% { box-shadow: 0 0 0 1px rgb(var(--brand-rgb) / 0.45); }
+  50% { box-shadow: 0 0 0 2px rgb(var(--brand-rgb) / 0.7); }
 }
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("https://rsms.me/inter/font-files/InterVariable.woff2") format("woff2");
-}
-
 html, body, #root {
   height: 100%;
   margin: 0;
-  /* Body bg: dark base with subtle mint glow at top + bottom corners
-   * for branding presence without sacrificing contrast on content.
-   * Multi-stop radial keeps the center dark (#07090f) where panels sit. */
-  background:
-    radial-gradient(ellipse at top, rgba(78, 205, 196, 0.07) 0%, transparent 35%),
-    radial-gradient(ellipse at bottom right, rgba(78, 205, 196, 0.04) 0%, transparent 40%),
-    radial-gradient(ellipse at top, #0d1220 0%, #07090f 60%);
-  color: #e6e8ee;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-feature-settings: "cv11", "ss01", "ss03";
+}
+html, body {
+  /* The page: grain + the violet light over the page ink. */
+  background: var(--grain), var(--light), var(--ink-1);
+  background-attachment: fixed;
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.005em;
 }
 
 ::-webkit-scrollbar {
@@ -89,12 +143,10 @@ html, body, #root {
 }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #2a3142;
-  border-radius: 4px;
-  transition: background 150ms ease;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 5px;
 }
-/* Mint glow on hover so the scrollbar feels alive without being loud. */
-::-webkit-scrollbar-thumb:hover { background: #4ecdc4; }
+::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 0.16); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -106,20 +158,14 @@ html, body, #root {
 /* Text selection — mint tint instead of default browser blue. Reinforces
  * brand color in a subtle, polished detail users notice without noticing. */
 ::selection {
-  background: rgba(78, 205, 196, 0.35);
-  color: #ffffff;
-}
-::-moz-selection {
-  background: rgba(78, 205, 196, 0.35);
+  background: rgb(var(--brand-rgb) / 0.35);
   color: #ffffff;
 }
 
-/* Focus ring — same mint, accessible contrast for keyboard navigation.
- * Outline is offset so it sits cleanly outside rounded corners. */
+/* Focus: a soft violet ring hugging the control. */
 *:focus-visible {
-  outline: 2px solid #4ecdc4;
-  outline-offset: 2px;
-  border-radius: inherit;
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 /* Premium utilities.
@@ -132,47 +178,103 @@ html, body, #root {
  * nothing perceptual since we have no live behind-window content to
  * reveal anyway. */
 .glass {
-  background: rgba(17, 21, 31, 0.95);
+  background: var(--solid-1);
+  box-shadow: var(--lit);
 }
 .glass-strong {
-  background: rgba(7, 9, 15, 0.97);
+  background: var(--ink-0);
 }
-/* Mint gradient & text utilities. Class names kept as `.gold-*` so we
- * don't need to find-and-replace every component that consumed them —
- * the rule is the brand color, not the literal name. Refactor pass
- * later if naming bothers anyone. */
+/* Brand utilities. Names kept from the old palette so components keep
+ * working; the rule is the brand colour, flat (no gradient text). */
 .gold-gradient {
-  background: linear-gradient(135deg, #a8ebe5 0%, #4ecdc4 50%, #2a8a82 100%);
+  background: var(--primary);
 }
 .gold-text {
-  background: linear-gradient(135deg, #a8ebe5 0%, #4ecdc4 60%, #4ecdc4 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--color-accent-soft);
 }
 .gold-glow {
-  box-shadow: 0 0 16px rgba(78, 205, 196, 0.45), 0 0 0 1px rgba(78, 205, 196, 0.55);
+  box-shadow: 0 0 0 1px rgb(var(--brand-rgb) / 0.55);
 }
 .shimmer-bg {
-  background: linear-gradient(
-    90deg,
-    rgba(78, 205, 196, 0) 0%,
-    rgba(78, 205, 196, 0.18) 50%,
-    rgba(78, 205, 196, 0) 100%
-  );
+  background: linear-gradient(90deg, rgb(255 255 255 / 0) 0%, rgb(255 255 255 / 0.06) 50%, rgb(255 255 255 / 0) 100%);
   background-size: 200% 100%;
 }
+.mint-text { color: var(--color-accent); }
+.mint-bg { background-color: var(--color-accent); }
+.mint-border { border-color: var(--color-accent); }
+.mint-soft-text { color: var(--color-accent-soft); }
+.mint-deep-bg { background-color: var(--color-accent-deep); }
 
-/* Mint utility classes for direct use in components. Use these when
- * you need a brand-color value but don't want to reach for the CSS var. */
-.mint-text { color: #4ecdc4; }
-.mint-bg { background-color: #4ecdc4; }
-.mint-border { border-color: #4ecdc4; }
-.mint-soft-text { color: #a8ebe5; }
-.mint-deep-bg { background-color: #2a8a82; }
+/* Recipes. A sheet: faint sheen from the top edge over a translucent
+ * surface, lit top line and near-invisible rim (no 4-side outline). */
+.iv-panel {
+  background: var(--sheen), var(--surface-1);
+  box-shadow: var(--lit);
+  border-radius: var(--radius-lg);
+}
+/* Floating: dialogs, menus, the command palette. Opaque. */
+.iv-float {
+  background: var(--sheen), var(--solid-2);
+  box-shadow: var(--lit), var(--shadow-3);
+  border-radius: var(--radius-xl);
+}
+/* A raised button. */
+.iv-btn {
+  background: var(--btn);
+  box-shadow: var(--btn-shadow);
+  color: var(--text-1);
+  border-radius: var(--radius-md);
+  transition: background 120ms ease, color 120ms ease;
+}
+.iv-btn:hover { background: var(--btn-hover); }
+/* The one primary action of a view. */
+.iv-primary {
+  background: var(--primary);
+  box-shadow: var(--primary-shadow);
+  color: #fff;
+  border-radius: var(--radius-md);
+  transition: background 120ms ease;
+}
+.iv-primary:hover { background: var(--primary-hover); }
+.iv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--inset);
+  box-shadow: var(--inset-shadow);
+  border-radius: var(--radius-md);
+}
+.iv-seg-key {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  border-radius: var(--radius-sm);
+  transition: color 120ms ease;
+}
+.iv-seg-key:hover { color: var(--text-1); }
+.iv-seg-key[aria-pressed="true"] {
+  background: var(--key);
+  box-shadow: var(--key-shadow);
+  color: var(--text-1);
+}
+/* Large figures tighten slightly. */
+.iv-fig {
+  font-weight: 700;
+  font-stretch: 92%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Full-screen views open as pages beside the left navigation: the
+ * backdrop is the page itself, the sidebar stays visible. */
+.iv-page {
+  left: var(--nav-w) !important;
+  background: var(--grain), var(--light), var(--ink-1) !important;
+}
 
 /* Theme accent variants. Applied via data-attribute on <html>:
- *   <html data-accent="mint">      (default — see @theme above)
+ *   <html data-accent="mint">      (default violet — see @theme above)
  *   <html data-accent="sapphire">  cool blue
  *   <html data-accent="amber">     warm gold (legacy LoL feel)
  *   <html data-accent="rose">      pink/coral

@@ -65,7 +65,7 @@ async function renderView(cfg: unknown = CFG, onClose = vi.fn()) {
 function panelOf(name: string): HTMLElement {
   // Player name <p> -> nearest Panel container (rounded-lg wrapper).
   const el = screen.getByText(name, { selector: "p" });
-  return el.closest(".rounded-lg") as HTMLElement;
+  return el.closest(".iv-panel") as HTMLElement;
 }
 
 beforeEach(() => {

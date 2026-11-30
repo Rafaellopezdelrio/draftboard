@@ -225,18 +225,18 @@ export function AiChatView({ db, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={AI_CHAT_TITLE_ID}
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[680px] h-[80vh] flex flex-col"
+        className="animate-fade-in iv-panel w-[680px] h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b border-border-subtle">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-soft to-accent flex items-center justify-center shadow-[0_0_12px_rgba(78,205,196,0.4)]">
-              <Bot className="w-5 h-5 text-black" />
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-soft to-accent flex items-center justify-center">
+              <Bot className="w-5 h-5 text-white" />
             </div>
             <div>
               <h2 id={AI_CHAT_TITLE_ID} className="text-lg font-bold text-white leading-tight">
@@ -370,13 +370,13 @@ export function AiChatView({ db, onClose }: Props) {
                   className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center ${
                     isUser
                       ? "bg-bg-card ring-1 ring-border-subtle"
-                      : "bg-gradient-to-br from-accent-soft to-accent shadow-[0_0_8px_rgba(78,205,196,0.3)]"
+                      : "bg-gradient-to-br from-accent-soft to-accent"
                   }`}
                 >
                   {isUser ? (
                     <UserIcon className="w-3.5 h-3.5 text-white/70" />
                   ) : (
-                    <Bot className="w-3.5 h-3.5 text-black" />
+                    <Bot className="w-3.5 h-3.5 text-white" />
                   )}
                 </div>
                 {/* Bubble */}
@@ -402,7 +402,7 @@ export function AiChatView({ db, onClose }: Props) {
           {loading && (
             <div className="flex gap-2 animate-[fadeIn_200ms_ease-out]">
               <div className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-br from-accent-soft to-accent">
-                <Bot className="w-3.5 h-3.5 text-black" />
+                <Bot className="w-3.5 h-3.5 text-white" />
               </div>
               <div className="bg-bg-card border border-border-subtle rounded-lg rounded-tl-sm px-3 py-2.5">
                 <div className="flex gap-1">
@@ -441,7 +441,7 @@ export function AiChatView({ db, onClose }: Props) {
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="px-4 py-2.5 bg-accent text-black font-semibold rounded-md text-sm disabled:opacity-40 hover:bg-accent-deep transition inline-flex items-center gap-1.5 shadow-[0_0_8px_rgba(78,205,196,0.3)]"
+              className="px-4 py-2.5 bg-accent text-white font-semibold rounded-md text-sm disabled:opacity-40 hover:bg-accent-deep transition inline-flex items-center gap-1.5"
               title={t("aiChat.sendTip")}
             >
               <Send className="w-3.5 h-3.5" />

@@ -83,15 +83,15 @@ export function ChampionStatsView({ db, onClose }: Props) {
     : champions;
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6" onClick={onClose}>
       <div
         role="dialog"
         aria-label={t("championStats.title")}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[980px] max-w-[96vw] max-h-[88vh] flex flex-col"
+        className="animate-fade-in iv-panel p-4 w-[980px] max-w-[96vw] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3 gap-3">
-          <h2 className="text-lg font-semibold text-accent">{t("championStats.title")}</h2>
+          <h2 className="text-[20px] font-semibold text-white">{t("championStats.title")}</h2>
           <div className="flex items-center gap-3">
             <span className="text-xs text-white/40">{t("championStats.gameCount", { count: games.length })}</span>
             <button

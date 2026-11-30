@@ -171,16 +171,16 @@ export function CoachView({ db, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={COACH_TITLE_ID}
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[820px] max-h-[85vh] flex flex-col"
+        className="animate-fade-in iv-panel p-4 w-[820px] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3 gap-3">
-          <h2 id={COACH_TITLE_ID} className="text-lg font-semibold text-accent">Coach</h2>
+          <h2 id={COACH_TITLE_ID} className="text-[20px] font-semibold text-white">Coach</h2>
           <div className="flex-1 grid grid-cols-3 gap-1 max-h-32 overflow-y-auto">
             {matchOptions.map((m) => {
               const selected = m.id === matchId;
@@ -301,7 +301,7 @@ export function CoachView({ db, onClose }: Props) {
                   <button
                     onClick={runAi}
                     disabled={aiLoading || !aiUsable}
-                    className="text-xs px-2 py-1 bg-accent text-black rounded disabled:opacity-50"
+                    className="text-xs px-2 py-1 bg-accent text-white rounded disabled:opacity-50"
                   >
                     {aiLoading ? t("coach.aiAnalyzing") : t("coach.aiAnalyze")}
                   </button>

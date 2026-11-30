@@ -77,16 +77,16 @@ export function PreferencesView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={PREFS_TITLE_ID}
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[640px] max-h-[85vh] overflow-y-auto"
+        className="animate-fade-in iv-panel p-4 w-[640px] max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3">
-          <h2 id={PREFS_TITLE_ID} className="text-lg font-semibold text-accent">
+          <h2 id={PREFS_TITLE_ID} className="text-[20px] font-semibold text-white">
             {t("preferences.title")}
           </h2>
           <button
@@ -189,7 +189,7 @@ export function PreferencesView({ onClose }: Props) {
         <div className="flex justify-end mt-4">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-accent text-black font-medium rounded"
+            className="px-4 py-2 bg-accent text-white font-medium rounded"
           >
             {t("preferences.done")}
           </button>

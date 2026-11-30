@@ -84,7 +84,7 @@ export function RuneIcon({ name, keystone = false, small = false }: Props) {
       <img
         src={src}
         alt={label}
-        className={`${size} rounded ${keystone ? "ring-2 ring-accent/70 shadow-[0_0_8px_rgba(78,205,196,0.45)] bg-black/40 p-0.5" : "ring-1 ring-border-subtle bg-black/30"}`}
+        className={`${size} rounded ${keystone ? "ring-2 ring-accent/70 bg-black/40 p-0.5" : "ring-1 ring-border-subtle bg-black/30"}`}
         onError={(e) => {
           const img = e.currentTarget;
           img.style.opacity = "0.3";

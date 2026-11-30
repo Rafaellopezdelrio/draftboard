@@ -19,7 +19,7 @@ export function MomentBar({ moment, children }: { moment: Moment; children?: Rea
             key={m}
             aria-current={m === moment ? "step" : undefined}
             className={`px-3.5 py-1.5 rounded-full text-sm font-semibold ${
-              m === moment ? "bg-accent text-black" : "text-white/55"
+              m === moment ? "bg-accent text-white" : "text-white/55"
             }`}
           >
             {i + 1} · {t(`simple.moment.${m}`)}

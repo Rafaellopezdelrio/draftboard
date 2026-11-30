@@ -68,12 +68,12 @@ export function FeedbackModal({ contextTag, prefill, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="feedback-title"
-      className="fixed inset-0 z-[85] bg-black/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[85] bg-black/55 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="bg-bg-card border border-border-strong rounded-lg w-full max-w-md p-6 space-y-3 shadow-2xl"
+        className="iv-float w-full max-w-md p-6 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-start gap-2">
@@ -128,7 +128,7 @@ export function FeedbackModal({ contextTag, prefill, onClose }: Props) {
           <button
             onClick={submit}
             disabled={busy || !body.trim()}
-            className="flex-1 px-3 py-2 bg-accent text-black font-medium rounded hover:bg-accent-deep transition disabled:opacity-40 text-sm"
+            className="flex-1 px-3 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition disabled:opacity-40 text-sm"
           >
             {busy ? t("feedback.sending") : t("feedback.send")}
           </button>

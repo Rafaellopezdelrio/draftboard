@@ -50,7 +50,7 @@ export function OwnMasteriesPanel({ db, masteries, personalStats }: Props) {
                 <span
                   className={`absolute -top-1 -right-1 text-[9px] font-bold leading-none px-1 py-0.5 rounded ${
                     m.championLevel >= 10
-                      ? "bg-accent text-black"
+                      ? "bg-accent text-white"
                       : m.championLevel >= 7
                         ? "bg-bg-elev text-accent ring-1 ring-accent/60"
                         : "bg-bg-elev text-white/60 ring-1 ring-border-subtle"

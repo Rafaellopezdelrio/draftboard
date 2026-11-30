@@ -137,7 +137,7 @@ export function PatchNewBanner({ db, masteries, onOpenDetail }: Props) {
       {onOpenDetail && hasNotes && (
         <button
           onClick={onOpenDetail}
-          className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded bg-accent text-black hover:bg-accent/90 transition flex items-center gap-1"
+          className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded bg-accent text-white hover:bg-accent/90 transition flex items-center gap-1"
         >
           {t("patchBanner.viewChanges")} <ChevronRight className="w-3 h-3" />
         </button>

@@ -79,7 +79,7 @@ export function SkillOrderSection({ order, championId, patch }: Props) {
                 </span>
               )}
               {lvl && (
-                <span className="absolute -bottom-1 -right-1 text-[9px] font-bold bg-accent text-black rounded-full w-4 h-4 inline-flex items-center justify-center ring-1 ring-bg">
+                <span className="absolute -bottom-1 -right-1 text-[9px] font-bold bg-accent text-white rounded-full w-4 h-4 inline-flex items-center justify-center ring-1 ring-bg">
                   {lvl}
                 </span>
               )}

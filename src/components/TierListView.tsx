@@ -227,12 +227,12 @@ export function TierListView({ db, onClose, onSelectChampion, onDbUpdate }: Prop
       role="dialog"
       aria-modal="true"
       aria-labelledby={TIERLIST_TITLE_ID}
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[820px] max-h-[88vh] flex flex-col"
+        className="animate-fade-in iv-panel w-[820px] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

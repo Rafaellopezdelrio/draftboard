@@ -365,8 +365,15 @@ describe("App — header", () => {
     ["AI Coach", "AiChatView"],
     ["Tier List", "TierListView"],
     ["Buscar", "SummonerLookupView"],
-    ["Live", "LiveGameView"],
-  ])("header button %s opens and closes %s", async (label, view) => {
+    ["Partida en vivo", "LiveGameView"],
+    ["Coach post-partida", "CoachView"],
+    ["Tendencias", "TrendsView"],
+    ["Historial", "HistoryView"],
+    ["Plan 7 días", "LessonPlanView"],
+    ["Preferencias", "PreferencesView"],
+    ["Configuración Riot", "SettingsView"],
+    ["Diagnóstico", "DiagnosticsView"],
+  ])("sidebar entry %s opens and closes %s", async (label, view) => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(await screen.findByTestId(view)).toBeInTheDocument();
@@ -374,21 +381,17 @@ describe("App — header", () => {
     expect(screen.queryByTestId(view)).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["Mi juego", "Coach post-partida", "CoachView"],
-    ["Mi juego", "Tendencias", "TrendsView"],
-    ["Mi juego", "Historial", "HistoryView"],
-    ["Mi juego", "Plan 7 días", "LessonPlanView"],
-    ["Ajustes", "Preferencias", "PreferencesView"],
-    ["Ajustes", "Configuración Riot", "SettingsView"],
-    ["Ajustes", "Diagnóstico", "DiagnosticsView"],
-  ])("menu %s → %s opens %s", async (menu, item, view) => {
+  it("the sidebar keeps one page open at a time and marks it as current", async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole("button", { name: menu }));
-    fireEvent.click(await screen.findByText(item));
-    expect(await screen.findByTestId(view)).toBeInTheDocument();
-    fireEvent.click(screen.getByText(`close-${view}`));
-    expect(screen.queryByTestId(view)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Tier List" }));
+    expect(await screen.findByTestId("TierListView")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tier List" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    expect(await screen.findByTestId("HistoryView")).toBeInTheDocument();
+    expect(screen.queryByTestId("TierListView")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
+    expect(screen.queryByTestId("HistoryView")).not.toBeInTheDocument();
   });
 
   it("picking a champion in the tier list closes it and opens that champion's guide", async () => {
@@ -614,16 +617,14 @@ describe("App — simple view (default)", () => {
     expect(screen.queryByTestId("SimpleHomeView")).not.toBeInTheDocument();
   });
 
-  it("shows the three-step screen and four header entries instead of the panels", async () => {
+  it("shows the three-step screen with the sidebar instead of the panels", async () => {
     h.gamePhase.phase = "ChampSelect";
     await renderApp();
     expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
-    for (const name of ["Partida", "Coach", "Buscar", "Ajustes"]) {
+    for (const name of ["Inicio", "Partida en vivo", "AI Coach", "Buscar", "Preferencias"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
-    expect(screen.queryByRole("button", { name: "Tier List" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Mi juego" })).not.toBeInTheDocument();
   });
 
   // Rafael 24/11: the rival scout's voice only played behind "more details".
@@ -669,24 +670,22 @@ describe("App — simple view (default)", () => {
     });
   });
 
-  it("the moved entries still open their views from the menus", async () => {
+  it("the sidebar opens the same views in the simple view", async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
-    fireEvent.click(await screen.findByText("Mejores campeones"));
+    fireEvent.click(screen.getByRole("button", { name: "Tier List" }));
     expect(await screen.findByTestId("TierListView")).toBeInTheDocument();
     fireEvent.click(screen.getByText("close-TierListView"));
-    fireEvent.click(screen.getByRole("button", { name: "Coach" }));
-    fireEvent.click(await screen.findByText("Coach post-partida"));
+    fireEvent.click(screen.getByRole("button", { name: "Coach post-partida" }));
     expect(await screen.findByTestId("CoachView")).toBeInTheDocument();
   });
 
-  it("'more details' opens the full layout and Partida returns to the simple one", async () => {
+  it("'more details' opens the full layout and Inicio returns to the simple one", async () => {
     h.gamePhase.phase = "ChampSelect";
     await renderApp();
     act(() => (h.props.SimpleDraftView.onShowDetails as () => void)());
     expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
     expect(screen.queryByTestId("SimpleDraftView")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Partida" }));
+    fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
     expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
   });

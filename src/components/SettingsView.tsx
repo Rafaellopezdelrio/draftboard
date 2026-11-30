@@ -231,15 +231,15 @@ export function SettingsView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={SETTINGS_TITLE_ID}
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-6 w-[520px] space-y-3 max-h-[85vh] overflow-y-auto"
+        className="animate-fade-in iv-panel p-6 w-[520px] space-y-3 max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id={SETTINGS_TITLE_ID} className="text-lg font-semibold text-accent">{t("settings.title")}</h2>
+        <h2 id={SETTINGS_TITLE_ID} className="text-[20px] font-semibold text-white">{t("settings.title")}</h2>
 
         <ProxyOrLcuStatusBanner />
 
@@ -436,7 +436,7 @@ export function SettingsView({ onClose }: Props) {
 
         <div className="flex justify-end gap-2 pt-2">
           {!devTools && (
-            <button onClick={onClose} className="px-4 py-2 bg-accent text-black font-medium rounded">
+            <button onClick={onClose} className="px-4 py-2 bg-accent text-white font-medium rounded">
               {t("common.close")}
             </button>
           )}
@@ -451,7 +451,7 @@ export function SettingsView({ onClose }: Props) {
           <button
             disabled={localBusy || !hasRiotAccess || !riotIdName || !riotIdTag}
             onClick={handleSaveAndSync}
-            className="px-4 py-2 bg-accent text-black font-medium rounded disabled:opacity-50"
+            className="px-4 py-2 bg-accent text-white font-medium rounded disabled:opacity-50"
             title={
               !hasRiotAccess
                 ? t("settings.needKeyOrProxyShort")

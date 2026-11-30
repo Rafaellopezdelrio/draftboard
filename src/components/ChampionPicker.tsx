@@ -85,12 +85,12 @@ export function ChampionPicker({
       role="dialog"
       aria-modal="true"
       aria-labelledby={TITLE_ID}
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[680px] max-h-[80vh] flex flex-col"
+        className="animate-fade-in iv-float p-4 w-[680px] max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={TITLE_ID} className="sr-only">

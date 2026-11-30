@@ -362,7 +362,7 @@ describe("SummonerLookupView — profile rendering", () => {
     const aatrox = screen.getByTitle("Aatrox · M12 · 346k pts");
     const ahri = screen.getByTitle("Ahri · M7 · 120k pts");
     const lee = screen.getByTitle("Lee Sin · M5 · 8k pts");
-    expect(within(aatrox).getByText("M12")).toHaveClass("bg-accent", "text-black");
+    expect(within(aatrox).getByText("M12")).toHaveClass("bg-accent", "text-white");
     expect(within(ahri).getByText("M7")).toHaveClass("bg-accent/30");
     expect(within(lee).getByText("M5")).toHaveClass("bg-bg-elev");
     expect(within(aatrox).getByText("346k")).toBeInTheDocument();

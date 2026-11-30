@@ -143,7 +143,7 @@ export function LolvvvProBuild({ championId, championName, role, patch }: Props)
               </p>
               {showRuneButton && (
                 <button
-                  className="text-xs font-medium px-2 py-0.5 bg-accent text-black rounded hover:bg-accent-deep transition"
+                  className="text-xs font-medium px-2 py-0.5 bg-accent text-white rounded hover:bg-accent-deep transition"
                   onClick={applyPage}
                 >
                   {applyStatus || t("build.apply")}

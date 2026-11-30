@@ -116,7 +116,7 @@ describe("OwnMasteriesPanel", () => {
   it("styles badges by mastery level and rings the top-1 main at M7+", () => {
     render(<OwnMasteriesPanel db={db} masteries={[m(1, 10, 1000), m(2, 7, 1000), m(3, 6, 1000)]} personalStats={[]} />);
     open();
-    expect(screen.getByText("M10").className).toContain("bg-accent text-black");
+    expect(screen.getByText("M10").className).toContain("bg-accent text-white");
     expect(screen.getByText("M7").className).toContain("text-accent ring-1 ring-accent/60");
     expect(screen.getByText("M6").className).toContain("text-white/60");
 

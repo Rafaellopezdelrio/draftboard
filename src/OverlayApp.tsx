@@ -230,11 +230,11 @@ export function OverlayApp() {
         // backdrop-blur removed for perf: chip background is already
         // opaque (0.97 alpha), and the always-topmost overlay window
         // DWM recompositor cost outweighs the visual gain.
-        className="m-1.5 rounded-lg ring-1 ring-white/40 px-3 py-2 flex flex-col gap-2 shadow-2xl w-fit"
+        className="m-1.5 rounded-xl px-3 py-2.5 flex flex-col gap-2 w-fit"
         style={{
-          backgroundColor: "rgba(6, 8, 16, 0.97)",
+          backgroundColor: "rgba(20, 21, 28, 0.96)",
           boxShadow:
-            "0 8px 32px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08) inset",
+            "inset 0 1px 0 rgba(255,255,255,0.075), inset 0 0 0 1px rgba(255,255,255,0.06), 0 10px 28px -10px rgba(0,0,0,0.6)",
         }}
       >
         {/* Header: drag handle + close */}
@@ -249,8 +249,8 @@ export function OverlayApp() {
               button explicitly re-enables pointer events so it stays
               clickable. */}
           <div className="flex items-center gap-1.5 pointer-events-none">
-            <Activity className="w-3 h-3 text-good animate-pulse" />
-            <span className="text-[9px] uppercase tracking-widest text-good font-semibold">
+            <Activity className="w-3 h-3 text-accent-soft" />
+            <span className="text-[10px] uppercase tracking-wider text-white/60 font-semibold">
               {displayGameMode(snapshot.gameData.gameMode)}
             </span>
           </div>
@@ -271,16 +271,16 @@ export function OverlayApp() {
             "are WE winning the kill score". */}
         <div className="flex items-center justify-between px-1">
           <span
-            className="text-blue-300 font-bold tabular-nums text-base leading-none"
+            className="text-good iv-fig text-lg leading-none"
             title={t("overlay.yourTeam")}
           >
             {myKills}
           </span>
-          <span className="font-bold tabular-nums text-white text-sm leading-none">
+          <span className="iv-fig text-white text-[15px] leading-none">
             {formatTime(gameTime)}
           </span>
           <span
-            className="text-red-300 font-bold tabular-nums text-base leading-none"
+            className="text-bad iv-fig text-lg leading-none"
             title={t("overlay.enemyTeam")}
           >
             {theirKills}
@@ -289,7 +289,7 @@ export function OverlayApp() {
 
         {/* Live coach — the actionable layer (soul/baron/deaths/lane/HP). */}
         {liveCoach.length > 0 && (
-          <div className="border-t border-white/10 pt-1.5 space-y-0.5">
+          <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
             {liveCoach.map((c) => (
               <p
                 key={c.key}
@@ -303,7 +303,7 @@ export function OverlayApp() {
 
         {/* Your personal stats — KDA + CS + Gold + Lvl + Ward */}
         {me && (
-          <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-[10px] border-t border-white/10 pt-1.5">
+          <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 text-[10px] border-t border-white/[0.06] pt-1.5">
             <Stat label="KDA" value={kda} accent />
             <Stat label="CS" value={`${cs} (${csPerMin.toFixed(1)})`} />
             <Stat label="Lvl" value={String(me.level)} />
@@ -320,7 +320,7 @@ export function OverlayApp() {
 
         {/* Objective timers */}
         {timers && (timers.nextDragonAt !== null || timers.nextBaronAt !== null) && (
-          <div className="border-t border-white/10 pt-1.5 space-y-0.5">
+          <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
             {timers.nextDragonAt !== null && (
               <ObjectiveRow
                 icon={<Sparkles className="w-2.5 h-2.5 text-orange-300" />}
@@ -340,8 +340,8 @@ export function OverlayApp() {
 
         {/* Teams at-a-glance: ally + enemy rows with champ + lvl + KDA */}
         {allies.length > 0 && (
-          <div className="border-t border-white/10 pt-1.5 space-y-0.5">
-            <p className="text-[8px] uppercase tracking-widest text-blue-300/80 font-semibold">
+          <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
+            <p className="text-[8px] uppercase tracking-widest text-good/85 font-semibold">
               {t("overlay.allies")}
             </p>
             {allies.map((p) => (
@@ -350,8 +350,8 @@ export function OverlayApp() {
           </div>
         )}
         {enemies.length > 0 && (
-          <div className="border-t border-white/10 pt-1.5 space-y-0.5">
-            <p className="text-[8px] uppercase tracking-widest text-red-300/80 font-semibold">
+          <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
+            <p className="text-[8px] uppercase tracking-widest text-bad/85 font-semibold">
               {t("overlay.enemies")}
             </p>
             {enemies.map((p) => (
@@ -406,7 +406,7 @@ function ObjectiveRow({
         <span className="text-white/65">{label}</span>
       </div>
       {ready ? (
-        <span className="text-good font-semibold uppercase text-[9px]">
+        <span className="text-accent-soft font-semibold uppercase text-[9px]">
           spawn
         </span>
       ) : (

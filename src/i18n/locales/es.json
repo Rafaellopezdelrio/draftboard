@@ -33,7 +33,10 @@
     "liveSimple": "En partida",
     "cache": "Caché",
     "cacheTitle": "Mostrando datos guardados — se vuelven a pedir en segundo plano.",
-    "basicDataTitle": "Las fuentes de meta (op.gg/dpm) no respondieron — se muestran datos básicos de respaldo. Se reintenta en segundo plano; la tier list y las sugerencias serán más precisas cuando vuelvan."
+    "basicDataTitle": "Las fuentes de meta (op.gg/dpm) no respondieron — se muestran datos básicos de respaldo. Se reintenta en segundo plano; la tier list y las sugerencias serán más precisas cuando vuelvan.",
+    "home": "Inicio",
+    "liveGame": "Partida en vivo",
+    "searchHint": "Buscar campeones, vistas, acciones..."
   },
   "winConditions": {
     "title": "Game plan",

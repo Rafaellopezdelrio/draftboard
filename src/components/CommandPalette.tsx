@@ -155,7 +155,7 @@ export function CommandPalette({ commands, onClose }: Props) {
       onClick={onClose}
     >
       <div
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[560px] overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
+        className="animate-fade-in iv-float w-[560px] overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.4)]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >

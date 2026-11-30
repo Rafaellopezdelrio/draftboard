@@ -80,11 +80,11 @@ export function LiveGameView({ db, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg w-[760px] max-h-[88vh] flex flex-col"
+        className="animate-fade-in iv-panel w-[760px] max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 pt-5 pb-3 border-b border-border-subtle flex items-center justify-between">

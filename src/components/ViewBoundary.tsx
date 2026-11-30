@@ -103,7 +103,7 @@ function ViewBoundaryFallback({
     <div
       role="alert"
       aria-live="assertive"
-      className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4"
     >
       <div className="bg-bg-card border border-red-500/30 rounded-lg max-w-md w-full p-6 space-y-4 shadow-2xl">
         <header className="flex items-start gap-3">
@@ -159,7 +159,7 @@ function ViewBoundaryFallback({
               reReport();
               onRetry();
             }}
-            className="flex-1 px-4 py-2 bg-accent text-black font-medium rounded hover:bg-accent-deep transition flex items-center justify-center gap-2"
+            className="flex-1 px-4 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition flex items-center justify-center gap-2"
           >
             <RotateCw className="w-4 h-4" />
             {t("common.retry")}

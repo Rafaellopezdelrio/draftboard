@@ -12,13 +12,13 @@ export function Logo({ size = 28 }: { size?: number }) {
           {/* Logo gradient — mint palette matching --color-accent.
             * ID kept as `logoGold` so existing path refs don't break. */}
           <linearGradient id="logoGold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#a8ebe5" />
-            <stop offset="50%" stopColor="#4ecdc4" />
-            <stop offset="100%" stopColor="#2a8a82" />
+            <stop offset="0%" stopColor="#a99fff" />
+            <stop offset="50%" stopColor="#7b6dff" />
+            <stop offset="100%" stopColor="#6c5df5" />
           </linearGradient>
           <linearGradient id="logoBg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1f2433" />
-            <stop offset="100%" stopColor="#11151f" />
+            <stop offset="0%" stopColor="#1b1c25" />
+            <stop offset="100%" stopColor="#14151c" />
           </linearGradient>
         </defs>
         <rect width="32" height="32" rx="7" fill="url(#logoBg)" />
@@ -31,13 +31,13 @@ export function Logo({ size = 28 }: { size?: number }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="24" cy="9" r="2.5" fill="#22c55e" />
+        <circle cx="24" cy="9" r="2.5" fill="#4c9bff" />
       </svg>
       <div className="leading-none">
-        <p className="gold-text text-base font-bold tracking-tight">
+        <p className="text-white text-[17px] font-semibold tracking-tight">
           Draftboard
         </p>
-        <p className="text-[9px] text-white/40 uppercase tracking-widest">
+        <p className="text-[11px] text-white/40 mt-0.5">
           for League of Legends
         </p>
       </div>

@@ -122,10 +122,10 @@ export function InGameTimers() {
       : t(`liveTimers.names.${row.key}`);
 
   return (
-    <div className="space-y-2 p-3 bg-bg-elev border border-border-subtle rounded">
+    <div className="iv-panel space-y-2 p-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm uppercase tracking-wide text-accent flex items-center gap-1.5">
-          <Activity className="w-3.5 h-3.5 animate-pulse" />
+        <h3 className="text-[14px] font-semibold text-white flex items-center gap-1.5">
+          <Activity className="w-3.5 h-3.5 text-accent-soft" />
           {t("liveTimers.heading")}
         </h3>
         {live && (
@@ -155,14 +155,14 @@ export function InGameTimers() {
               <div
                 key={row.key}
                 className={`relative rounded p-2 border overflow-hidden ${
-                  ready ? "border-good ring-2 ring-good/40 bg-good/5 animate-pulse" : row.ringColor
+                  ready ? "border-accent/40 bg-accent/10" : row.ringColor
                 }`}
               >
                 <div className="flex items-center gap-1.5 mb-0.5">
                   <Icon className={`w-3.5 h-3.5 ${row.color}`} />
-                  <p className={`text-sm font-semibold ${row.color}`}>{rowName(row)}</p>
+                  <p className={`text-[13px] font-semibold ${row.color}`}>{rowName(row)}</p>
                 </div>
-                <p className={`text-xs tabular-nums ${ready ? "text-good font-bold" : "text-white/85"}`}>
+                <p className={`text-xs tabular-nums ${ready ? "text-accent-soft font-bold" : "text-white/85"}`}>
                   {ready ? t("liveTimers.spawnNow") : t("liveTimers.next", { label: formatTime(etaSec) })}
                 </p>
                 {killedAt !== null && (
@@ -190,7 +190,7 @@ export function InGameTimers() {
             >
               <div className="flex items-center gap-1.5 mb-0.5">
                 <Icon className={`w-3.5 h-3.5 ${row.color}`} />
-                <p className={`text-sm font-semibold ${row.color}`}>{rowName(row)}</p>
+                <p className={`text-[13px] font-semibold ${row.color}`}>{rowName(row)}</p>
               </div>
               <p className="text-[11px] text-white/65 tabular-nums">
                 {t("liveTimers.firstSpawn", { min: Math.round(row.firstSpawnSec / 60) })}

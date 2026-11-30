@@ -94,7 +94,7 @@ export function AboutModal({ onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -102,7 +102,7 @@ export function AboutModal({ onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-title"
-        className="bg-bg-card border border-border-strong rounded-lg w-full max-w-md p-6 space-y-4 shadow-2xl"
+        className="iv-float w-full max-w-md p-6 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -131,7 +131,7 @@ export function AboutModal({ onClose }: Props) {
           <button
             onClick={handleCheck}
             disabled={checking}
-            className="w-full px-3 py-2 bg-accent text-black font-medium rounded hover:bg-accent-deep transition flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full px-3 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             {checking ? t("common.loading") : t("about.checkUpdates")}

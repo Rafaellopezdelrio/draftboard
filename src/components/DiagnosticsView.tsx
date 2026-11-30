@@ -288,16 +288,16 @@ export function DiagnosticsView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={DIAG_TITLE_ID}
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-[scaleIn_180ms_ease-out] glass border border-border-strong rounded-lg p-4 w-[560px] max-h-[80vh] overflow-y-auto"
+        className="animate-fade-in iv-panel p-4 w-[560px] max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
-          <h2 id={DIAG_TITLE_ID} className="text-lg font-semibold text-accent">{t("diagnostics.title")}</h2>
+          <h2 id={DIAG_TITLE_ID} className="text-[20px] font-semibold text-white">{t("diagnostics.title")}</h2>
           <div className="flex gap-2">
             <button
               onClick={copyReport}

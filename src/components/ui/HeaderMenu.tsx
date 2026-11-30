@@ -70,7 +70,7 @@ export function HeaderMenu({ label, icon, items }: Props) {
       <button
         ref={triggerRef}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md transition bg-bg-elev/60 text-white/75 ring-1 ring-border-subtle hover:ring-accent/60 hover:text-white"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md transition iv-btn text-white/80 hover:text-white"
       >
         {icon}
         <span className="font-medium">{label}</span>
@@ -82,12 +82,12 @@ export function HeaderMenu({ label, icon, items }: Props) {
         createPortal(
           <div
             ref={menuRef}
-            className="fixed min-w-[200px] border border-border-strong rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.85)] overflow-hidden animate-[scaleIn_120ms_ease-out] origin-top-right"
+            className="fixed min-w-[200px] rounded-lg overflow-hidden animate-fade-in origin-top-right"
             style={{
               top: pos.top,
               left: pos.left,
               zIndex: 9999, // far above any other content (modals use z-40-50)
-              backgroundColor: "rgb(17, 21, 31)", // fully opaque
+              backgroundColor: "var(--solid-2)", boxShadow: "var(--lit), var(--shadow-3)",
             }}
           >
             {items.map((it, i) => (
@@ -97,7 +97,7 @@ export function HeaderMenu({ label, icon, items }: Props) {
                   it.onClick();
                   setOpen(false);
                 }}
-                className="w-full inline-flex items-center gap-2.5 px-3 py-2.5 text-xs text-white/85 hover:bg-accent/10 hover:text-accent transition text-left first:pt-3 last:pb-3"
+                className="w-full inline-flex items-center gap-2.5 px-3 py-2.5 text-xs text-white/85 hover:bg-white/[0.05] hover:text-white transition text-left first:pt-3 last:pb-3"
               >
                 <span className="text-white/55">{it.icon}</span>
                 <span className="font-medium">{it.label}</span>

@@ -143,7 +143,7 @@ export function TermsGate({ children }: Props) {
               setPref("termsAcceptedVersion", TERMS_VERSION);
             }}
             disabled={!agreeChecked}
-            className="w-full px-4 py-2.5 bg-accent text-black font-medium rounded hover:bg-accent-deep transition disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full px-4 py-2.5 bg-accent text-white font-medium rounded hover:bg-accent-deep transition disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isReAcceptance ? t("terms.acceptUpdated") : t("terms.acceptNew")}
           </button>
