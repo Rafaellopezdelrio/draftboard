@@ -6,6 +6,17 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.15] — 2026-11-30
+
+### Changed
+- Percentages read "52%" instead of "52 de cada 100" / "52 out of 100"
+  (win chance, matchups, bans, trends); shorter lines, the long explanation
+  stays in the explain/tips buttons.
+
+### Fixed
+- Simple in-game screen: "Next up" showed an empty box when no counter item
+  applied; it now says there is nothing special to buy yet.
+
 ## [0.6.14] — 2026-11-30
 
 ### Changed

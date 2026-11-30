@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.15",
+    date: "2026-11-30",
+    highlights: [
+      "🔢 Los porcentajes se leen de un vistazo: 52% en vez de \"52 de cada 100\"",
+      "🛒 En partida, \"Lo siguiente\" ya no sale vacío: si no hay nada especial que comprar, te lo dice",
+    ],
+    highlightsEn: [
+      "🔢 Percentages read at a glance: 52% instead of \"52 out of 100\"",
+      "🛒 In game, \"Next up\" is never an empty box: if there is nothing special to buy, it says so",
+    ],
+  },
+  {
     version: "0.6.14",
     date: "2026-11-30",
     highlights: [
