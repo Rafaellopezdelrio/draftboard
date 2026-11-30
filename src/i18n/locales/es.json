@@ -923,7 +923,47 @@
     "redTeam": "Equipo rojo",
     "needRiotId": "Necesitas configurar tu Riot ID en Configuración para detectar tu partida.",
     "needApiKey": "Necesitas configurar tu Riot API Key en Configuración (o un proxy).",
-    "openClient": "Abre el LoL para ver tu partida."
+    "openClient": "Abre el LoL para ver tu partida.",
+    "yourTeam": "Tu equipo",
+    "you": "tú",
+    "teamGold": "{{gold}} en objetos",
+    "cols": {
+      "player": "Jugador",
+      "rank": "Rango",
+      "winrate": "Victorias",
+      "mastery": "Maestría",
+      "kda": "KDA",
+      "gold": "Oro objetos",
+      "vsLane": "vs línea"
+    },
+    "unranked": "Sin clasificar",
+    "games_one": "{{count}} partida",
+    "games_other": "{{count}} partidas",
+    "noMastery": "Poca",
+    "points": "{{n}} pts",
+    "masteryLevel": "Nivel {{level}}",
+    "tags": {
+      "main": "Main",
+      "newOnChamp": "Poca maestría",
+      "streak": "En racha",
+      "winning": "Gana mucho",
+      "veteran": "Veterano"
+    },
+    "tagHelp": {
+      "main": "Es su campeón principal: lo conoce de memoria, no esperes errores de mecánica.",
+      "newOnChamp": "Casi no ha jugado este campeón: castiga sus errores pronto.",
+      "streak": "Lleva varias victorias seguidas en clasificatoria.",
+      "winning": "Gana más del 58 % de sus clasificatorias esta temporada.",
+      "veteran": "Lleva mucho tiempo en esta liga."
+    },
+    "drawer": "Ficha de {{name}}",
+    "close": "Cerrar",
+    "noData": "Riot no ha devuelto datos de este jugador.",
+    "topChamps": "Sus campeones con más maestría",
+    "masteryOn": "Con {{champ}} tiene {{n}} pts, lejos de sus favoritos.",
+    "items": "Objetos",
+    "vsLaneGap": "{{gap}} contra su rival de línea",
+    "liveHint": "Los objetos, el oro y el KDA salen cuando la partida corre en este PC."
   },
   "commandPalette": {
     "group": "Acciones",

@@ -13,6 +13,7 @@ import type { RankState } from "../hooks/useLcuPersonalData";
 import type { Insight } from "../engine/coachEngine";
 import { loadMatchInsights, pickKeyPoints } from "../services/matchInsights";
 import { queueLabel } from "../data/queueNames";
+import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 
 interface Props {
   db: ChampionDb;
@@ -59,26 +60,6 @@ const DOT: Record<Insight["severity"], string> = {
   info: "bg-white/40",
 };
 
-/** Master and above have no divisions. */
-const NO_DIVISION = new Set(["MASTER", "GRANDMASTER", "CHALLENGER"]);
-const TIER_COLOR: Record<string, string> = {
-  IRON: "#9a9a9a",
-  BRONZE: "#c08560",
-  SILVER: "#aebbc8",
-  GOLD: "#e2b25a",
-  PLATINUM: "#4fc0b0",
-  EMERALD: "#3ccb8c",
-  DIAMOND: "#7d93ff",
-  MASTER: "#b67cff",
-  GRANDMASTER: "#ff6b78",
-  CHALLENGER: "#f4d27a",
-};
-function emblemUrl(tier: string): string | null {
-  const t = tier.toUpperCase();
-  return TIER_COLOR[t]
-    ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${t.toLowerCase()}.png`
-    : null;
-}
 
 export type QueueFilter = "all" | "solo" | "flex" | "normal" | "aram";
 const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "normal", "aram"];
@@ -287,7 +268,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
     : rank === "unranked"
       ? t("simpleHome.unranked")
       : null;
-  const emblem = solo ? emblemUrl(solo.tier) : null;
+  const emblem = solo ? rankEmblemUrl(solo.tier) : null;
   const best = rift.length ? bestChampion(rift) : null;
   const bestChamp = best ? db.champions[String(best.championId)] : undefined;
   const dayStart = new Date();

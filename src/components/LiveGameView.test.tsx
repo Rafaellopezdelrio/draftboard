@@ -3,9 +3,12 @@
 //   - Missing PUUID -> "needRiotId" error; missing API key without proxy ->
 //     "needApiKey" error; with a proxy URL the API key is not required.
 //   - null game -> "not in game" notice; thrown error -> shown verbatim.
-//   - Game found -> elapsed minutes, blue/red team rows (champion resolved
-//     by numeric key, fallback "#id"; riotId or first 8 chars of PUUID;
-//     summoner spell ids), and the queue/map/mode footer.
+//   - Game found -> elapsed minutes + queue name, blue/red team rows
+//     (champion resolved by numeric key, fallback "#id"; riotId or first 8
+//     chars of PUUID; summoner spell icons).
+//   - Each player's rank, win rate, mastery and tags come from liveScout;
+//     with the game running on this PC, KDA, item gold and the lane gap.
+//   - Clicking a player opens the side card; its close button hides it.
 //   - Refresh button re-queries; Escape / backdrop close.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -13,15 +16,29 @@ import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { LiveGameView } from "./LiveGameView";
 import type { ChampionDb } from "../types/champion";
 import type { CurrentGameInfo } from "../services/riotApi";
+import type { LiveGamePlayer, LiveGameItem } from "../services/liveClient";
+import type { LivePlayerInfo } from "../services/liveScout";
 
 vi.mock("../services/settingsRepo", () => ({ loadSettings: vi.fn() }));
 vi.mock("../services/riotApi", () => ({
   getCurrentGameByPuuid: vi.fn(),
   getRiotProxyUrl: vi.fn(),
 }));
+vi.mock("../services/liveScout", async (orig) => ({
+  ...(await orig<typeof import("../services/liveScout")>()),
+  scoutLivePlayer: vi.fn(async () => null),
+}));
+vi.mock("../hooks/useLiveGame", () => ({ useLiveGame: vi.fn() }));
+vi.mock("../services/itemMeta", () => ({
+  getItemMeta: () => undefined,
+  loadItemMeta: async () => {},
+  subscribeToItemMeta: () => () => {},
+}));
 
 import { loadSettings } from "../services/settingsRepo";
 import { getCurrentGameByPuuid, getRiotProxyUrl } from "../services/riotApi";
+import { scoutLivePlayer } from "../services/liveScout";
+import { useLiveGame } from "../hooks/useLiveGame";
 
 const db = {
   patch: "16.10.1",
@@ -65,6 +82,8 @@ beforeEach(() => {
   vi.mocked(loadSettings).mockReset();
   vi.mocked(getCurrentGameByPuuid).mockReset();
   vi.mocked(getRiotProxyUrl).mockReset().mockReturnValue(null);
+  vi.mocked(scoutLivePlayer).mockReset().mockResolvedValue(null);
+  vi.mocked(useLiveGame).mockReturnValue({ inGame: false, snapshot: null, reason: "not-running" });
 });
 
 afterEach(() => {
@@ -126,33 +145,38 @@ describe("LiveGameView — states", () => {
 });
 
 describe("LiveGameView — game found", () => {
-  it("renders elapsed time, both teams and the footer", async () => {
+  it("renders elapsed time, queue and both teams", async () => {
     vi.mocked(loadSettings).mockResolvedValue(CFG as never);
     vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
     await renderView();
 
     expect(getCurrentGameByPuuid).toHaveBeenCalledWith(CFG, "my-puuid");
-    expect(screen.getByText(/12 min/)).toBeInTheDocument();
-    expect(screen.getByText("Queue 420 · Map 11 · CLASSIC")).toBeInTheDocument();
+    expect(screen.getByText("12 min")).toBeInTheDocument();
+    expect(screen.getByText("SoloQ")).toBeInTheDocument();
     expect(screen.getByTitle("Refrescar")).toHaveTextContent(/actualizado \d+s/);
 
     const blue = teamPanel("Equipo azul");
     expect(within(blue).getByText("2")).toBeInTheDocument();
     expect(within(blue).getByRole("img", { name: "Aatrox" })).toHaveAttribute("src", "aatrox.png");
-    expect(within(blue).getByText("Rafa#EUW")).toBeInTheDocument();
-    expect(within(blue).getByText("D4")).toBeInTheDocument();
-    expect(within(blue).getByText("F12")).toBeInTheDocument();
+    expect(within(blue).getByText("Rafa")).toBeInTheDocument();
+    expect(within(blue).getByText("#EUW")).toBeInTheDocument();
+    expect(within(blue).getByRole("img", { name: "Destello" })).toBeInTheDocument();
+    expect(within(blue).getByRole("img", { name: "Teleportar" })).toBeInTheDocument();
     // Unknown champion -> "#id" and PUUID prefix when no riotId.
     expect(within(blue).getByText("#9999")).toBeInTheDocument();
     expect(within(blue).getByText("bbbbbbbb")).toBeInTheDocument();
-    expect(within(blue).getAllByRole("img")).toHaveLength(1);
+    // Not my team (my PUUID is not in the game).
+    expect(within(blue).queryByText("Tu equipo")).toBeNull();
 
     const red = teamPanel("Equipo rojo");
     expect(within(red).getByText("1")).toBeInTheDocument();
     expect(within(red).getByText("Lee Sin")).toBeInTheDocument();
-    expect(within(red).getByText("Enemy#KR")).toBeInTheDocument();
-    expect(within(red).getByText("D14")).toBeInTheDocument();
+    expect(within(red).getByText("Enemy")).toBeInTheDocument();
+    expect(within(red).getByRole("img", { name: "Prender" })).toBeInTheDocument();
     expect(within(red).queryByText("Aatrox")).not.toBeInTheDocument();
+    // Without the game running on this PC the live columns stay out.
+    expect(screen.getByText(/salen cuando la partida corre en este PC/)).toBeInTheDocument();
+    expect(screen.queryByText("vs línea")).toBeNull();
   });
 
   it("clamps negative game length (loading screen) to 0 min", async () => {
@@ -160,6 +184,85 @@ describe("LiveGameView — game found", () => {
     vi.mocked(getCurrentGameByPuuid).mockResolvedValue({ ...GAME, gameLength: -30 });
     await renderView();
     expect(screen.getByText(/^\s*0 min$/)).toBeInTheDocument();
+  });
+});
+
+describe("LiveGameView — players", () => {
+  const mastery = (championId: number, championPoints: number) => ({
+    championId,
+    championLevel: 7,
+    championPoints,
+    lastPlayTime: 0,
+  });
+  const INFO: LivePlayerInfo = {
+    rank: { tier: "GOLD", division: "II", lp: 45, wins: 30, losses: 20, hotStreak: true, veteran: false },
+    mastery: mastery(266, 250_000),
+    top: [mastery(266, 250_000), mastery(64, 40_000)],
+    masteryKnown: true,
+  };
+
+  it("shows rank, win rate, mastery and tags per player; the card opens on click", async () => {
+    vi.mocked(loadSettings).mockResolvedValue({ ...CFG, puuid: "aaaaaaaa-blue-1" } as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
+    vi.mocked(scoutLivePlayer).mockImplementation(async (_cfg, puuid) => (puuid === "aaaaaaaa-blue-1" ? INFO : null));
+    await renderView();
+    await act(async () => {});
+
+    expect(scoutLivePlayer).toHaveBeenCalledWith(
+      expect.objectContaining({ puuid: "aaaaaaaa-blue-1" }),
+      "aaaaaaaa-blue-1",
+      266
+    );
+    const blue = teamPanel("Equipo azul");
+    expect(within(blue).getByText("Tu equipo")).toBeInTheDocument();
+    expect(within(blue).getByText("Oro II")).toBeInTheDocument();
+    expect(within(blue).getByText("60%")).toBeInTheDocument();
+    expect(within(blue).getByText("250k pts")).toBeInTheDocument();
+    expect(within(blue).getByText("Main")).toBeInTheDocument();
+    expect(within(blue).getByText("En racha")).toBeInTheDocument();
+
+    fireEvent.click(within(blue).getByText("Rafa").closest("button")!);
+    const drawer = screen.getByTestId("live-player-drawer");
+    expect(drawer).toHaveTextContent("Es su campeón principal");
+    expect(within(drawer).getByText("Lee Sin")).toBeInTheDocument(); // among their top champions
+    fireEvent.click(within(drawer).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByTestId("live-player-drawer")).toBeNull();
+  });
+
+  it("in game on this PC: KDA, item gold and the gold gap with the lane opponent", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
+    const item = (itemID: number, price: number, count = 1) =>
+      ({ itemID, price, count, slot: 0, canUse: false, consumable: false, displayName: `i${itemID}` }) as LiveGameItem;
+    const player = (id: string, team: "ORDER" | "CHAOS", items: LiveGameItem[]) =>
+      ({
+        championName: id,
+        rawChampionName: `game_character_displayname_${id}`,
+        team,
+        position: "TOP",
+        items,
+        scores: { kills: 3, deaths: 1, assists: 2, creepScore: 98, wardScore: 0 },
+      }) as unknown as LiveGamePlayer;
+    vi.mocked(useLiveGame).mockReturnValue({
+      inGame: true,
+      reason: "in-game",
+      snapshot: {
+        activePlayer: null,
+        events: [],
+        gameData: { gameMode: "CLASSIC", gameTime: 600, mapNumber: 11 },
+        allPlayers: [player("Aatrox", "ORDER", [item(3071, 3100)]), player("LeeSin", "CHAOS", [item(1036, 350, 2)])],
+      },
+    });
+    await renderView();
+
+    const blue = teamPanel("Equipo azul");
+    expect(within(blue).getByText("3.1k")).toBeInTheDocument();
+    expect(within(blue).getByText("+2.4k")).toBeInTheDocument();
+    expect(within(blue).getByText("98 súbditos")).toBeInTheDocument();
+    const red = teamPanel("Equipo rojo");
+    expect(within(red).getByText("700")).toBeInTheDocument();
+    expect(within(red).getByText("−2.4k")).toBeInTheDocument();
+    expect(screen.queryByText(/salen cuando la partida corre en este PC/)).toBeNull();
   });
 });
 

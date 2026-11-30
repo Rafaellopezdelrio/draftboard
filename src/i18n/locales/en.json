@@ -923,7 +923,47 @@
     "redTeam": "Red team",
     "needRiotId": "Set your Riot ID in Settings to detect your game.",
     "needApiKey": "Set your Riot API Key in Settings (or a proxy).",
-    "openClient": "Open LoL to see your game."
+    "openClient": "Open LoL to see your game.",
+    "yourTeam": "Your team",
+    "you": "you",
+    "teamGold": "{{gold}} in items",
+    "cols": {
+      "player": "Player",
+      "rank": "Rank",
+      "winrate": "Win rate",
+      "mastery": "Mastery",
+      "kda": "KDA",
+      "gold": "Item gold",
+      "vsLane": "vs lane"
+    },
+    "unranked": "Unranked",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "noMastery": "Low",
+    "points": "{{n}} pts",
+    "masteryLevel": "Level {{level}}",
+    "tags": {
+      "main": "Main",
+      "newOnChamp": "Low mastery",
+      "streak": "Hot streak",
+      "winning": "Wins a lot",
+      "veteran": "Veteran"
+    },
+    "tagHelp": {
+      "main": "Their main champion: they know it inside out, don't count on mechanical mistakes.",
+      "newOnChamp": "They have barely played this champion: punish their mistakes early.",
+      "streak": "On a ranked win streak.",
+      "winning": "Wins over 58% of their ranked games this season.",
+      "veteran": "Has been in this league for a long time."
+    },
+    "drawer": "{{name}}'s card",
+    "close": "Close",
+    "noData": "Riot returned no data for this player.",
+    "topChamps": "Their highest-mastery champions",
+    "masteryOn": "{{n}} pts on {{champ}}, far from their favourites.",
+    "items": "Items",
+    "vsLaneGap": "{{gap}} against their lane opponent",
+    "liveHint": "Items, gold and KDA show up when the game runs on this PC."
   },
   "commandPalette": {
     "group": "Actions",
