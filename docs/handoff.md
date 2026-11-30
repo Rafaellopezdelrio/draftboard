@@ -5,7 +5,7 @@ open. Not user documentation — see [`../README.md`](../README.md) for that.
 
 ## Status
 
-- **2026-11-30 — v0.6.10 released** (Rafael: "Publica"). Team mode reads
+- **2026-11-30 — v0.6.11 released** (worker 2026-11-30.2, version 45f170c7; signature identical, installer 6 878 349 bytes): a hidden or minimized window comes up when champ select starts (`useRevealOnChampSelect`), new installs start with Windows unless unticked (TermsGate). **v0.6.10 released** (Rafael: "Publica"). Team mode reads
   the style from the draft (`liveStyle`/`styleGaps` in `teamStyle.ts`, card
   `TeamStyleCard`, the manual buttons and `useTeamStyleStore` are gone);
   second ban phase bans for the enemy's open positions (`banEngine`
