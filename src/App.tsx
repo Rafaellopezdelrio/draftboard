@@ -35,6 +35,7 @@ import {
   Calendar,
   Radio,
   MessageSquare,
+  User,
 } from "lucide-react";
 
 // Lazy-load all modals — only fetched when opened, keeps initial bundle smaller.
@@ -102,6 +103,11 @@ const LessonPlanView = lazy(() =>
 const LiveGameView = lazy(() =>
   import("./components/LiveGameView").then((m) => ({
     default: m.LiveGameView,
+  }))
+);
+const ProfileView = lazy(() =>
+  import("./components/ProfileView").then((m) => ({
+    default: m.ProfileView,
   }))
 );
 import { BanSuggestionsPanel } from "./components/BanSuggestionsPanel";
@@ -260,6 +266,7 @@ function App() {
   const [showProPlayers, setShowProPlayers] = useState(false);
   const [showLessonPlan, setShowLessonPlan] = useState(false);
   const [showLiveGame, setShowLiveGame] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -416,6 +423,7 @@ function App() {
   useViewBreadcrumb("DataPrivacyView", showPrivacy);
   useViewBreadcrumb("TierListView", showTierList);
   useViewBreadcrumb("ProPlayersView", showProPlayers);
+  useViewBreadcrumb("ProfileView", showProfile);
   useViewBreadcrumb("ChampionGuideView", !!guideChampionKey);
 
   // Sentry global tags — pushed to the scope so every event carries
@@ -733,7 +741,7 @@ function App() {
   const pageSetters = [
     setShowSettings, setShowHistory, setShowCoach, setShowTrends, setShowChampions,
     setShowPrefs, setShowDiag, setShowChat, setShowPrivacy, setShowTierList,
-    setShowLookup, setShowProPlayers, setShowLessonPlan, setShowLiveGame,
+    setShowLookup, setShowProPlayers, setShowLessonPlan, setShowLiveGame, setShowProfile,
   ];
   const goTo = (open?: (v: boolean) => void) => {
     pageSetters.forEach((s) => s(false));
@@ -744,6 +752,7 @@ function App() {
     : showTierList ? "tier"
     : showLookup ? "search"
     : showLiveGame ? "live"
+    : showProfile ? "profile"
     : showCoach ? "coach"
     : showTrends ? "trends"
     : showHistory ? "history"
@@ -783,6 +792,7 @@ function App() {
         groups={[
           [
             { key: "home", label: t("nav.home"), icon: <Home />, onClick: () => { goTo(); setShowDetails(false); } },
+            { key: "profile", label: t("nav.profile"), icon: <User />, onClick: () => goTo(setShowProfile) },
             { key: "live", label: t("nav.liveGame"), icon: <Radio />, onClick: () => goTo(setShowLiveGame), dot: gamePhase.phase === "InProgress" },
             { key: "ai", label: t("nav.aiCoach"), icon: <Sparkles />, onClick: () => goTo(setShowChat) },
           ],
@@ -1239,6 +1249,11 @@ function App() {
         {showLiveGame && (
           <ViewBoundary viewName="LiveGameView" onClose={() => setShowLiveGame(false)}>
             <LiveGameView db={db} onClose={() => setShowLiveGame(false)} />
+          </ViewBoundary>
+        )}
+        {showProfile && (
+          <ViewBoundary viewName="ProfileView" onClose={() => setShowProfile(false)}>
+            <ProfileView db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
           </ViewBoundary>
         )}
         {guideChampionKey && (

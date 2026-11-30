@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { lcuMasteries, lcuRank } from "../services/lcuPersonalData";
 import { loadSettings } from "../services/settingsRepo";
+import { recordLp } from "../services/lpHistory";
 import {
   getTopMasteries,
   getLeagueEntriesByPuuid,
@@ -144,8 +145,11 @@ export function useLcuPersonalData(lcuConnected: boolean, refreshKey: string | n
       if (cancelled) return;
       // Client closed and no Riot access (e.g. a fresh install): show the last
       // rank seen instead of nothing.
-      if (next) saveLastRank(cfg?.puuid, next);
-      else next = loadLastRank(cfg?.puuid);
+      if (next) {
+        saveLastRank(cfg?.puuid, next);
+        // A fresh read (not the remembered one) is a point on the LP chart.
+        if (next !== "unranked" && cfg?.puuid) recordLp(cfg.puuid, "solo", next);
+      } else next = loadLastRank(cfg?.puuid);
       if (next && next !== "unranked") setCoachEloBucket(next.tier);
       setRank(next);
 

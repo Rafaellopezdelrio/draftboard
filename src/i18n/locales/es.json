@@ -36,7 +36,8 @@
     "basicDataTitle": "Las fuentes de meta (op.gg/dpm) no respondieron — se muestran datos básicos de respaldo. Se reintenta en segundo plano; la tier list y las sugerencias serán más precisas cuando vuelvan.",
     "home": "Inicio",
     "liveGame": "Partida en vivo",
-    "searchHint": "Buscar campeones, vistas, acciones..."
+    "searchHint": "Buscar campeones, vistas, acciones...",
+    "profile": "Perfil"
   },
   "winConditions": {
     "title": "Game plan",
@@ -2639,5 +2640,72 @@
       "pick": "alguien que atrape a un rival suelto",
       "splitpush": "alguien que empuje solo una línea"
     }
+  },
+  "profile": {
+    "title": "Perfil",
+    "update": "Actualizar",
+    "noName": "Tu cuenta",
+    "you": "Tú",
+    "lastGame": "Última partida {{ago}}",
+    "soloQueue": "Clasificatoria Solo/Dúo",
+    "flex": "Flexible",
+    "winsShort": "{{n}}V",
+    "lossesShort": "{{n}}D",
+    "record": "{{wins}}V {{losses}}D",
+    "games_one": "{{count}} partida",
+    "games_other": "{{count}} partidas",
+    "champsTitle": "Campeones",
+    "champMode": {
+      "recent": "Recientes",
+      "mastery": "Maestría"
+    },
+    "noMastery": "Abre el cliente de LoL para ver tu maestría.",
+    "tabs": {
+      "label": "Partes del perfil",
+      "games": "Partidas",
+      "champions": "Campeones",
+      "friends": "Amigos"
+    },
+    "hours": "{{h}} h {{m}}",
+    "lpTitle": "Historial de LP",
+    "lpQueue": {
+      "solo": "Solo/Dúo",
+      "flex": "Flexible"
+    },
+    "lpSince_one": "LP desde el {{date}} · {{count}} cambio",
+    "lpSince_other": "LP desde el {{date}} · {{count}} cambios",
+    "peak": "Lo más alto",
+    "lpEmpty": "Riot no guarda tu LP de antes, así que lo apuntamos nosotros desde hoy. Tras tu próxima partida clasificatoria verás aquí la gráfica.",
+    "perfTitle": "Rendimiento",
+    "perfLast_one": "Última partida",
+    "perfLast_other": "Últimas {{count}} partidas",
+    "historyTitle": "Historial de partidas",
+    "kdaValue": "{{n}} KDA",
+    "csMin": "{{n}} súbditos/min",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "vs": "vs",
+    "more": "Ver más",
+    "winRate": "{{n}} % victorias",
+    "timePlayed": "{{time}} jugadas",
+    "cols": {
+      "champion": "Campeón",
+      "games": "Partidas",
+      "winRate": "Victorias",
+      "kda": "KDA",
+      "csMin": "Súbditos/min",
+      "time": "Tiempo jugado"
+    },
+    "friendsLoading_one": "Leyendo tu última partida…",
+    "friendsLoading_other": "Leyendo tus últimas {{count}} partidas…",
+    "friendsUnavailable": "Para ver con quién juegas hacen falta partidas guardadas y el acceso a Riot (Configuración Riot).",
+    "friendsFrom_one": "De tu última partida",
+    "friendsFrom_other": "De tus últimas {{count}} partidas",
+    "withFriends": "Con amigos",
+    "alone": "Solo",
+    "noFriends": "Nadie ha jugado contigo dos o más veces en estas partidas.",
+    "unknownPlayer": "Jugador",
+    "vsAlone": "{{n}} pts frente a solo",
+    "agoYesterday": "ayer"
   }
 }

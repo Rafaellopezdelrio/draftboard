@@ -36,7 +36,8 @@
     "basicDataTitle": "The meta sources (op.gg/dpm) did not answer — showing basic backup data. Retrying in the background; the tier list and suggestions get more precise once they are back.",
     "home": "Home",
     "liveGame": "Live game",
-    "searchHint": "Search champions, views, actions..."
+    "searchHint": "Search champions, views, actions...",
+    "profile": "Profile"
   },
   "winConditions": {
     "title": "Game plan",
@@ -2639,5 +2640,72 @@
       "pick": "someone who catches a lone enemy",
       "splitpush": "someone who pushes a lane alone"
     }
+  },
+  "profile": {
+    "title": "Profile",
+    "update": "Update",
+    "noName": "Your account",
+    "you": "You",
+    "lastGame": "Last game {{ago}}",
+    "soloQueue": "Ranked Solo/Duo",
+    "flex": "Flex",
+    "winsShort": "{{n}}W",
+    "lossesShort": "{{n}}L",
+    "record": "{{wins}}W {{losses}}L",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "champsTitle": "Champions",
+    "champMode": {
+      "recent": "Recent",
+      "mastery": "Mastery"
+    },
+    "noMastery": "Open the LoL client to see your mastery.",
+    "tabs": {
+      "label": "Profile sections",
+      "games": "Games",
+      "champions": "Champions",
+      "friends": "Friends"
+    },
+    "hours": "{{h}} h {{m}}",
+    "lpTitle": "LP history",
+    "lpQueue": {
+      "solo": "Solo/Duo",
+      "flex": "Flex"
+    },
+    "lpSince_one": "LP since {{date}} · {{count}} change",
+    "lpSince_other": "LP since {{date}} · {{count}} changes",
+    "peak": "Peak",
+    "lpEmpty": "Riot doesn't keep your past LP, so we record it ourselves from today. After your next ranked game the chart shows up here.",
+    "perfTitle": "Performance",
+    "perfLast_one": "Last game",
+    "perfLast_other": "Last {{count}} games",
+    "historyTitle": "Match history",
+    "kdaValue": "{{n}} KDA",
+    "csMin": "{{n}} CS/min",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "vs": "vs",
+    "more": "Show more",
+    "winRate": "{{n}}% win rate",
+    "timePlayed": "{{time}} played",
+    "cols": {
+      "champion": "Champion",
+      "games": "Games",
+      "winRate": "Win rate",
+      "kda": "KDA",
+      "csMin": "CS/min",
+      "time": "Time played"
+    },
+    "friendsLoading_one": "Reading your last game…",
+    "friendsLoading_other": "Reading your last {{count}} games…",
+    "friendsUnavailable": "To see who you play with you need stored games and Riot access (Riot settings).",
+    "friendsFrom_one": "From your last game",
+    "friendsFrom_other": "From your last {{count}} games",
+    "withFriends": "With friends",
+    "alone": "Alone",
+    "noFriends": "Nobody played with you two or more times in these games.",
+    "unknownPlayer": "Player",
+    "vsAlone": "{{n}} pts vs alone",
+    "agoYesterday": "yesterday"
   }
 }

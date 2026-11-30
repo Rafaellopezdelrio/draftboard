@@ -164,7 +164,7 @@ export function perfStats(matches: MatchRow[]): PerfStat[] {
   ].filter((s): s is PerfStat => s !== null);
 }
 
-function Sparkline({ values }: { values: number[] }) {
+export function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return <span className="w-24 h-7" aria-hidden="true" />;
   const W = 96;
   const H = 28;
@@ -188,7 +188,7 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 /** A ring filled to `value / max`, the figure in the middle. */
-function Ring({ value, max, label, tone, size = 44 }: {
+export function Ring({ value, max, label, tone, size = 44 }: {
   value: number; max: number; label: string; tone: string; size?: number;
 }) {
   const r = size / 2 - 3;
@@ -213,7 +213,7 @@ function Ring({ value, max, label, tone, size = 44 }: {
     </span>
   );
 }
-const kdaTone = (r: number) =>
+export const kdaTone = (r: number) =>
   r >= 4 ? "var(--color-accent-soft)" : r >= 2.5 ? "var(--color-good)" : r >= 1.5 ? "var(--color-meh)" : "var(--color-bad)";
 
 export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat, onShowDetails }: Props) {
