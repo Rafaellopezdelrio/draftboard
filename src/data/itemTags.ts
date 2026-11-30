@@ -40,7 +40,6 @@ export const ITEM_TAGS: Record<number, ItemSignal> = {
   6662: { armor: 50, hp: 400 },              // Iceborn Gauntlet
   6665: { armor: 50, mr: 50, hp: 350 },      // Jak'Sho, The Protean
   3047: { armor: 25 },                       // Plated Steelcaps
-  3193: { armor: 30, mr: 30, hp: 350 },      // Gargoyle Stoneplate
   3190: { armor: 30, mr: 30, hp: 200 },      // Locket of the Iron Solari
   3084: { armor: 25, hp: 1000 },             // Heartsteel
 
@@ -54,7 +53,6 @@ export const ITEM_TAGS: Record<number, ItemSignal> = {
   8020: { mr: 50, hp: 400, ap: 65 },         // Abyssal Mask
   3814: { mr: 35, ad: 60 },                  // Edge of Night
   3139: { mr: 30, ad: 55 },                  // Mercurial Scimitar
-  6035: { mr: 30, ad: 50 },                  // Silvermere Dawn
   3157: { mr: 0, ap: 100, armor: 50 },       // Zhonya's (also armor!)
 
   // --- HP / TANK STACKS ---
@@ -65,7 +63,6 @@ export const ITEM_TAGS: Record<number, ItemSignal> = {
   // --- HEAL / LIFESTEAL (triggers grievous wounds rec) ---
   3072: { ad: 80, heal: true },              // Bloodthirster
   6333: { ad: 55, armor: 55, heal: true },   // Death's Dance
-  6630: { ad: 60, heal: true },              // Goredrinker
   3074: { ad: 65, heal: true },              // Ravenous Hydra
   6673: { ad: 50, hp: 400, shield: true, heal: true }, // Immortal Shieldbow (lifesteal + shield)
   1053: { ad: 15, heal: true },              // Vampiric Scepter
@@ -82,7 +79,6 @@ export const ITEM_TAGS: Record<number, ItemSignal> = {
   3031: { ad: 70, crit: true },              // Infinity Edge
   3046: { ad: 0, crit: true },               // Phantom Dancer
   3095: { ad: 55, crit: true },              // Stormrazor
-  6671: { ad: 60, crit: true },              // Essence Reaver
   3094: { ad: 35, crit: true },              // Rapid Firecannon
   3036: { ad: 35, crit: true },              // Lord Dominik's Regards
   3033: { ad: 35, crit: true },              // Mortal Reminder (also grievous wounds itself)

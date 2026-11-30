@@ -30,7 +30,7 @@ describe("suggestInGameAdaptations", () => {
   it("returns empty before min game time", () => {
     const out = suggestInGameAdaptations({
       champion: adcChamp,
-      enemyPlayers: [{ items: [{ itemID: 3072 }] }, { items: [{ itemID: 6630 }] }],
+      enemyPlayers: [{ items: [{ itemID: 3072 }] }, { items: [{ itemID: 3074 }] }],
       gameTime: 60,
     });
     expect(out).toEqual([]);
@@ -41,7 +41,7 @@ describe("suggestInGameAdaptations", () => {
       champion: adcChamp,
       enemyPlayers: [
         { items: [{ itemID: 3072 }] }, // Bloodthirster
-        { items: [{ itemID: 6630 }] }, // Goredrinker
+        { items: [{ itemID: 3074 }] }, // Ravenous Hydra
       ],
       gameTime: 15 * 60,
     });
@@ -93,7 +93,7 @@ describe("suggestInGameAdaptations", () => {
       champion: adcChamp,
       enemyPlayers: [
         { items: [{ itemID: 3072 }] },
-        { items: [{ itemID: 6630 }] },
+        { items: [{ itemID: 3074 }] },
       ],
       gameTime: 15 * 60,
       myItems: [{ itemID: 3033 }], // already have Mortal Reminder
@@ -107,7 +107,7 @@ describe("suggestInGameAdaptations", () => {
     name: id,
     tags,
   });
-  const healers = [{ items: [{ itemID: 3072 }] }, { items: [{ itemID: 6630 }] }];
+  const healers = [{ items: [{ itemID: 3072 }] }, { items: [{ itemID: 3074 }] }];
   const armorStack = [
     { items: [{ itemID: 3143 }] },
     { items: [{ itemID: 3075 }] },
