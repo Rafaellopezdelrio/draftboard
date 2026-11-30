@@ -542,8 +542,8 @@ the old version.
   Production key (form answers ready in docs/RIOT_KEY_APPLICATION.md; user applies in the portal; describe the real features,
   incl. enemy scout, overlay, live coach, LCU writes); (2) open proxy relay —
   fixed in worker 5149610 (app-only allow-list, typed ids, 120/min);
-  (3) op.gg web scrape — replaced by op.gg's public MCP. **Worker not
-  deployed yet** (needs the user's explicit "despliega"). User decision: gray
+  (3) op.gg web scrape — replaced by op.gg's public MCP. (2) and (3) are
+  live (every worker deploy since includes them); (1) still open. User decision: gray
   areas (in-game voice coach, in-game scout, auto-runes, lolvvv/u.gg, TermsGate
   wording) are kept and should be improved to real-coach quality.
 - **Roadmap order set by the user (2026-11-02):** 1) polish the existing base,
@@ -551,15 +551,11 @@ the old version.
   MCP `lol_get_lane_matchup_guide` (my_champion vs opponent, UPPER_SNAKE
   names, e.g. LEE_SIN / NUNU_WILLUMP) returns a matchup-specific build (core
   items, boots, starters, runes, skills), `opponent_champion_tip` and lane
-  advantage — the natural source.
-
-- **dpm.lol gates the worker too** (2026-10-27): uncached buckets (`all`,
-  `gold_plus`, `platinum_plus`, `diamond_plus`, `master`) get a Cloudflare
-  challenge (403) from the deployed worker; edge-cached ones still answer.
-  Mitigation committed (not deployed): 7-day last-good copy served on 403.
-  Not bypassing the challenge — if dpm stays gated, the op.gg fallback is the
-  real source. `tier=all` was already `422 Invalid tier` before; its new value
-  is still unknown (the browser pane's policy check failed this session).
+  advantage — the natural source. (3) is built: `opggMatchupBuild.ts` /
+  worker `opggMatchups.js`.
+- **powerSpikes covers 53/173 champions** (2026-11-30). op.gg's MCP has no
+  win rate by game length, so the other 120 have no data source; the profiles
+  are hand ratings + es/en summaries. Champions without one show no spike bars.
 - **Champ-select pick detection under Riot's anonymized champ select** (mostly resolved — see 2026-10-29 below). The LCU
   session carries `obfuscatedPuuid` / `playerAlias`, and `myTeam[].championId` +
   `session.actions[].championId` read 0 where the app looks, so the local
