@@ -267,6 +267,19 @@ describe("TierListView — source selector", () => {
     expect(screen.queryByText(/usando/)).toBeNull();
   });
 
+  it("op.gg down, saved list served: says how old it is", () => {
+    setPrefs({ metaSource: "opgg" });
+    const savedAt = Date.now() - 3 * 24 * 3_600_000;
+    render(<TierListView db={mkDb({ metaSourceRequested: "opgg", metaSourceUsed: "opgg", metaSavedAt: savedAt })} onClose={() => {}} />);
+    expect(screen.getByTestId("tierlist-saved")).toHaveTextContent("lista guardada hace 3 días");
+  });
+
+  it("live op.gg list: no saved-list note", () => {
+    setPrefs({ metaSource: "opgg" });
+    render(<TierListView db={mkDb({ metaSourceRequested: "opgg", metaSourceUsed: "opgg" })} onClose={() => {}} />);
+    expect(screen.queryByTestId("tierlist-saved")).toBeNull();
+  });
+
   it("dpm on but this list fell back to op.gg: same note, rank select only (no region or period)", () => {
     setPrefs({ metaSource: "dpm" });
     render(<TierListView db={mkDb({ metaSourceRequested: "dpm", metaSourceUsed: "opgg" })} onClose={() => {}} />);

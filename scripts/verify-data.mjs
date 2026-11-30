@@ -86,53 +86,127 @@ async function checkWukongSlug() {
   }
 }
 
-async function checkBuild() {
-  try {
-    const j = await getJson("/opgg/build?champion=aatrox&role=TOP");
-    const n = (j.coreItems ?? []).length;
-    if (n > 0) pass("build (aatrox/top)", `${n} core-item set(s)`);
-    else fail("build (aatrox/top)", "no core items");
-  } catch (e) {
-    fail("build (aatrox/top)", e.message);
+// One champion per lane, and every part of the build the app shows. op.gg
+// changes its answer format without notice and our readers then return
+// nothing instead of failing: spells (field order, 2026-11) and the skill
+// order (string → list, 2026-11) both went blank for weeks unnoticed while
+// this only counted core items.
+const BUILD_PROBES = [
+  ["aatrox", "TOP"],
+  ["leesin", "JUNGLE"],
+  ["ahri", "MID"],
+  ["jinx", "ADC"],
+  ["thresh", "SUPPORT"],
+];
+const ITEM_LISTS = ["coreItems", "boots", "starterItems", "lastItems", "fourthItems", "fifthItems", "sixthItems"];
+
+function buildProblems(j) {
+  const bad = [];
+  if (!(j.coreItems ?? []).length) bad.push("no core items");
+  for (const list of ITEM_LISTS)
+    for (const e of j[list] ?? [])
+      if (!(e.ids ?? []).length || e.ids.some((id) => !(id >= 1000))) bad.push(`${list}: non-item id ${JSON.stringify(e.ids)}`);
+  const spells = j.summonerSpells ?? [];
+  if (!spells.length) bad.push("no summoner spells");
+  else if (spells.some((s) => (s.ids ?? []).length !== 2 || s.ids.some((id) => !(id > 0)))) bad.push("bad spell pair");
+  const skills = j.skills ?? [];
+  if (!skills.length) bad.push("no skill order");
+  else if (!/^[QWER]{10,}$/.test(skills[0].order ?? "")) bad.push(`odd skill order "${skills[0].order}"`);
+  const runes = j.runes ?? [];
+  if (!runes.length) bad.push("no runes");
+  else if ((runes[0].primaryRunes ?? []).length !== 4) bad.push("primary rune page not 4 runes");
+  return [...new Set(bad)];
+}
+
+async function checkBuilds() {
+  for (const [champ, role] of BUILD_PROBES) {
+    const name = `build (${champ}/${role.toLowerCase()})`;
+    try {
+      const bad = buildProblems(await getJson(`/opgg/build?champion=${champ}&role=${role}`));
+      if (bad.length) fail(name, bad.join("; "));
+      else pass(name, "items, spells, skills, runes");
+    } catch (e) {
+      fail(name, e.message);
+    }
   }
+}
+
+const LANES = ["top", "jungle", "mid", "adc", "support"];
+
+function tierListProblems(j) {
+  const bad = [];
+  for (const lane of LANES) {
+    const rows = j[lane] ?? [];
+    if (rows.length < 15) {
+      bad.push(`${lane}: only ${rows.length} champs`);
+      continue;
+    }
+    if (rows.some((r) => !r.name || !(r.winRate >= 0.4 && r.winRate <= 0.6))) bad.push(`${lane}: win rate out of 40-60 %`);
+    if (rows.some((r) => !(r.pickRate >= 0 && r.pickRate <= 1))) bad.push(`${lane}: pick rate out of range`);
+    const s = rows.filter((r) => r.tier === "S" || r.tier === "S+");
+    if (!s.length) bad.push(`${lane}: no S`);
+    if (s.some((r) => r.winRate < 0.51)) bad.push(`${lane}: an S under 51 %`);
+  }
+  return bad;
 }
 
 async function checkMeta() {
   try {
-    const j = await getJson("/opgg/tierlist");
-    const n = (j.top ?? []).length;
-    if (n > 0) pass("meta tierlist", `${n} top-lane champs`);
-    else fail("meta tierlist", "empty top lane");
+    const bad = tierListProblems(await getJson("/opgg/tierlist"));
+    if (bad.length) fail("meta tierlist", bad.join("; "));
+    else pass("meta tierlist", "5 lanes, rates sane, every S wins 51 %+");
   } catch (e) {
     fail("meta tierlist", e.message);
+  }
+}
+
+// The per-rank list reads another op.gg answer (lane summary per champion).
+async function checkRankMeta() {
+  try {
+    const rows = (await getJson("/opgg/tierlist-rank?tier=gold&lane=mid")).champions ?? [];
+    if (rows.length < 15) fail("rank tierlist (gold/mid)", `only ${rows.length} champs`);
+    else if (rows.some((r) => !(r.games > 0) || !(r.winRate >= 0.4 && r.winRate <= 0.6)))
+      fail("rank tierlist (gold/mid)", "games or win rate missing");
+    else pass("rank tierlist (gold/mid)", `${rows.length} champs`);
+  } catch (e) {
+    fail("rank tierlist (gold/mid)", e.message);
   }
 }
 
 // The Riot + Groq keys live as worker secrets. Dev keys expire after 24h and
 // any key can be revoked — probe both so an expiry fails this check (and
 // notifies the owner) instead of silently breaking scout / match history / AI.
-// The status path is edge-cached only 60s, so a 6-hourly run hits Riot.
+// The worker only lets through the Riot paths the app uses (status and the
+// model list were closed off, so the old probes failed for the wrong reason).
 async function checkRiotKey() {
   try {
-    const j = await getJson("/api/euw1/lol/status/v4/platform-data");
-    if (j.id) pass("riot key", `platform ${j.id}`);
+    const j = await getJson("/api/euw1/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5");
+    if ((j.entries ?? []).length > 0) pass("riot key", `${j.entries.length} challenger entries`);
     else fail("riot key", "unexpected payload");
   } catch (e) {
     fail("riot key", e.message);
   }
 }
 
+// The worker only accepts a chat completion: send the smallest one with the
+// app's first model (GROQ_MODELS[0] in src/services/aiProvider.ts). Groq
+// retires models without notice (llama-3.3-70b-versatile, 2026-10).
 async function checkGroqKey() {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const j = await getJson("/groq/openai/v1/models");
-    const ids = (j.data ?? []).map((m) => m.id);
-    if (ids.length === 0) fail("groq key", "no models listed");
-    // Must match GROQ_MODELS[0] in src/services/aiProvider.ts — Groq retires
-    // models without notice (llama-3.3-70b-versatile, 2026-10).
-    else if (!ids.includes("openai/gpt-oss-120b")) fail("groq key", "primary model openai/gpt-oss-120b retired");
-    else pass("groq key", `${ids.length} models, primary model available`);
+    const res = await fetch(BASE + "/groq/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "user", content: "ok" }], max_tokens: 8 }),
+      signal: ctrl.signal,
+    });
+    if (res.ok) pass("groq key", "openai/gpt-oss-120b answers");
+    else fail("groq key", `HTTP ${res.status}`);
   } catch (e) {
     fail("groq key", e.message);
+  } finally {
+    clearTimeout(t);
   }
 }
 
@@ -140,8 +214,9 @@ console.log(`Draftboard data-layer check -> ${BASE}\n`);
 await checkHealth();
 await checkCounters();
 await checkWukongSlug();
-await checkBuild();
+await checkBuilds();
 await checkMeta();
+await checkRankMeta();
 await checkRiotKey();
 await checkGroqKey();
 

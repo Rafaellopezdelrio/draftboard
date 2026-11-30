@@ -62,6 +62,8 @@ export interface ChampionDb {
     | "dpm"
     | "opggRank" // op.gg for one rank bracket (stands in for dpm while it is paused)
     | "static"; // hard-coded list, when even opgg failed
+  /** Set when op.gg was down and its last saved list was used: when it was saved. */
+  metaSavedAt?: number;
   /** What the user asked for in prefs. */
   metaSourceRequested?: "opgg" | "proplay" | "soloq" | "blend" | "dpm";
   /** Sample-size signals so the UI can flag empty sources. */

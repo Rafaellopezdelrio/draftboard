@@ -2,7 +2,7 @@ import type { ChampionDb, MetaTier } from "../types/champion";
 import { fetchChampions, fetchLatestPatch } from "./dataDragon";
 import { buildMetaList } from "../data/metaTierList";
 import { loadAggregatedCounters, loadAggregatedMeta } from "./aggregateRepo";
-import { fetchOpggMetaAllRoles, fetchOpggMetaForRank } from "./opggMeta";
+import { fetchOpggMetaAllRoles, fetchOpggMetaForRank, opggSavedListAt } from "./opggMeta";
 import {
   fetchDpmMeta,
   type DpmTier,
@@ -65,7 +65,8 @@ export async function loadChampionDb(
       cached?.metaSourceRequested === "dpm" &&
       cached.metaSourceUsed !== "dpm" &&
       cached.metaSourceUsed !== "opggRank";
-    if (cached && !missedRank && Date.now() - cached.fetchedAt < STALE_AFTER_MS) return cached;
+    // Same for the saved op.gg list: try the live one again next load.
+    if (cached && !missedRank && !cached.metaSavedAt && Date.now() - cached.fetchedAt < STALE_AFTER_MS) return cached;
   }
   const patch = await fetchLatestPatch();
   const proPatch = `proplay-${patch}`;
@@ -119,7 +120,7 @@ export async function loadChampionDb(
 
   const [opggMeta, soloqMeta, proplayMeta, aggCounters, dpmMeta, opggRankMeta] =
     await Promise.all([
-      fetchOpggMetaAllRoles(nameToKey), // op.gg MCP — 170 champs with real games data
+      fetchOpggMetaAllRoles(nameToKey, patch), // op.gg MCP — 170 champs with real games data
       loadAggregatedMeta(patch), // SoloQ Master+ (our own sync)
       loadAggregatedMeta(proPatch), // Pro play (our own sync)
       loadAggregatedCounters(patch),
@@ -210,6 +211,7 @@ export async function loadChampionDb(
     meta: filteredMeta,
     metaSourceRequested: source,
     metaSourceUsed,
+    metaSavedAt: metaSourceUsed === "opgg" ? (opggSavedListAt() ?? undefined) : undefined,
     metaSourceCounts: {
       opgg: opggMeta.length,
       proplay: proplayMeta.length,

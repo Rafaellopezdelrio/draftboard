@@ -48,6 +48,13 @@ const FEW_GAMES = 1000;
 function pct(rate: number, games?: number): string {
   return `${(rate * 100).toFixed(games === undefined ? 1 : 0)}%`;
 }
+/** "saved 5 h ago" / "saved 3 days ago" for the op.gg list kept from an earlier load. */
+function savedAgo(savedAt: number, t: (k: string, o: Record<string, unknown>) => string): string {
+  const hours = Math.max(1, Math.round((Date.now() - savedAt) / 3_600_000));
+  return hours < 48
+    ? t("tierList.savedNoteHours", { n: hours })
+    : t("tierList.savedNoteDays", { n: Math.round(hours / 24) });
+}
 type SortDir = "asc" | "desc";
 
 const ROLE_TABS: Array<{ value: Role | "ALL"; labelKey: string }> = [
@@ -310,6 +317,11 @@ export function TierListView({ db, onClose, onSelectChampion, onDbUpdate }: Prop
             {staticNote && (
               <span className="text-[11px] text-meh" data-testid="tierlist-static">
                 {t("tierList.staticNote")}
+              </span>
+            )}
+            {db.metaSavedAt && (
+              <span className="text-[11px] text-meh" data-testid="tierlist-saved">
+                {savedAgo(db.metaSavedAt, t)}
               </span>
             )}
             {!staticNote && !allRanksNote && !isOpggRank && db.metaSourceUsed && db.metaSourceRequested && db.metaSourceUsed !== db.metaSourceRequested && (

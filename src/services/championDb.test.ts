@@ -14,6 +14,7 @@ vi.mock("./aggregateRepo", () => ({
 vi.mock("./opggMeta", () => ({
   fetchOpggMetaAllRoles: vi.fn(),
   fetchOpggMetaForRank: vi.fn(),
+  opggSavedListAt: vi.fn(() => null),
 }));
 vi.mock("./dpmTierlist", () => ({
   fetchDpmMeta: vi.fn(),

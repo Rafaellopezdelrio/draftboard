@@ -1745,6 +1745,8 @@
     "sortHint": "Sort: click a header",
     "allRanksNote": "One list for all ranks together (op.gg): your rank's list did not arrive. Pick your rank to try again.",
     "staticNote": "No connection to op.gg: basic approximate list, the numbers are not real. Try again in a while.",
+    "savedNoteHours": "No connection to op.gg: this is the list saved {{n}} h ago.",
+    "savedNoteDays": "No connection to op.gg: this is the list saved {{n}} days ago.",
     "fewGames": "few games",
     "fewGamesTip": "Only {{games}} games: its grade can change a lot.",
     "ranks": {

@@ -1745,6 +1745,8 @@
     "sortHint": "Ordenar: click en cabecera",
     "allRanksNote": "Lista de todos los rangos juntos (op.gg): la de tu rango no ha llegado. Elige tu rango para volver a intentarlo.",
     "staticNote": "Sin conexión con op.gg: lista básica aproximada, los números no son reales. Vuelve a intentarlo en un rato.",
+    "savedNoteHours": "Sin conexión con op.gg: es la lista guardada hace {{n}} h.",
+    "savedNoteDays": "Sin conexión con op.gg: es la lista guardada hace {{n}} días.",
     "fewGames": "pocos datos",
     "fewGamesTip": "Solo {{games}} partidas: su nota puede cambiar mucho.",
     "ranks": {

@@ -43,8 +43,10 @@ const LANE_TO_ROLE: Record<keyof OpggTierListResponse, Role> = {
  * Returns empty array on failure (silent fallback to other sources).
  */
 export async function fetchOpggMetaAllRoles(
-  nameToKey: Map<string, string>
+  nameToKey: Map<string, string>,
+  patch?: string
 ): Promise<MetaTier[]> {
+  servedSavedAt = null;
   const proxyUrl = getRiotProxyUrl();
   if (!proxyUrl) {
     // eslint-disable-next-line no-console
@@ -59,7 +61,7 @@ export async function fetchOpggMetaAllRoles(
     // honest tries before falling back to the next meta source.
     const data = await fetchProxyJson<OpggTierListResponse>(url);
     const { result, unknownCount } = toMetaTiers(data, nameToKey);
-    if (result.length > 0) saveLastGood(data);
+    if (result.length > 0) saveLastGood(data, patch);
     // eslint-disable-next-line no-console
     console.log(
       `[opgg] loaded ${result.length} tier entries (${unknownCount} unknown names; worker pre-filtered off-meta picks)`
@@ -70,7 +72,7 @@ export async function fetchOpggMetaAllRoles(
       // another meta source; breadcrumb so telemetry reveals the break instead
       // of the user just getting quietly worse data.
       trackFetch("opgg meta", "fail", "scraper 200 but 0 tier entries (op.gg layout change?)");
-      return lastGood(nameToKey);
+      return lastGood(nameToKey, patch);
     }
     return result;
   } catch (e) {
@@ -80,7 +82,7 @@ export async function fetchOpggMetaAllRoles(
     // tier list panel. emitFetchFailure throttles per-source so an
     // outage doesn't spam toasts.
     emitFetchFailure("op.gg meta", e);
-    return lastGood(nameToKey);
+    return lastGood(nameToKey, patch);
   }
 }
 
@@ -114,25 +116,35 @@ function toMetaTiers(
 // Last op.gg list that loaded, so an op.gg or server outage falls back to
 // a list a few days old instead of the hand-made one in data/metaTierList
 // (which only covers a first launch with op.gg down). Too old = not used:
-// the meta moves every patch (two weeks).
+// the meta moves every patch (two weeks), and a list saved on another patch
+// is not used at all.
 const LAST_GOOD_KEY = "draftboard-opgg-tierlist";
 const LAST_GOOD_MAX_AGE_MS = 21 * 24 * 60 * 60 * 1000;
 
-function saveLastGood(data: OpggTierListResponse): void {
+/** When the last fetch served the saved list: the time it was saved, so the
+ * screen can say how old it is instead of passing it off as today's. */
+let servedSavedAt: number | null = null;
+export function opggSavedListAt(): number | null {
+  return servedSavedAt;
+}
+
+function saveLastGood(data: OpggTierListResponse, patch?: string): void {
   try {
-    localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), data }));
+    localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), patch, data }));
   } catch {
     // storage full or blocked: the live list still works
   }
 }
 
-function lastGood(nameToKey: Map<string, string>): MetaTier[] {
+function lastGood(nameToKey: Map<string, string>, patch?: string): MetaTier[] {
   try {
     const raw = localStorage.getItem(LAST_GOOD_KEY);
     if (!raw) return [];
-    const saved = JSON.parse(raw) as { ts?: number; data?: Partial<OpggTierListResponse> };
+    const saved = JSON.parse(raw) as { ts?: number; patch?: string; data?: Partial<OpggTierListResponse> };
     if (!saved.data || typeof saved.ts !== "number" || Date.now() - saved.ts > LAST_GOOD_MAX_AGE_MS) return [];
+    if (patch && saved.patch && saved.patch !== patch) return [];
     const { result } = toMetaTiers(saved.data, nameToKey);
+    if (result.length > 0) servedSavedAt = saved.ts;
     // eslint-disable-next-line no-console
     console.log(`[opgg] op.gg unavailable: using the list saved ${Math.round((Date.now() - saved.ts) / 3_600_000)} h ago`);
     return result;

@@ -2,7 +2,7 @@
 // loaded (up to three weeks old) is used before the hand-made fallback.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fetchProxyJson } from "./proxyFetch";
-import { fetchOpggMetaAllRoles } from "./opggMeta";
+import { fetchOpggMetaAllRoles, opggSavedListAt } from "./opggMeta";
 
 vi.mock("./riotApi", () => ({ getRiotProxyUrl: vi.fn(() => "https://proxy.test") }));
 vi.mock("./proxyFetch", () => ({ fetchProxyJson: vi.fn() }));
@@ -64,6 +64,26 @@ describe("fetchOpggMetaAllRoles: last good list", () => {
     vi.setSystemTime(new Date(Date.parse("2026-11-01T12:00:00Z") + 22 * DAY));
     mFetch.mockRejectedValueOnce(new Error("502"));
     expect(await fetchOpggMetaAllRoles(NAMES)).toEqual([]);
+  });
+
+  it("says when the served list was saved, and nothing for a live one", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-01T12:00:00Z"));
+    mFetch.mockResolvedValueOnce(LIST);
+    await fetchOpggMetaAllRoles(NAMES, "16.23.1");
+    expect(opggSavedListAt()).toBeNull();
+    vi.setSystemTime(new Date(Date.parse("2026-11-01T12:00:00Z") + 2 * DAY));
+    mFetch.mockRejectedValueOnce(new Error("502"));
+    expect(await fetchOpggMetaAllRoles(NAMES, "16.23.1")).toHaveLength(2);
+    expect(opggSavedListAt()).toBe(Date.parse("2026-11-01T12:00:00Z"));
+  });
+
+  it("ignores a list saved on another patch", async () => {
+    mFetch.mockResolvedValueOnce(LIST);
+    await fetchOpggMetaAllRoles(NAMES, "16.22.1");
+    mFetch.mockRejectedValueOnce(new Error("502"));
+    expect(await fetchOpggMetaAllRoles(NAMES, "16.23.1")).toEqual([]);
+    expect(opggSavedListAt()).toBeNull();
   });
 
   it("returns nothing on a first launch with op.gg down", async () => {
