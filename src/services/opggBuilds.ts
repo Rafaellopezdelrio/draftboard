@@ -96,6 +96,21 @@ export interface OpggBuild {
   summonerSpells: OpggSummonerSpells[];
 }
 
+const ITEM_LISTS = ["coreItems", "boots", "starterItems", "fourthItems", "fifthItems", "sixthItems"] as const;
+
+/**
+ * Drop item options holding an id below 1000. op.gg sends summoner spells
+ * (Flash = 4, Smite = 11...) in the same shape as items and older worker
+ * builds let them through, so the in-game item set got blank slots.
+ */
+export function onlyRealItems(build: OpggBuild): OpggBuild {
+  const out = { ...build };
+  for (const k of ITEM_LISTS) {
+    out[k] = (build[k] ?? []).filter((p) => p.ids.length > 0 && p.ids.every((id) => id >= 1000));
+  }
+  return out;
+}
+
 const cache = new Map<string, { ts: number; data: OpggBuild }>();
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30min in-memory dedupe
 
@@ -134,7 +149,7 @@ export async function fetchOpggBuild(
   try {
     // Cold start + dual-request (default + spells) on worker can flake.
     // 4xx aborts retry (bad champion name / role).
-    const data = await fetchProxyJson<OpggBuild>(url);
+    const data = onlyRealItems(await fetchProxyJson<OpggBuild>(url));
     cache.set(cacheKey, { ts: Date.now(), data });
     return data;
   } catch (e) {
