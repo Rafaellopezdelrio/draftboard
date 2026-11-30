@@ -6,6 +6,21 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.16] — 2026-11-30
+
+### Fixed
+- In-game item sets: summoner spell ids (Flash 4, Smite 11...) leaked into
+  the "Finales" block as blank slots. The worker drops them (deployed as
+  2026-11-30.8) and the app filters any id below 1000 (`onlyRealItems`).
+- Simple screens keep their columns from 768px: at 960px (window minimum,
+  half a 1920 screen) Pick sat below the whole team list.
+
+### Changed
+- Tier list fallback: when op.gg fails, the last op.gg list that loaded (up
+  to three weeks old) is used before the hand-made May list.
+- Item tags: removed Gargoyle Stoneplate, Silvermere Dawn, Goredrinker and
+  6671, which are no longer on the Rift.
+
 ## [0.6.15] — 2026-11-30
 
 ### Changed

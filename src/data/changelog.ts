@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.16",
+    date: "2026-11-30",
+    highlights: [
+      "🛒 Las builds que se meten en el juego ya no traen huecos vacíos en \"Finales\"",
+      "🪟 Con la app a media pantalla, Selección y En partida siguen en columnas: \"Elige\" se ve sin bajar",
+      "📊 Si op.gg falla, la tier list usa la última buena que cargó (hasta 3 semanas), no una vieja",
+      "🧹 Fuera de la lista los objetos que Riot quitó del juego",
+    ],
+    highlightsEn: [
+      "🛒 Item sets sent to the game no longer have blank slots in \"Finales\"",
+      "🪟 With the app on half the screen, Champ select and In game stay in columns: \"Pick\" shows without scrolling",
+      "📊 If op.gg fails, the tier list uses the last one that loaded (up to 3 weeks), not an old one",
+      "🧹 Items Riot removed from the game are gone from the list",
+    ],
+  },
+  {
     version: "0.6.15",
     date: "2026-11-30",
     highlights: [
