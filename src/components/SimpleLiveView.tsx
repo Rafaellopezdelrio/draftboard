@@ -23,6 +23,7 @@ import { usePrefsStore } from "../state/prefsStore";
 import { LiveVoice } from "./LiveGamePanel";
 import { MatchupBuildCard } from "./build/MatchupBuildCard";
 import { ItemIcon } from "./build/icons";
+import { MomentBar, MoreDetails } from "./SimpleLayout";
 
 interface Props {
   db: ChampionDb;
@@ -35,6 +36,14 @@ interface Props {
 
 const CARD = "rounded-2xl bg-bg-elev/60 border border-border-subtle p-4 flex flex-col gap-3 min-w-0";
 const STEP = "text-[11px] uppercase tracking-[0.14em] text-accent font-bold";
+const LABEL = "text-[11px] uppercase tracking-[0.14em] text-white/55 font-bold";
+const OBJECTIVE_DOT = {
+  drake: "bg-orange-400",
+  elder: "bg-orange-200",
+  grubs: "bg-green-400",
+  herald: "bg-purple-400",
+  baron: "bg-red-400",
+} as const;
 const SEVERITY_ORDER: LiveCoachSeverity[] = ["critical", "warn", "good", "info"];
 /** Unspent gold worth a trip to the shop. */
 const GOLD_TO_SHOP = 1000;
@@ -126,25 +135,16 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
     [db, buildChamp, enemyKeys]
   );
 
-  const moreDetails = (
-    <button
-      type="button"
-      onClick={onShowDetails}
-      className="ml-auto text-xs text-white/60 hover:text-white border border-dashed border-border-strong rounded-full px-4 py-1.5 transition"
-    >
-      {t("simple.moreDetails")}
-    </button>
-  );
-
   if (!inGame || !snapshot) {
     return (
       <div className="space-y-4" data-testid="simple-live">
+        <MomentBar moment="live" />
         <section className={`${CARD} border-accent/40`}>
           <p className={STEP}>{t("simpleLive.nowStep")}</p>
           <h2 className="text-2xl font-bold text-white">{t("simpleLive.loading")}</h2>
           <p className="text-sm text-white/60">{t("simpleLive.loadingHint")}</p>
         </section>
-        <div className="flex">{moreDetails}</div>
+        <MoreDetails sections={[]} onShowAll={onShowDetails} />
       </div>
     );
   }
@@ -222,40 +222,49 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
   return (
     <div className="space-y-4" data-testid="simple-live">
       <LiveVoice insights={insights} />
-      <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_1fr] gap-4">
-        <section className={`${CARD} border-accent/40`} aria-label={t("simpleLive.nowStep")}>
-          <p className={STEP}>
-            {t("simpleLive.nowStep")} · {t("simpleLive.minute", { time: formatTime(gameTime) })}
-          </p>
+      <MomentBar moment="live">
+        <span className="tabular-nums">{t("simpleLive.minute", { time: formatTime(gameTime) })}</span>
+      </MomentBar>
+      <div className={`grid grid-cols-1 gap-4 ${objectives.length > 0 ? "lg:grid-cols-[2fr_1fr]" : ""}`}>
+        <section className={`${CARD} border-accent/40 p-6`} aria-label={t("simpleLive.nowStep")}>
+          <p className={STEP}>{t("simpleLive.nowStep")}</p>
           <h2
-            className={`text-2xl font-bold leading-snug ${
+            className={`text-3xl font-extrabold leading-tight ${
               headline?.severity === "critical" ? "text-bad" : "text-white"
             }`}
           >
             {headline ? say(headline) : t("simpleLive.calm")}
           </h2>
-          {second && <p className="text-sm text-white/65">{say(second)}</p>}
-          {objectives.length > 0 && (
-            <div className="flex flex-wrap gap-x-8 gap-y-3 mt-auto pt-4" data-testid="simple-objectives">
-              {objectives.map((o, i) => (
-                <div key={o.key}>
-                  <p className="text-xs text-white/50">{t(`liveTimers.names.${o.key}`)}</p>
-                  <p
-                    className={`text-3xl font-bold tabular-nums ${
-                      i === 0 ? "text-accent" : "text-white/60"
-                    }`}
-                  >
-                    {countdown(o.at)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          {second && <p className="text-base text-white/65">{say(second)}</p>}
         </section>
+        {objectives.length > 0 && (
+          <section className={CARD} aria-label={t("simpleLive.objectivesTitle")} data-testid="simple-objectives">
+            <p className={LABEL}>{t("simpleLive.objectivesTitle")}</p>
+            {objectives.map((o, i) => (
+              <div
+                key={o.key}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${
+                  i === 0 ? "bg-accent/10 border border-accent/45" : "bg-bg/60 border border-transparent"
+                }`}
+              >
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${OBJECTIVE_DOT[o.key]}`} aria-hidden />
+                <p className="flex-1 text-sm font-semibold text-white">{t(`liveTimers.names.${o.key}`)}</p>
+                <p
+                  className={`font-extrabold tabular-nums ${
+                    i === 0 ? "text-2xl text-accent" : "text-xl text-white/75"
+                  }`}
+                >
+                  {countdown(o.at)}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
 
+      <div className={`grid grid-cols-1 gap-4 ${leads.length > 0 && !noLaneMode ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
         <section className={CARD} aria-label={t("simpleLive.buyTitle")}>
-          <p className={STEP}>{t("simple.buyTitle")}</p>
-          <h2 className="text-xl font-bold text-white">{t("simpleLive.buyTitle")}</h2>
+          <p className={LABEL}>{t("simpleLive.buyTitle")}</p>
           {counters.map((s) => (
             <div
               key={s.key}
@@ -270,16 +279,6 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
               </div>
             </div>
           ))}
-          {buildChamp && buildRole && !noLaneMode && (
-            <MatchupBuildCard
-              db={db}
-              championDdId={buildChamp.id}
-              role={buildRole}
-              enemyKeys={enemyKeys}
-              adaptations={adaptations}
-              knownOpponentKey={laneOpponentKey}
-            />
-          )}
           <p className="text-xs text-white/60 mt-auto">
             {gold >= GOLD_TO_SHOP
               ? t("simpleLive.goldShop", { gold })
@@ -288,8 +287,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
         </section>
 
         <section className={CARD} aria-label={t("simpleLive.rivalsTitle")}>
-          <p className={STEP}>{t("simpleLive.rivalsStep")}</p>
-          <h2 className="text-xl font-bold text-white">{t("simpleLive.rivalsTitle")}</h2>
+          <p className={LABEL}>{t("simpleLive.rivalsTitle")}</p>
           {rivals.length === 0 ? (
             <p className="text-xs text-white/45">{t("simpleLive.rivalsEmpty")}</p>
           ) : (
@@ -321,30 +319,25 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
             })
           )}
         </section>
-      </div>
 
-      {leads.length > 0 && !noLaneMode && (
-        <section className={CARD} aria-label={t("simpleLive.lanesTitle")} data-testid="simple-lanes">
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <h2 className="text-base font-bold text-white">{t("simpleLive.lanesTitle")}</h2>
-            <span className="text-[11px] text-white/45">{t("simpleLive.lanesHint")}</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+        {leads.length > 0 && !noLaneMode && (
+          <section className={CARD} aria-label={t("simpleLive.lanesTitle")} data-testid="simple-lanes">
+            <p className={LABEL}>{t("simpleLive.lanesTitle")}</p>
             {leads.map(({ lane, ally, enemy, lead }) => {
               const a = liveChampionKey(db, ally);
               const e = liveChampionKey(db, enemy);
               const even = Math.abs(lead) < 300;
               const k = Math.round(Math.abs(lead) / 100) / 10;
               return (
-                <div key={lane} className="rounded-xl bg-bg/60 border border-border-subtle p-2.5 space-y-1">
-                  <p className="text-[10px] uppercase tracking-[0.14em] text-white/45">{t(`simpleLive.lane.${lane}`)}</p>
-                  <div className="flex items-center gap-1.5">
-                    {a && <img src={db.champions[a]?.iconUrl} alt="" className="w-7 h-7 rounded-md" />}
-                    <span className="text-[10px] text-white/35">vs</span>
-                    {e && <img src={db.champions[e]?.iconUrl} alt="" className="w-7 h-7 rounded-md" />}
-                  </div>
+                <div key={lane} className="flex items-center gap-2">
+                  <p className="w-16 shrink-0 text-xs text-white/60">{t(`simpleLive.lane.${lane}`)}</p>
+                  {a && <img src={db.champions[a]?.iconUrl} alt="" className="w-7 h-7 rounded-md" />}
+                  <span className="text-[10px] text-white/50">vs</span>
+                  {e && <img src={db.champions[e]?.iconUrl} alt="" className="w-7 h-7 rounded-md" />}
                   <p
-                    className={`text-xs font-semibold ${even ? "text-white/60" : lead > 0 ? "text-good" : "text-bad"}`}
+                    className={`ml-auto text-xs font-semibold text-right ${
+                      even ? "text-white/60" : lead > 0 ? "text-good" : "text-bad"
+                    }`}
                   >
                     {even
                       ? t("simpleLive.laneEven")
@@ -353,14 +346,36 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
                 </div>
               );
             })}
-          </div>
-        </section>
-      )}
-
-      <div className="flex items-center gap-2 flex-wrap rounded-xl bg-bg-elev/60 border border-border-subtle px-3 py-2">
-        <span className="text-xs text-white/50">{t("simpleLive.voiceNote")}</span>
-        {moreDetails}
+            <p className="text-[11px] text-white/50 mt-auto">{t("simpleLive.lanesHint")}</p>
+          </section>
+        )}
       </div>
+
+      <MoreDetails
+        sections={
+          buildChamp && buildRole && !noLaneMode
+            ? [
+                {
+                  id: "build",
+                  title: t("simpleLive.more.build"),
+                  hint: laneOpponentKey ? db.champions[laneOpponentKey]?.name : undefined,
+                  content: (
+                    <MatchupBuildCard
+                      db={db}
+                      championDdId={buildChamp.id}
+                      role={buildRole}
+                      enemyKeys={enemyKeys}
+                      adaptations={adaptations}
+                      knownOpponentKey={laneOpponentKey}
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
+        onShowAll={onShowDetails}
+        footer={<span className="text-xs text-white/50">{t("simpleLive.voiceNote")}</span>}
+      />
     </div>
   );
 }

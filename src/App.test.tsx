@@ -651,6 +651,8 @@ describe("App — simple view (default)", () => {
     it("five together: the style card shows, with no buttons, and the picks that fit come first", async () => {
       h.team = { active: true, suggested: "engage" };
       await renderApp();
+      // The draft screen places the card under its moment bar.
+      render(<>{h.props.SimpleDraftView.teamCard as import("react").ReactNode}</>);
       const card = screen.getByTestId("team-style-card");
       expect(card.querySelector("button")).toBeNull();
       const keys = () => (h.props.SimpleDraftView.suggestions as Array<{ champion: { key: string } }>).map((s) => s.champion.key);
@@ -660,7 +662,7 @@ describe("App — simple view (default)", () => {
 
     it("solo or duo: no card and the usual order", async () => {
       await renderApp();
-      expect(screen.queryByTestId("team-style-card")).toBeNull();
+      expect(h.props.SimpleDraftView.teamCard).toBeNull();
       const keys = (h.props.SimpleDraftView.suggestions as Array<{ champion: { key: string } }>).map((s) => s.champion.key);
       expect(keys).toEqual(["poke", "tank", "mage"]);
       expect(h.props.SimpleDraftView.teamStyle).toBeNull();

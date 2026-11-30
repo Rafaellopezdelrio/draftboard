@@ -932,9 +932,6 @@ function App() {
             </PanelBoundary>
           </div>
         )}
-        {teamMode.active && (
-          <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} compact />
-        )}
         <SimpleDraftView
           db={db}
           role={myRole}
@@ -948,6 +945,11 @@ function App() {
           noLaneMode={noLaneMode}
           prediction={draftPrediction}
           teamStyle={teamStyle}
+          teamCard={
+            teamMode.active ? (
+              <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} compact />
+            ) : null
+          }
           onShowDetails={() => setShowDetails(true)}
         />
         </>

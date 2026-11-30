@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { maxOrderOf, SimpleGamePlan, SimplePrepare, SimpleTopStrip } from "./SimpleDraftExtras";
+import { DraftChance, DraftWarnings, maxOrderOf, SimpleGamePlan, SimplePrepare } from "./SimpleDraftExtras";
 import type { Champion, ChampionDb } from "../types/champion";
 import { pickAutoRunePage, pickAutoSpells } from "../state/autoActions";
 import { applyRunesResult, applySummonerSpells } from "../services/lcuService";
@@ -55,27 +55,24 @@ describe("maxOrderOf", () => {
   });
 });
 
-describe("SimpleTopStrip", () => {
+describe("DraftChance", () => {
   it("shows the win chance with a plain reason", () => {
-    render(
-      <SimpleTopStrip
-        db={db}
-        prediction={{ winrate: 0.55, reasons: [], reasonKeys: ["compGaps", "betterMetaTier"] }}
-        allyKeys={[]}
-        enemyKeys={[]}
-        bannedKeys={[]}
-        enemyMains={[]}
-      />
-    );
+    render(<DraftChance prediction={{ winrate: 0.55, reasons: [], reasonKeys: ["compGaps", "betterMetaTier"] }} />);
     expect(screen.getByText("55 de cada 100")).toBeInTheDocument();
     expect(screen.getByText("Vuestros campeones están más fuertes ahora mismo")).toBeInTheDocument();
   });
 
+  it("renders nothing without a prediction", () => {
+    const { container } = render(<DraftChance prediction={null} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("DraftWarnings", () => {
   it("names what the team lacks and warns about an enemy main still in play", () => {
     render(
-      <SimpleTopStrip
+      <DraftWarnings
         db={db}
-        prediction={null}
         allyKeys={["103", "238"]}
         enemyKeys={[]}
         bannedKeys={[]}
@@ -89,9 +86,8 @@ describe("SimpleTopStrip", () => {
 
   it("drops a banned main and renders nothing when there's nothing to say", () => {
     const { container } = render(
-      <SimpleTopStrip
+      <DraftWarnings
         db={db}
-        prediction={null}
         allyKeys={[]}
         enemyKeys={[]}
         bannedKeys={["54"]}

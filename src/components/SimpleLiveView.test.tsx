@@ -148,13 +148,16 @@ describe("SimpleLiveView", () => {
     expect(now.textContent).not.toMatch(/CS|recall|wardea/i);
   });
 
-  it("nothing urgent: calm line, and both countdowns tick from the timers", () => {
+  it("nothing urgent: calm line, the minute in the moment bar and both countdowns", () => {
     render(<SimpleLiveView {...base} />);
     const now = screen.getByRole("region", { name: "Ahora mismo" });
     expect(within(now).getByText("Todo en orden. Sigue sumando oro y mira el mapa.")).toBeInTheDocument();
-    expect(within(now).getByText("0:45")).toBeInTheDocument();
-    expect(within(now).getByText("7:20")).toBeInTheDocument();
-    expect(within(now).getByText(/minuto 12:40/)).toBeInTheDocument();
+    const objectives = screen.getByRole("region", { name: "Objetivos" });
+    expect(within(objectives).getByText("0:45")).toBeInTheDocument();
+    expect(within(objectives).getByText("7:20")).toBeInTheDocument();
+    const bar = screen.getByTestId("moment-bar");
+    expect(within(bar).getByText(/minuto 12:40/)).toBeInTheDocument();
+    expect(within(bar).getByText("3 · En partida")).toHaveAttribute("aria-current", "step");
   });
 
   it("shows every live objective with its name, soonest first, and names the Elder", () => {
@@ -167,7 +170,7 @@ describe("SimpleLiveView", () => {
     });
     render(<SimpleLiveView {...base} />);
     const objectives = screen.getByTestId("simple-objectives");
-    const labels = Array.from(objectives.querySelectorAll("p.text-xs")).map((p) => p.textContent);
+    const labels = Array.from(objectives.querySelectorAll("p.flex-1")).map((p) => p.textContent);
     expect(labels).toEqual(["Heraldo", "Barón", "Dragón Ancestral"]);
     expect(within(objectives).getByText("2:20")).toBeInTheDocument();
     expect(within(objectives).queryByText("Larvas del Vacío")).toBeNull();
@@ -182,7 +185,10 @@ describe("SimpleLiveView", () => {
     const buy = screen.getByRole("region", { name: "Lo siguiente" });
     expect(within(buy).getByText("Botas de mercurio")).toBeInTheDocument();
     expect(within(buy).getByText("Tienen mucho control")).toBeInTheDocument();
-    expect(within(buy).getByTestId("matchup-card")).toHaveTextContent("LeeSin|121");
+    // The full matchup build folds into "more detail".
+    expect(within(buy).queryByTestId("matchup-card")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Build contra tu rival/ }));
+    expect(screen.getByTestId("matchup-card")).toHaveTextContent("LeeSin|121");
     expect(within(buy).getByText("Tienes 1250 de oro: vuelve a base cuando puedas.")).toBeInTheDocument();
   });
 

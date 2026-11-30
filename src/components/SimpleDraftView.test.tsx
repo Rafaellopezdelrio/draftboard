@@ -223,9 +223,9 @@ describe("SimpleDraftView", () => {
     expect(screen.queryByText("Zed")).toBeNull();
   });
 
-  it("buy step: empty hint until there is a champion, then the matchup plan for it", () => {
+  it("prepare card: hidden until there is a champion, then the matchup plan for it", () => {
     const { rerender } = render(<SimpleDraftView {...base} />);
-    expect(screen.getByText("Marca o fija un campeón y aquí sale qué comprar.")).toBeInTheDocument();
+    expect(screen.queryByTestId("simple-prepare-card")).toBeNull();
     rerender(<SimpleDraftView {...base} buildChampionKey="64" buildRole="JUNGLE" enemyKeys={["238"]} />);
     expect(screen.getByText("Con Lee Sin")).toBeInTheDocument();
     expect(screen.getByTestId("matchup-card")).toHaveTextContent("LeeSin|238|");

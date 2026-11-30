@@ -1,5 +1,5 @@
-// Extra blocks of the simple champ-select screen (mockup 4): a top strip
-// (win chance, what the team lacks, enemy main warning), the "prepare" rows
+// Extra blocks of the simple champ-select screen: the win chance, a warnings
+// strip (what the team lacks, enemy main still in play), the "prepare" rows
 // (runes, spells, skill order + one button to put them in the game) and a
 // one-line game plan. Plain words only; the engines stay the same as the
 // detailed view's.
@@ -22,29 +22,40 @@ const LABEL = "text-[10px] uppercase tracking-[0.14em] text-white/45 w-16 shrink
 // Reasons that speak in favour of the user's team; the rest speak against.
 const POSITIVE = new Set(["betterMetaTier", "compComplete", "goodMatchups"]);
 
-/** Top strip: win chance · what your team lacks · enemy main warning. */
-export function SimpleTopStrip({
+/** Win chance of the draft with one plain reason that agrees with the number. */
+export function DraftChance({ prediction }: { prediction: DraftPrediction | null }) {
+  const { t } = useTranslation();
+  if (!prediction) return null;
+  const pct = Math.round(prediction.winrate * 100);
+  // Only give a reason that agrees with the number: "you have the edge
+  // because…" must not be followed by something that plays against you.
+  const whyKey = (prediction.reasonKeys ?? []).find((k) => POSITIVE.has(k) === pct >= 50);
+  const tone = pct >= 53 ? "text-good" : pct <= 47 ? "text-bad" : "text-meh";
+  return (
+    <div className="rounded-xl bg-bg/60 px-3 py-2.5" data-testid="draft-chance">
+      <p className={`text-xl font-bold leading-tight ${tone}`}>{t("simple.chance", { pct })}</p>
+      <p className="text-xs text-white/60 leading-snug">
+        {whyKey ? t(`simple.chanceWhy.${whyKey}`) : t("simple.chanceText")}
+      </p>
+    </div>
+  );
+}
+
+/** Warnings strip: what your team lacks · enemy main still in play. */
+export function DraftWarnings({
   db,
-  prediction,
   allyKeys,
   enemyKeys,
   bannedKeys,
   enemyMains,
 }: {
   db: ChampionDb;
-  prediction: DraftPrediction | null;
   allyKeys: string[];
   enemyKeys: string[];
   bannedKeys: string[];
   enemyMains: EnemyMain[];
 }) {
   const { t } = useTranslation();
-  const pct = prediction ? Math.round(prediction.winrate * 100) : null;
-  // Only give a reason that agrees with the number: "you have the edge
-  // because…" must not be followed by something that plays against you.
-  const whyKey =
-    pct == null ? undefined : (prediction?.reasonKeys ?? []).find((k) => POSITIVE.has(k) === pct >= 50);
-  const chanceWhy = whyKey ? t(`simple.chanceWhy.${whyKey}`) : undefined;
 
   // What the team lacks (first gap) or, failing that, the enemy damage type.
   const team = useMemo(() => {
@@ -70,22 +81,10 @@ export function SimpleTopStrip({
       .sort((a, b) => b.points - a.points)[0];
   }, [enemyMains, bannedKeys, allyKeys, db]);
 
-  if (pct == null && !team && !main) return null;
-  const tone = pct == null ? "" : pct >= 53 ? "text-good" : pct <= 47 ? "text-bad" : "text-meh";
+  if (!team && !main) return null;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="simple-top-strip">
-      {pct != null ? (
-        <div className={STRIP}>
-          <span className="text-2xl" aria-hidden>📈</span>
-          <div className="min-w-0">
-            <p className={`text-xl font-bold leading-tight ${tone}`}>{t("simple.chance", { pct })}</p>
-            <p className="text-xs text-white/60 leading-snug">{chanceWhy ?? t("simple.chanceText")}</p>
-          </div>
-        </div>
-      ) : (
-        <div />
-      )}
-      {team ? (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="draft-warnings">
+      {team && (
         <div className={STRIP}>
           <span className="text-2xl" aria-hidden>🧩</span>
           <div className="min-w-0">
@@ -93,10 +92,8 @@ export function SimpleTopStrip({
             <p className="text-xs text-white/60 leading-snug">{team.text}</p>
           </div>
         </div>
-      ) : (
-        <div />
       )}
-      {main ? (
+      {main && (
         <div className={`${STRIP} border-meh/40`}>
           <img
             src={db.champions[String(main.championId)]?.iconUrl}
@@ -117,8 +114,6 @@ export function SimpleTopStrip({
             </p>
           </div>
         </div>
-      ) : (
-        <div />
       )}
     </div>
   );
@@ -264,12 +259,15 @@ export function SimpleGamePlan({
   myRole,
   allyKeys,
   enemyKeys,
+  bare = false,
 }: {
   db: ChampionDb;
   myChampionKey: string | null;
   myRole: Role | null;
   allyKeys: string[];
   enemyKeys: string[];
+  /** Inside a titled section: no own title or divider. */
+  bare?: boolean;
 }) {
   const { t } = useTranslation();
   const plan = useMemo(
@@ -281,8 +279,8 @@ export function SimpleGamePlan({
   );
   if (plan.length === 0) return null;
   return (
-    <div className="mt-auto pt-2 border-t border-white/5 space-y-1" data-testid="simple-game-plan">
-      <p className="text-[11px] uppercase tracking-[0.14em] text-white/45">{t("simple.planTitle")}</p>
+    <div className={bare ? "space-y-1" : "mt-auto pt-2 border-t border-white/5 space-y-1"} data-testid="simple-game-plan">
+      {!bare && <p className="text-[11px] uppercase tracking-[0.14em] text-white/45">{t("simple.planTitle")}</p>}
       {plan.map((c) => (
         <p key={c.key} className="text-sm text-white/80 leading-snug">
           {t(`simple.plan.${c.key.split(".").pop()}`, { ...c.params, defaultValue: t(c.key, c.params) })}

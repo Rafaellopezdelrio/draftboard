@@ -2023,7 +2023,6 @@
     "disconnectedDetail": "Reopen the client to resume tracking."
   },
   "simple": {
-    "step": "Step {{n}}",
     "banTitle": "Ban",
     "pickTitle": "Pick",
     "buyTitle": "Buy",
@@ -2035,12 +2034,10 @@
     "tagNew": "Less practice",
     "tagBestForGame": "Best for this game",
     "buyFor": "With {{name}}",
-    "buyEmpty": "Hover or lock a champion to see what to buy.",
     "buyLoading": "Finding what to buy…",
     "buyCore": "Items",
     "buyGenericNote": "General build. Once your lane opponent shows, it adapts to them and their team.",
     "yourTeam": "Your team",
-    "versus": "vs",
     "moreDetails": "More details ▾",
     "backToSimple": "◂ Back to the simple view",
     "banWhy": {
@@ -2152,8 +2149,8 @@
     },
     "tour": {
       "title": "How this screen works",
-      "steps": "1. Ban: who to remove. 2. Pick: which champion to take and why. 3. Get ready: runes, spells and what to buy.",
-      "extra": "Everything updates by itself as others pick. Below you can tap an enemy to say they're in your lane.",
+      "steps": "Ban: who to remove. Pick: which champion to take and why. Get ready: runes, spells and what to buy.",
+      "extra": "Everything updates by itself as others pick. On the left you can tap an enemy to say they are in your lane.",
       "ok": "Got it"
     },
     "status": {
@@ -2167,7 +2164,19 @@
     "opponentPick": "Tap the enemy who's in your lane",
     "buyUnavailable": "No buy data for this champion right now. Try again in a bit.",
     "prepDoneSpells": "✓ Spells set. We found no runes for this champion",
-    "prepDoneRunes": "✓ Runes set"
+    "prepDoneRunes": "✓ Runes set",
+    "moment": {
+      "label": "Game moment",
+      "home": "Home",
+      "draft": "Champ select",
+      "live": "In game"
+    },
+    "more": {
+      "title": "More detail"
+    },
+    "teamsTitle": "Teams",
+    "teamsEmpty": "Nobody has picked yet.",
+    "enemyTeam": "Enemies"
   },
   "simpleLive": {
     "nowStep": "Right now",
@@ -2179,7 +2188,6 @@
     "buyTitle": "Next up",
     "gold": "You have {{gold}} gold.",
     "goldShop": "You have {{gold}} gold: go back to base when you can.",
-    "rivalsStep": "Enemies",
     "rivalsTitle": "Watch out for",
     "rivalsEmpty": "Nobody stands out yet.",
     "rival": {
@@ -2233,6 +2241,10 @@
       "sorcs": "Boots that make your magic hurt them more.",
       "antiCrit": "{{crits}} enemies deal critical hits: this item reduces that damage.",
       "antiShield": "{{shielders}} enemies have shields: this item breaks them."
+    },
+    "objectivesTitle": "Objectives",
+    "more": {
+      "build": "Build vs your lane opponent"
     }
   },
   "championStats": {

@@ -2023,7 +2023,6 @@
     "disconnectedDetail": "Reabre el cliente para reanudar el tracking."
   },
   "simple": {
-    "step": "Paso {{n}}",
     "banTitle": "Banea",
     "pickTitle": "Elige",
     "buyTitle": "Compra",
@@ -2035,12 +2034,10 @@
     "tagNew": "Menos práctica",
     "tagBestForGame": "Mejor para esta partida",
     "buyFor": "Con {{name}}",
-    "buyEmpty": "Marca o fija un campeón y aquí sale qué comprar.",
     "buyLoading": "Buscando qué comprar…",
     "buyCore": "Objetos",
     "buyGenericNote": "Compra general. Cuando se vea tu rival de línea, se ajusta a él y a su equipo.",
     "yourTeam": "Tu equipo",
-    "versus": "contra",
     "moreDetails": "Ver más detalles ▾",
     "backToSimple": "◂ Volver a la vista sencilla",
     "banWhy": {
@@ -2152,8 +2149,8 @@
     },
     "tour": {
       "title": "Así funciona esta pantalla",
-      "steps": "1. Banea: a quién quitar. 2. Elige: qué campeón coger y por qué. 3. Prepara: runas, hechizos y qué comprar.",
-      "extra": "Todo se actualiza solo según eligen los demás. Abajo puedes tocar a un rival para decir que es el de tu línea.",
+      "steps": "Banea: a quién quitar. Elige: qué campeón coger y por qué. Prepara: runas, hechizos y qué comprar.",
+      "extra": "Todo se actualiza solo según eligen los demás. A la izquierda puedes tocar a un rival para decir que es el de tu línea.",
       "ok": "Entendido"
     },
     "status": {
@@ -2167,7 +2164,19 @@
     "opponentPick": "Toca al rival que va a tu línea",
     "buyUnavailable": "Ahora mismo no hay datos de compra para este campeón. Prueba de nuevo en un rato.",
     "prepDoneSpells": "✓ Hechizos puestos. No hemos encontrado runas para este campeón",
-    "prepDoneRunes": "✓ Runas puestas"
+    "prepDoneRunes": "✓ Runas puestas",
+    "moment": {
+      "label": "Momento de la partida",
+      "home": "Inicio",
+      "draft": "Selección",
+      "live": "En partida"
+    },
+    "more": {
+      "title": "Más detalle"
+    },
+    "teamsTitle": "Equipos",
+    "teamsEmpty": "Aún no ha elegido nadie.",
+    "enemyTeam": "Rivales"
   },
   "simpleLive": {
     "nowStep": "Ahora mismo",
@@ -2179,7 +2188,6 @@
     "buyTitle": "Lo siguiente",
     "gold": "Tienes {{gold}} de oro.",
     "goldShop": "Tienes {{gold}} de oro: vuelve a base cuando puedas.",
-    "rivalsStep": "Rivales",
     "rivalsTitle": "Ojo con",
     "rivalsEmpty": "Nadie destaca todavía.",
     "rival": {
@@ -2233,6 +2241,10 @@
       "sorcs": "Botas que hacen que tu magia les duela más.",
       "antiCrit": "{{crits}} rivales pegan golpes críticos: este objeto reduce ese daño.",
       "antiShield": "{{shielders}} rivales llevan escudos: este objeto los rompe."
+    },
+    "objectivesTitle": "Objetivos",
+    "more": {
+      "build": "Build contra tu rival"
     }
   },
   "championStats": {

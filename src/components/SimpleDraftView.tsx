@@ -1,8 +1,8 @@
-// The simple main screen: three steps left to right — ban, pick, buy — each
-// with a plain-language reason. Everything else lives behind "more details"
-// (the full panel layout). Pure presentation over data App already computes.
+// The simple champ-select screen (ordered layout, 30/11): teams on the left,
+// what to pick in the middle, bans and the win chance on the right, then the
+// build once you have a champion. Extras fold into "more detail". Pure presentation over data App already computes.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb, Role } from "../types/champion";
 import type { ScoredSuggestion } from "../engine/suggestionEngine";
@@ -15,7 +15,8 @@ import { useDraftStore } from "../state/draftStore";
 import { MatchupBuildCard, laneOpponentKey } from "./build/MatchupBuildCard";
 import { ItemIcon } from "./build/icons";
 import type { DraftPrediction } from "../engine/draftWinrateEngine";
-import { SimpleGamePlan, SimplePrepare, SimpleTopStrip } from "./SimpleDraftExtras";
+import { DraftChance, DraftWarnings, SimpleGamePlan, SimplePrepare } from "./SimpleDraftExtras";
+import { MomentBar, MoreDetails } from "./SimpleLayout";
 import { fitsStyle, orderForTeam, type TeamStyle } from "../engine/teamStyle";
 
 interface Props {
@@ -35,6 +36,8 @@ interface Props {
   prediction?: DraftPrediction | null;
   /** Team mode: the style the group picked (null outside team mode). */
   teamStyle?: TeamStyle | null;
+  /** Team mode card, shown under the moment bar. */
+  teamCard?: ReactNode;
   onShowDetails: () => void;
 }
 
@@ -52,6 +55,7 @@ function tourSeen(): boolean {
 
 const CARD = "rounded-2xl bg-bg-elev/60 border border-border-subtle p-4 flex flex-col gap-3 min-w-0";
 const STEP = "text-[11px] uppercase tracking-[0.14em] text-accent font-bold";
+const LABEL = "text-[11px] uppercase tracking-[0.14em] text-white/55 font-bold";
 
 function Row({
   icon,
@@ -146,6 +150,7 @@ export function SimpleDraftView({
   noLaneMode,
   prediction = null,
   teamStyle = null,
+  teamCard = null,
   onShowDetails,
 }: Props) {
   const { t } = useTranslation();
@@ -282,8 +287,43 @@ export function SimpleDraftView({
         ? { label: t("simple.tagKnown"), tone: "info" as const }
         : { label: t("simple.tagNew"), tone: "meh" as const };
 
+  const champName = (k: string) => db.champions[k]?.name ?? "";
+  const champIcon = (k: string) => db.champions[k]?.iconUrl;
+  const prepare = buildChampionKey && buildRole && buildChamp && (
+    <section className={CARD} aria-label={t("simple.buyTitle")} data-testid="simple-prepare-card">
+      <h2 className="text-xl font-bold text-white">{t("simple.prepareTitle")}</h2>
+      <div className={`grid grid-cols-1 gap-4 ${noLaneMode ? "" : "lg:grid-cols-2"}`}>
+        {!noLaneMode && <SimplePrepare db={db} champion={buildChamp} role={buildRole} />}
+        <div className="space-y-2 min-w-0">
+          <p className="text-xs text-white/60">{t("simple.buyFor", { name: buildChamp.name })}</p>
+          {noLaneMode ? (
+            <GenericBuy db={db} championKey={buildChampionKey} role={buildRole} />
+          ) : (
+            <MatchupBuildCard
+              db={db}
+              championDdId={buildChamp.id}
+              role={buildRole}
+              enemyKeys={enemyKeys}
+              adaptations={adaptations}
+              knownOpponentKey={laneOpp}
+              fallback={<GenericBuy db={db} championKey={buildChampionKey} role={buildRole} />}
+            />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+
   return (
     <div className="space-y-4" data-testid="simple-draft">
+      <MomentBar moment="draft">
+        {!noLaneMode && allyKeys.length + enemyKeys.length > 0 && (
+          <span className="flex items-center gap-2" data-testid="simple-status">
+            <span className={`w-2 h-2 rounded-full ${missingPicks > 0 ? "bg-meh animate-pulse" : "bg-good"}`} />
+            {missingPicks > 0 ? t("simple.status.waiting", { count: missingPicks }) : t("simple.status.ready")}
+          </span>
+        )}
+      </MomentBar>
       {showTour && (
         <div className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 flex items-start gap-3" data-testid="simple-tour">
           <div className="min-w-0 flex-1 space-y-1">
@@ -300,40 +340,67 @@ export function SimpleDraftView({
           </button>
         </div>
       )}
-      {!noLaneMode && allyKeys.length + enemyKeys.length > 0 && (
-        <p className="text-xs text-white/55 flex items-center gap-2" data-testid="simple-status">
-          <span className={`w-2 h-2 rounded-full ${missingPicks > 0 ? "bg-meh animate-pulse" : "bg-good"}`} />
-          {missingPicks > 0 ? t("simple.status.waiting", { count: missingPicks }) : t("simple.status.ready")}
-        </p>
-      )}
+      {teamCard}
       {!noLaneMode && (
-        <SimpleTopStrip
+        <DraftWarnings
           db={db}
-          prediction={prediction}
           allyKeys={allyKeys}
           enemyKeys={enemyKeys}
           bannedKeys={bannedKeys}
           enemyMains={enemyMains}
         />
       )}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.25fr_1.25fr] gap-4">
-        <section className={CARD} aria-label={t("simple.banTitle")}>
-          <p className={STEP}>{t("simple.step", { n: 1 })}</p>
-          <h2 className="text-xl font-bold text-white">{t("simple.banTitle")}</h2>
-          {noLaneMode ? (
-            <p className="text-xs text-white/45">{t("simple.banNoBans")}</p>
-          ) : !role ? (
-            <p className="text-xs text-white/45">{t("simple.needRole")}</p>
-          ) : bans.length === 0 ? (
-            <p className="text-xs text-white/45">{t("simple.banEmpty")}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr_1fr] gap-4">
+        <section className={CARD} aria-label={t("simple.teamsTitle")} data-testid="simple-teams">
+          <p className={LABEL}>{t("simple.teamsTitle")}</p>
+          {allyKeys.length + enemyKeys.length === 0 ? (
+            <p className="text-xs text-white/50">{t("simple.teamsEmpty")}</p>
           ) : (
-            bans.map((b) => <Row key={b.championKey} icon={b.iconUrl} name={b.championName} text={banWhy(b)} />)
+            <>
+              <p className="text-xs font-bold text-accent">{t("simple.yourTeam")}</p>
+              {allyKeys.map((k) => (
+                <div key={`a${k}`} className="flex items-center gap-2.5 min-w-0">
+                  <img src={champIcon(k)} alt="" className="w-8 h-8 rounded-md shrink-0" />
+                  <p className="text-sm font-semibold text-white truncate">{champName(k)}</p>
+                </div>
+              ))}
+              <div className="border-t border-white/5" />
+              <p className="text-xs font-bold text-bad">{t("simple.enemyTeam")}</p>
+              {enemyKeys.map((k) =>
+                role && !noLaneMode ? (
+                  <button
+                    key={`e${k}`}
+                    type="button"
+                    onClick={() => setChosenOpp(k === laneOpp ? null : k)}
+                    aria-pressed={k === shownOpp}
+                    title={t("simple.markOpponent", { name: champName(k) })}
+                    aria-label={t("simple.markOpponent", { name: champName(k) })}
+                    className={`flex items-center gap-2.5 min-w-0 w-full text-left rounded-lg p-1 -m-1 transition ${
+                      k === shownOpp ? "bg-accent/10 ring-1 ring-accent" : "hover:bg-bg-hover"
+                    }`}
+                  >
+                    <img src={champIcon(k)} alt="" className="w-8 h-8 rounded-md shrink-0" />
+                    <span className="text-sm font-semibold text-white truncate">{champName(k)}</span>
+                  </button>
+                ) : (
+                  <div key={`e${k}`} className="flex items-center gap-2.5 min-w-0">
+                    <img src={champIcon(k)} alt="" className="w-8 h-8 rounded-md shrink-0" />
+                    <p className="text-sm font-semibold text-white truncate">{champName(k)}</p>
+                  </div>
+                )
+              )}
+              {role && !noLaneMode && enemyKeys.length > 0 && (
+                <p className="text-[11px] text-white/50 leading-snug mt-auto">
+                  {shownOpp ? t("simple.opponentIs", { name: champName(shownOpp) }) : t("simple.opponentPick")}
+                </p>
+              )}
+            </>
           )}
         </section>
 
-        <section className={`${CARD} border-accent/40`} aria-label={t("simple.pickTitle")}>
-          <p className={STEP}>{t("simple.step", { n: 2 })}</p>
-          <h2 className="text-xl font-bold text-white">{t("simple.pickTitle")}</h2>
+        <section className={`${CARD} border-accent/40 p-5`} aria-label={t("simple.pickTitle")}>
+          {role && !noLaneMode && <p className={STEP}>{t(`coach.roles.${role}`)}</p>}
+          <h2 className="text-2xl font-extrabold text-white">{t("simple.pickTitle")}</h2>
           {picks.length === 0 ? (
             <p className="text-xs text-white/45">{t("suggestions.empty")}</p>
           ) : (
@@ -352,87 +419,52 @@ export function SimpleDraftView({
           {role && !noLaneMode && !shownOpp && picks.length > 0 && (
             <p className="text-[11px] text-meh leading-snug">{t("simple.blind")}</p>
           )}
-          {!noLaneMode && (
-            <SimpleGamePlan
-              db={db}
-              myChampionKey={buildChampionKey}
-              myRole={role}
-              allyKeys={allyKeys}
-              enemyKeys={enemyKeys}
-            />
-          )}
         </section>
 
-        <section className={CARD} aria-label={t("simple.buyTitle")}>
-          <p className={STEP}>{t("simple.step", { n: 3 })}</p>
-          <h2 className="text-xl font-bold text-white">{t("simple.prepareTitle")}</h2>
-          {buildChampionKey && buildRole && buildChamp ? (
-            <>
-              {!noLaneMode && <SimplePrepare db={db} champion={buildChamp} role={buildRole} />}
-              <div className="border-t border-white/5" />
-              <p className="text-xs text-white/60">{t("simple.buyFor", { name: buildChamp.name })}</p>
-              {noLaneMode ? (
-                <GenericBuy db={db} championKey={buildChampionKey} role={buildRole} />
-              ) : (
-                <MatchupBuildCard
-                  db={db}
-                  championDdId={buildChamp.id}
-                  role={buildRole}
-                  enemyKeys={enemyKeys}
-                  adaptations={adaptations}
-                  knownOpponentKey={laneOpp}
-                  fallback={<GenericBuy db={db} championKey={buildChampionKey} role={buildRole} />}
-                />
-              )}
-            </>
+        <section className={CARD} aria-label={t("simple.banTitle")}>
+          <h2 className="text-xl font-bold text-white">{t("simple.banTitle")}</h2>
+          {noLaneMode ? (
+            <p className="text-xs text-white/45">{t("simple.banNoBans")}</p>
+          ) : !role ? (
+            <p className="text-xs text-white/45">{t("simple.needRole")}</p>
+          ) : bans.length === 0 ? (
+            <p className="text-xs text-white/45">{t("simple.banEmpty")}</p>
           ) : (
-            <p className="text-xs text-white/45">{t("simple.buyEmpty")}</p>
+            bans.map((b) => <Row key={b.championKey} icon={b.iconUrl} name={b.championName} text={banWhy(b)} />)
+          )}
+          {!noLaneMode && prediction && (
+            <div className="mt-auto pt-1">
+              <DraftChance prediction={prediction} />
+            </div>
           )}
         </section>
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap rounded-xl bg-bg-elev/60 border border-border-subtle px-3 py-2">
-        {allyKeys.length + enemyKeys.length > 0 && (
-          <>
-            <span className="text-xs text-white/50">{t("simple.yourTeam")}</span>
-            {allyKeys.map((k) => (
-              <img key={`a${k}`} src={db.champions[k]?.iconUrl} alt={db.champions[k]?.name ?? ""} className="w-8 h-8 rounded-md" />
-            ))}
-            <span className="text-xs font-bold text-white/35 mx-2">{t("simple.versus")}</span>
-            {enemyKeys.map((k) =>
-              role && !noLaneMode ? (
-                <button
-                  key={`e${k}`}
-                  type="button"
-                  onClick={() => setChosenOpp(k === laneOpp ? null : k)}
-                  aria-pressed={k === shownOpp}
-                  title={t("simple.markOpponent", { name: db.champions[k]?.name ?? "" })}
-                  aria-label={t("simple.markOpponent", { name: db.champions[k]?.name ?? "" })}
-                  className={`rounded-md transition ${k === shownOpp ? "ring-2 ring-accent" : "opacity-80 hover:opacity-100"}`}
-                >
-                  <img src={db.champions[k]?.iconUrl} alt="" className="w-8 h-8 rounded-md" />
-                </button>
-              ) : (
-                <img key={`e${k}`} src={db.champions[k]?.iconUrl} alt={db.champions[k]?.name ?? ""} className="w-8 h-8 rounded-md" />
-              )
-            )}
-            {role && !noLaneMode && enemyKeys.length > 0 && (
-              <span className="text-[11px] text-white/45">
-                {shownOpp
-                  ? t("simple.opponentIs", { name: db.champions[shownOpp]?.name ?? "" })
-                  : t("simple.opponentPick")}
-              </span>
-            )}
-          </>
-        )}
-        <button
-          type="button"
-          onClick={onShowDetails}
-          className="ml-auto text-xs text-white/60 hover:text-white border border-dashed border-border-strong rounded-full px-4 py-1.5 transition"
-        >
-          {t("simple.moreDetails")}
-        </button>
-      </div>
+      {prepare}
+
+      <MoreDetails
+        sections={[
+          ...(!noLaneMode && allyKeys.length + enemyKeys.length > 0
+            ? [
+                {
+                  id: "plan",
+                  title: t("simple.planTitle"),
+                  content: (
+                    <SimpleGamePlan
+                      db={db}
+                      myChampionKey={buildChampionKey}
+                      myRole={role}
+                      allyKeys={allyKeys}
+                      enemyKeys={enemyKeys}
+                      bare
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ]}
+        onShowAll={onShowDetails}
+      />
     </div>
   );
 }
