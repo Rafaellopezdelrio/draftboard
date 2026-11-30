@@ -315,7 +315,7 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
     de Clash en pequeño si hay señal. Veredicto: probar lo que ya hay antes
     de construir encima. Pasos: (1) prueba de 5 min con los 5 en una sala
     personalizada; (2) fin de semana 5-6/12 (el único antes del 11/12):
-    Ranked 5s con la app abierta los 5 ("Abrir con Windows" en Preferencias);
+    Ranked 5s con la app abierta los 5 ("Iniciar con Windows" en Preferencias);
     (3) al acabar, preguntar: ¿la miraste?, ¿te cambió un pick o un ban?,
     ¿qué echaste en falta?; (4) averiguar la fecha del Clash. Qué cuenta como
     "volver" (decidido hoy, no el 11/12): 3 o más probadores la abren en

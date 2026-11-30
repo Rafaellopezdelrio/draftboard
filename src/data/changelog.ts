@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.11",
+    date: "2026-11-30",
+    highlights: [
+      "🪟 Si la app está escondida junto al reloj o minimizada, sale sola al empezar la selección de campeones (si la cierras, no vuelve hasta la siguiente)",
+      "⚙️ ¿Quieres que se abra al encender el PC? Ajustes > Preferencias > \"Iniciar con Windows\"; quien instala de cero lo tiene marcado en la primera pantalla",
+    ],
+    highlightsEn: [
+      "🪟 If the app is hidden by the clock or minimized, it comes up by itself when champ select starts (close it and it stays closed until the next one)",
+      "⚙️ Want it to open when the PC starts? Settings > Preferences > \"Start with Windows\"; new installs get it ticked on the first screen",
+    ],
+  },
+  {
     version: "0.6.10",
     date: "2026-11-30",
     highlights: [

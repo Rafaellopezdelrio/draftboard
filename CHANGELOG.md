@@ -6,6 +6,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.11] — 2026-11-30
+
+The app is there when champ select starts.
+
 ### Changed
 - When champ select starts and Draftboard is hidden by the clock (started
   with Windows) or minimized, the window comes up by itself. Only on the way
