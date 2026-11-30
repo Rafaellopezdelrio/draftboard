@@ -20,7 +20,6 @@ export const HERALD_SPAWN_SEC = 15 * 60;
 // The first Baron countdown only shows in the last 3 minutes: a 17-minute
 // timer from the start is noise on the panel and overlay.
 const BARON_SHOW_BEFORE_SEC = 3 * 60;
-export const FIRST_BARON_SHOW_SEC = FIRST_BARON_SPAWN_SEC - BARON_SHOW_BEFORE_SEC;
 // Elder replaces the elemental drakes once a team has Soul (4 drakes): it
 // spawns 6min after the Soul drake and respawns 6min after each Elder kill.
 export const ELDER_RESPAWN_SEC = 6 * 60;
