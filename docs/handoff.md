@@ -538,6 +538,7 @@ the old version.
 
 ## Open
 
+- **Riot policy 25.17 vs the live coach (found 2026-11-30, not fixed):** Riot DevRel (30/08/2025, policies/general; Overwolf lists it as "strictly prohibited") no longer approves notifying a power spike, dictating player actions from the game state, or tracking enemy ability/summoner cooldowns. `liveCoachEngine.ts` `spike-strong` ("Ahora eres fuerte. Busca peleas y objetivos.") and `spike-weak` do the first two. The champion guide bars (info, not an in-game alert) are a safer place. Decide before the Production key application.
 - **Compliance audit (2026-11-01/02).** No cheating/bannable behavior found.
   Confirmed violations: (1) public app on a *personal* Riot key — needs a
   Production key (form answers ready in docs/RIOT_KEY_APPLICATION.md; user applies in the portal; describe the real features,
