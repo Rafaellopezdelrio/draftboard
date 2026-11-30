@@ -109,8 +109,8 @@
     "emptyTitle": "Aún no hay tendencias",
     "emptyDetail": "Necesitas al menos 6 partidas con los filtros actuales. Sigue jugando y vuelve.",
     "leakInsight": "{{label}}: {{win}} cuando ganas · {{loss}} cuando pierdes",
-    "leakHeadlineMacro": "Juegas tu campeón igual de bien cuando ganas que cuando pierdes: lo que falla son las decisiones de la partida o el campeón que eliges. Ganas {{wr}} de cada 100 ({{games}} partidas).",
-    "leakHeadlineMetric": "Lo que más cambia cuando pierdes: {{label}}. Ganas {{wr}} de cada 100 ({{games}} partidas).",
+    "leakHeadlineMacro": "Juegas tu campeón igual de bien cuando ganas que cuando pierdes: lo que falla son las decisiones de la partida o el campeón que eliges. Ganas el {{wr}}% ({{games}} partidas).",
+    "leakHeadlineMetric": "Lo que más cambia cuando pierdes: {{label}}. Ganas el {{wr}}% ({{games}} partidas).",
     "leakMetric": {
       "deaths": "Muertes por partida",
       "kda": "KDA",
@@ -339,14 +339,14 @@
     "planWhyLane": "por {{name}}",
     "planWhyTeam": "por su equipo: {{reason}}",
     "planSituational": "Si hace falta",
-    "matchupWinRate": "ganas {{pct}} de cada 100",
+    "matchupWinRate": "ganas el {{pct}}%",
     "adapt": {
-      "needMr": "Casi todo su daño es mágico ({{pct}} de cada 100): te da defensa contra magia.",
+      "needMr": "Casi todo su daño es mágico ({{pct}}%): te da defensa contra magia.",
       "magicShield": "Eres frágil y pegan con magia: te da un escudo contra magia.",
       "stasis": "Eres frágil: te deja quedarte intocable un momento cuando se te tiran encima.",
       "spellBlock": "Eres frágil: bloquea la primera habilidad que te tiren.",
       "abyssal": "Te defiende de la magia y hace que la tuya les duela más.",
-      "needArmor": "Casi todo su daño es físico ({{pct}} de cada 100): te da armadura.",
+      "needArmor": "Casi todo su daño es físico ({{pct}}%): te da armadura.",
       "secondLife": "Eres frágil y pegan muy fuerte: te da una segunda vida.",
       "lessBurst": "Eres frágil y pegan muy fuerte: reparte el daño para que no mueras de golpe.",
       "armorBoots": "Botas con armadura: su equipo hace sobre todo daño físico.",
@@ -2042,8 +2042,8 @@
     "backToSimple": "◂ Volver a la vista sencilla",
     "banWhy": {
       "personal": "Pierdes mucho contra él: {{lost}} de {{games}} partidas.",
-      "global": "Muy fuerte ahora mismo: gana {{wr}} de cada 100 partidas.",
-      "openRole": "Al rival aún le falta {{role}}, y este es de lo más fuerte ahí: gana {{wr}} de cada 100 partidas.",
+      "global": "Muy fuerte ahora mismo: gana el {{wr}}%.",
+      "openRole": "Al rival aún le falta {{role}}, y este es de lo más fuerte ahí: gana el {{wr}}%.",
       "scout": "Un rival lo juega muchísimo. Quítaselo."
     },
     "why": {
@@ -2056,14 +2056,14 @@
       "synergy": "combina bien con tu equipo",
       "strongMeta": "muy fuerte ahora mismo",
       "fillsGap": "aporta lo que le falta al equipo",
-      "winRate": "ganas {{pct}} de cada 100 con él",
+      "winRate": "ganas el {{pct}}% con él",
       "bestForDraft": "encaja mejor en esta partida, aunque no lo juegas",
       "answersComp": "responde a lo que hace su equipo",
-      "laneGood": "contra {{champ}} ganas {{pct}} de cada 100",
-      "laneHard": "⚠ contra {{champ}} cuesta: {{pct}} de cada 100"
+      "laneGood": "contra {{champ}} ganas el {{pct}}%",
+      "laneHard": "⚠ contra {{champ}} cuesta: {{pct}}%"
     },
     "prepareTitle": "Prepara",
-    "chance": "{{pct}} de cada 100",
+    "chance": "{{pct}}%",
     "chanceText": "Ganaríais así con estos campeones",
     "chanceWhy": {
       "betterMetaTier": "Vuestros campeones están más fuertes ahora mismo",

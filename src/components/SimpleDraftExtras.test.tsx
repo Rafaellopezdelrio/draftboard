@@ -58,7 +58,7 @@ describe("maxOrderOf", () => {
 describe("DraftChance", () => {
   it("shows the win chance with a plain reason", () => {
     render(<DraftChance prediction={{ winrate: 0.55, reasons: [], reasonKeys: ["compGaps", "betterMetaTier"] }} />);
-    expect(screen.getByText("55 de cada 100")).toBeInTheDocument();
+    expect(screen.getByText("55%")).toBeInTheDocument();
     expect(screen.getByText("Vuestros campeones están más fuertes ahora mismo")).toBeInTheDocument();
   });
 

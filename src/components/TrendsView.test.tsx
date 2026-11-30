@@ -385,7 +385,7 @@ describe("TrendsView — leak box", () => {
 
     expect(screen.getByText("Qué cambia cuando ganas y cuando pierdes")).toBeInTheDocument();
     expect(
-      screen.getByText("Lo que más cambia cuando pierdes: Muertes por partida. Ganas 40 de cada 100 (10 partidas).")
+      screen.getByText("Lo que más cambia cuando pierdes: Muertes por partida. Ganas el 40% (10 partidas).")
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -428,7 +428,7 @@ describe("TrendsView — leak box", () => {
     await renderWith(sixTop());
     expect(
       screen.getByText(
-        "Juegas tu campeón igual de bien cuando ganas que cuando pierdes: lo que falla son las decisiones de la partida o el campeón que eliges. Ganas 50 de cada 100 (12 partidas)."
+        "Juegas tu campeón igual de bien cuando ganas que cuando pierdes: lo que falla son las decisiones de la partida o el campeón que eliges. Ganas el 50% (12 partidas)."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/Antes de cada pelea/)).toBeNull();

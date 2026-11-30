@@ -110,8 +110,8 @@ describe("SimpleDraftView", () => {
       />
     );
     const pick = screen.getByRole("region", { name: "Elige" });
-    expect(within(pick).getByText("contra Zed ganas 54 de cada 100 · tu main")).toBeInTheDocument();
-    expect(within(pick).getByText("⚠ contra Zed cuesta: 46 de cada 100 · combina bien con tu equipo")).toBeInTheDocument();
+    expect(within(pick).getByText("contra Zed ganas el 54% · tu main")).toBeInTheDocument();
+    expect(within(pick).getByText("⚠ contra Zed cuesta: 46% · combina bien con tu equipo")).toBeInTheDocument();
   });
 
   // Rafael 24/11: team mode — the group's style first, then your champions.
@@ -153,7 +153,7 @@ describe("SimpleDraftView", () => {
 
   it("pick step: your win rate on a champion reads in plain words", () => {
     render(<SimpleDraftView {...base} suggestions={[sug("64", true, ["WR 63%"])]} />);
-    expect(within(screen.getByRole("region", { name: "Elige" })).getByText(/ganas 63 de cada 100 con él/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Elige" })).getByText(/ganas el 63% con él/)).toBeInTheDocument();
   });
 
   it("ban step: shows up to three bans with their reason, and asks for a role without one", () => {
@@ -192,7 +192,7 @@ describe("SimpleDraftView", () => {
     render(<SimpleDraftView {...base} />);
     const ban = screen.getByRole("region", { name: "Banea" });
     expect(within(ban).getByText("Pierdes mucho contra él: 3 de 4 partidas.")).toBeInTheDocument();
-    expect(within(ban).getByText("Muy fuerte ahora mismo: gana 53 de cada 100 partidas.")).toBeInTheDocument();
+    expect(within(ban).getByText("Muy fuerte ahora mismo: gana el 53%.")).toBeInTheDocument();
     expect(within(ban).getByText("Un rival lo juega muchísimo. Quítaselo.")).toBeInTheDocument();
     expect(ban.textContent).not.toMatch(/S-tier|global|maestría/);
   });
@@ -204,7 +204,7 @@ describe("SimpleDraftView", () => {
     ]);
     render(<SimpleDraftView {...base} enemyKeys={["238"]} />);
     const ban = screen.getByRole("region", { name: "Banea" });
-    expect(within(ban).getByText("Al rival aún le falta ADC, y este es de lo más fuerte ahí: gana 54 de cada 100 partidas.")).toBeInTheDocument();
+    expect(within(ban).getByText("Al rival aún le falta ADC, y este es de lo más fuerte ahí: gana el 54%.")).toBeInTheDocument();
     const calls = vi.mocked(suggestBans).mock.calls;
     expect(calls[calls.length - 1][0].enemyKeys).toEqual(["238"]);
   });

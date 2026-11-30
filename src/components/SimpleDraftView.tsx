@@ -235,7 +235,7 @@ export function SimpleDraftView({
 
   // Plain-language twin of each engine reason; falls back to the engine text.
   // Once your lane rival picked, say how this champion does against them by
-  // name ("vs Darius: you win 54 of 100"), then one more reason.
+  // name ("vs Darius: you win 54%"), then one more reason.
   const laneLine = (s: ScoredSuggestion) => {
     const lane = s.breakdown.lane;
     const rival = lane ? db.champions[lane.opponentKey]?.name : undefined;

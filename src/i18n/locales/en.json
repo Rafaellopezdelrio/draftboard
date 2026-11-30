@@ -339,14 +339,14 @@
     "planWhyLane": "for {{name}}",
     "planWhyTeam": "for their team: {{reason}}",
     "planSituational": "If needed",
-    "matchupWinRate": "you win {{pct}} in 100",
+    "matchupWinRate": "you win {{pct}}%",
     "adapt": {
-      "needMr": "Almost all their damage is magic ({{pct}} of 100): gives you magic defence.",
+      "needMr": "Almost all their damage is magic ({{pct}}%): gives you magic defence.",
       "magicShield": "You are squishy and they deal magic damage: gives you a magic shield.",
       "stasis": "You are squishy: lets you go untouchable for a moment when they jump on you.",
       "spellBlock": "You are squishy: blocks the first ability they throw at you.",
       "abyssal": "Defends you against magic and makes yours hurt them more.",
-      "needArmor": "Almost all their damage is physical ({{pct}} of 100): gives you armor.",
+      "needArmor": "Almost all their damage is physical ({{pct}}%): gives you armor.",
       "secondLife": "You are squishy and they hit hard: gives you a second life.",
       "lessBurst": "You are squishy and they hit hard: spreads the damage out so you don't die at once.",
       "armorBoots": "Armor boots: their team deals mostly physical damage.",
@@ -2042,8 +2042,8 @@
     "backToSimple": "◂ Back to the simple view",
     "banWhy": {
       "personal": "You lose a lot against them: {{lost}} of {{games}} games.",
-      "global": "Very strong right now: wins {{wr}} of every 100 games.",
-      "openRole": "The enemy still needs {{role}}, and this is among the strongest there: wins {{wr}} of every 100 games.",
+      "global": "Very strong right now: wins {{wr}}%.",
+      "openRole": "The enemy still needs {{role}}, and this is among the strongest there: wins {{wr}}%.",
       "scout": "An enemy plays it a lot. Take it away."
     },
     "why": {
@@ -2056,14 +2056,14 @@
       "synergy": "works well with your team",
       "strongMeta": "very strong right now",
       "fillsGap": "gives the team what it lacks",
-      "winRate": "you win {{pct}} of every 100 with it",
+      "winRate": "you win {{pct}}% with it",
       "bestForDraft": "fits this game better, though you don't play it",
       "answersComp": "answers what their team does",
-      "laneGood": "vs {{champ}} you win {{pct}} of 100",
-      "laneHard": "⚠ vs {{champ}} it is hard: {{pct}} of 100"
+      "laneGood": "vs {{champ}} you win {{pct}}%",
+      "laneHard": "⚠ vs {{champ}} it is hard: {{pct}}%"
     },
     "prepareTitle": "Get ready",
-    "chance": "{{pct}} out of 100",
+    "chance": "{{pct}}%",
     "chanceText": "How often you'd win with these champions",
     "chanceWhy": {
       "betterMetaTier": "Your champions are stronger right now",
