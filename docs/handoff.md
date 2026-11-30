@@ -5,6 +5,16 @@ open. Not user documentation — see [`../README.md`](../README.md) for that.
 
 ## Status
 
+- **2026-11-30 — v0.6.10 released** (Rafael: "Publica"). Team mode reads
+  the style from the draft (`liveStyle`/`styleGaps` in `teamStyle.ts`, card
+  `TeamStyleCard`, the manual buttons and `useTeamStyleStore` are gone);
+  second ban phase bans for the enemy's open positions (`banEngine`
+  `enemyKeys`); my-turn alert needs `isInProgress`; Ranked 5s (710) and
+  Swiftplay (480) in History / My champions / season backfill. Real Ranked 5s
+  champ select shape (no names): `D:\Claude\draftboard\lcu-muestras\`.
+  Council 30/11: test the small team mode on 5-6/12 before building the big
+  one; bar to continue in `docs/PLAN_CONSEJO.md`. Team mode still never seen
+  live with 5.
 - **2026-11-29 — security pass (skill proteger-app); worker 2026-11-29.1
   deployed** (Rafael: "publica el servidor"; version 0354b3de). Live check:
   /health 2026-11-29.1, gpt-oss-20b 200, llama-3.1-405b 400 "model not
