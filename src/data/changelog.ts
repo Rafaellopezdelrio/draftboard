@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.10",
+    date: "2026-11-30",
+    highlights: [
+      "🧭 Modo equipo sin botones: la app lee a qué vais (Engage, Poke…) con los campeones de tu equipo y cambia sola si el draft va por otro lado",
+      "📋 Te dice qué hacer con ese estilo y qué le falta al equipo: \"Os falta alguien que aguante golpes\"",
+      "🚫 2.ª fase de bans (Ranked 5s y Clash): si tu rival de línea ya eligió, banea lo más fuerte de las posiciones que le faltan al rival",
+      "🔔 \"Te toca banear / elegir\" avisa cuando de verdad empieza tu turno, no todos a la vez al principio",
+      "🏆 Las partidas de Ranked 5s y Modo rápido salen en el Historial; Ranked 5s cuenta como clasificatoria en \"Mis campeones\"",
+    ],
+    highlightsEn: [
+      "🧭 Team mode with no buttons: the app reads what you are going for (Engage, Poke…) from your team's champions and follows the draft if it goes another way",
+      "📋 It says what to do with that style and what the team still needs: \"You still need someone who soaks up damage\"",
+      "🚫 Second ban phase (Ranked 5s and Clash): once your lane rival picked, ban the strongest of the positions the enemy still needs",
+      "🔔 \"Your turn to ban / pick\" fires when your turn really starts, not all at once at the beginning",
+      "🏆 Ranked 5s and Swiftplay games show in History; Ranked 5s counts as ranked in \"My champions\"",
+    ],
+  },
+  {
     version: "0.6.9",
     date: "2026-11-24",
     highlights: [

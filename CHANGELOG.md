@@ -6,6 +6,11 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.10] — 2026-11-30
+
+Team mode for five-stacks: the app reads the team's style from the draft,
+and Ranked 5s (tournament draft) is handled end to end.
+
 ### Changed
 - Team mode: nobody picks the team style any more. The app reads it from
   your team's champions as the draft goes (the group's style from their
