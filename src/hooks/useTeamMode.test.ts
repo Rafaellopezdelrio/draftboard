@@ -15,7 +15,7 @@ vi.mock("../services/accountResolve", () => ({ settingsOrDefault: async () => ({
 const trackMock = vi.fn();
 vi.mock("../services/reports", () => ({ trackFeature: (n: string) => trackMock(n) }));
 
-import { readParty, useTeamMode, useTeamStyleStore, __testOnly_resetTeamMode } from "./useTeamMode";
+import { readParty, useTeamMode, __testOnly_resetTeamMode } from "./useTeamMode";
 
 const db = {
   champions: {
@@ -84,14 +84,5 @@ describe("useTeamMode", () => {
     renderHook(() => useTeamMode("InProgress", db));
     await act(async () => {});
     expect(invokeMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("useTeamStyleStore", () => {
-  it("counts a picked style, not a cleared one", () => {
-    act(() => useTeamStyleStore.getState().setStyle("engage"));
-    expect(useTeamStyleStore.getState().style).toBe("engage");
-    act(() => useTeamStyleStore.getState().setStyle(null));
-    expect(trackMock.mock.calls.filter(([n]) => n === "team-style")).toHaveLength(1);
   });
 });

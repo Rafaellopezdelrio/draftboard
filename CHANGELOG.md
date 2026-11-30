@@ -7,6 +7,12 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 ## [Unreleased]
 
 ### Changed
+- Team mode: nobody picks the team style any more. The app reads it from
+  your team's champions as the draft goes (the group's style from their
+  main champions before the first pick) and follows the picks if the draft
+  goes another way, saying so. The card says what you are going for, what
+  to do and what the team still needs ("You still need someone who soaks up
+  damage"). The style buttons are gone.
 - Second ban phase (Ranked 5s and Clash ban again after three picks each):
   once the enemy already has a champion in your lane, the ban card stops
   suggesting champions of your lane (that ban would be wasted) and suggests

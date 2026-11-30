@@ -164,9 +164,9 @@ import { HeaderMenu } from "./components/ui/HeaderMenu";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useScheduledJobs } from "./state/scheduledJobs";
 import { useGamePhase } from "./state/inGameDetection";
-import { useTeamMode, useTeamStyleStore } from "./hooks/useTeamMode";
-import { orderForTeam } from "./engine/teamStyle";
-import { TeamStylePicker } from "./components/TeamStylePicker";
+import { useTeamMode } from "./hooks/useTeamMode";
+import { liveStyle, orderForTeam } from "./engine/teamStyle";
+import { TeamStyleCard } from "./components/TeamStyleCard";
 import { useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
 import { lcuPositionToRole } from "./services/lcuService";
@@ -563,11 +563,18 @@ function App() {
     liveCounters,
   });
 
-  // Team mode (five friends in the lobby): the picks that fit the group's
-  // style come first. Solo and duo keep the usual order.
+  // Team mode (five friends in the lobby): the app reads the style the team
+  // is going for from its champions (the group's suggestion before the first
+  // pick) and the picks that fit it come first. Solo and duo keep the usual order.
   const teamMode = useTeamMode(gamePhase.phase, db);
-  const teamStyle = useTeamStyleStore((s) => s.style);
-  const setTeamStyle = useTeamStyleStore((s) => s.setStyle);
+  const teamChamps = useMemo(
+    () => allyKeys.map((k) => db?.champions[k]).filter((c): c is NonNullable<typeof c> => !!c),
+    [allyKeys, db]
+  );
+  const teamStyle = useMemo(
+    () => (teamMode.active ? liveStyle(teamChamps, teamMode.suggested) : null),
+    [teamMode.active, teamMode.suggested, teamChamps]
+  );
   const suggestions = useMemo(
     () => (teamMode.active ? orderForTeam(rawSuggestions, teamStyle) : rawSuggestions),
     [rawSuggestions, teamMode.active, teamStyle]
@@ -889,7 +896,7 @@ function App() {
       {mainView === "home" ? (
         <>
         {teamMode.active && (
-          <TeamStylePicker style={teamStyle} suggested={teamMode.suggested} onChange={setTeamStyle} />
+          <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} />
         )}
         <SimpleHomeView
           db={db}
@@ -926,7 +933,7 @@ function App() {
           </div>
         )}
         {teamMode.active && (
-          <TeamStylePicker style={teamStyle} suggested={teamMode.suggested} onChange={setTeamStyle} compact />
+          <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} compact />
         )}
         <SimpleDraftView
           db={db}
@@ -940,7 +947,7 @@ function App() {
           buildRole={buildRole}
           noLaneMode={noLaneMode}
           prediction={draftPrediction}
-          teamStyle={teamMode.active ? teamStyle : null}
+          teamStyle={teamStyle}
           onShowDetails={() => setShowDetails(true)}
         />
         </>

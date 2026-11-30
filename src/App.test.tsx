@@ -177,7 +177,6 @@ vi.mock("./components/ShortcutsHelp", () => ({ ShortcutsHelp: stub("ShortcutsHel
 
 import App from "./App";
 import { useDraftStore } from "./state/draftStore";
-import { useTeamStyleStore } from "./hooks/useTeamMode";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "./state/prefsStore";
 import { TERMS_VERSION } from "./config";
 
@@ -646,23 +645,22 @@ describe("App — simple view (default)", () => {
     afterEach(() => {
       h.suggestions = [];
       h.team = { active: false, suggested: null };
-      useTeamStyleStore.setState({ style: null });
     });
 
-    it("five together: the style buttons show and the picks that fit come first", async () => {
+    // Rafael 30/11: nobody chooses the style; the app reads it.
+    it("five together: the style card shows, with no buttons, and the picks that fit come first", async () => {
       h.team = { active: true, suggested: "engage" };
       await renderApp();
-      expect(screen.getByTestId("team-style-picker")).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: /^Engage/ }));
+      const card = screen.getByTestId("team-style-card");
+      expect(card.querySelector("button")).toBeNull();
       const keys = () => (h.props.SimpleDraftView.suggestions as Array<{ champion: { key: string } }>).map((s) => s.champion.key);
       expect(keys()).toEqual(["tank", "poke", "mage"]);
       expect(h.props.SimpleDraftView.teamStyle).toBe("engage");
     });
 
-    it("solo or duo: no buttons, the usual order, even with a style left from before", async () => {
-      useTeamStyleStore.setState({ style: "engage" });
+    it("solo or duo: no card and the usual order", async () => {
       await renderApp();
-      expect(screen.queryByTestId("team-style-picker")).toBeNull();
+      expect(screen.queryByTestId("team-style-card")).toBeNull();
       const keys = (h.props.SimpleDraftView.suggestions as Array<{ champion: { key: string } }>).map((s) => s.champion.key);
       expect(keys).toEqual(["poke", "tank", "mage"]);
       expect(h.props.SimpleDraftView.teamStyle).toBeNull();

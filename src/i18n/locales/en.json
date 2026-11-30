@@ -2338,10 +2338,13 @@
   },
   "teamMode": {
     "title": "Team mode",
-    "intro": "Five of you in the lobby: pick how you want to play and the champions that fit come first.",
-    "optional": "Optional: with no style, the app recommends as usual.",
-    "suggested": "From your champions, your best fit is: {{style}} (★).",
-    "active": "Style: {{style}}. Champions that fit come first.",
+    "waiting": "Once the first of your team picks, I'll tell you what you are going for.",
+    "plan": "From your champions, your best fit is: {{style}}. If the draft goes another way, the app follows it.",
+    "going": "You are going for: {{style}}",
+    "changed": "The draft takes you to {{style}} (your champions pointed to {{planned}}).",
+    "gap": "You still need {{kinds}}.",
+    "todo": "What to do: {{what}}",
+    "and": " and ",
     "styles": {
       "engage": {
         "name": "Engage",
@@ -2364,6 +2367,17 @@
         "what": "push lanes apart so they have to split up."
       }
     },
-    "fits": "Fits {{style}}"
+    "fits": "Fits {{style}}",
+    "kinds": {
+      "engage": "someone who starts the fights",
+      "frontline": "someone who soaks up damage",
+      "peel": "someone who protects the carry",
+      "poke": "someone who hits from range",
+      "wave-clear": "someone who clears waves fast",
+      "sustain-dps": "a carry who hits in long fights",
+      "burst": "someone who kills in one go",
+      "pick": "someone who catches a lone enemy",
+      "splitpush": "someone who pushes a lane alone"
+    }
   }
 }

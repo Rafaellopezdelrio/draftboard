@@ -94,3 +94,33 @@ export function suggestStyle(pools: Array<Array<Pick<Champion, "archetypes">>>):
   }
   return best;
 }
+
+/** The style the draft is taking, read from the team's champions so far
+ * (locked or hovered). Nobody picks it: with no champion yet it is the
+ * group's suggestion, and it follows the picks when the draft goes another
+ * way. Ties keep the suggestion, then the TEAM_STYLES order, so it does not
+ * flip on every pick. Rafael, 30/11: "I shouldn't decide the comp; mid-draft
+ * what we wanted may not come out". */
+export function liveStyle(
+  team: Array<Pick<Champion, "archetypes"> | undefined>,
+  suggested: TeamStyle | null
+): TeamStyle | null {
+  const picked = team.filter((c): c is Pick<Champion, "archetypes"> => !!c?.archetypes?.length);
+  if (picked.length === 0) return suggested;
+  const order = suggested ? [suggested, ...TEAM_STYLES.filter((s) => s !== suggested)] : TEAM_STYLES;
+  let best: TeamStyle | null = null;
+  let bestCount = 0;
+  for (const style of order) {
+    const count = picked.filter((c) => fitsStyle(c, style)).length;
+    if (count > bestCount) {
+      best = style;
+      bestCount = count;
+    }
+  }
+  return best ?? suggested;
+}
+
+/** The champion kinds the style needs that nobody in the team brings yet. */
+export function styleGaps(style: TeamStyle, team: Array<Pick<Champion, "archetypes"> | undefined>): Archetype[] {
+  return STYLE_ARCHETYPES[style].filter((kind) => !team.some((c) => c?.archetypes?.includes(kind)));
+}

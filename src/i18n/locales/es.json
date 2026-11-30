@@ -2338,10 +2338,13 @@
   },
   "teamMode": {
     "title": "Modo equipo",
-    "intro": "Sois 5 en la sala: elegid a qué vais a jugar y os enseño primero los campeones que encajan.",
-    "optional": "Opcional: sin estilo, la app recomienda como siempre.",
-    "suggested": "Por vuestros campeones os va mejor: {{style}} (★).",
-    "active": "Estilo: {{style}}. Primero salen los campeones que encajan.",
+    "waiting": "Cuando elija el primero de tu equipo, os digo a qué vais.",
+    "plan": "Por vuestros campeones os va mejor: {{style}}. Si el draft va por otro lado, la app cambia sola.",
+    "going": "Vais a: {{style}}",
+    "changed": "El draft os lleva a {{style}} (por campeones os iba {{planned}}).",
+    "gap": "Os falta {{kinds}}.",
+    "todo": "Qué hacer: {{what}}",
+    "and": " y ",
     "styles": {
       "engage": {
         "name": "Engage",
@@ -2364,6 +2367,17 @@
         "what": "presionar líneas por separado para que tengan que dividirse."
       }
     },
-    "fits": "Encaja con {{style}}"
+    "fits": "Encaja con {{style}}",
+    "kinds": {
+      "engage": "alguien que empiece las peleas",
+      "frontline": "alguien que aguante golpes",
+      "peel": "alguien que proteja al que pega",
+      "poke": "alguien que pegue de lejos",
+      "wave-clear": "alguien que limpie oleadas rápido",
+      "sustain-dps": "un carry que pegue en peleas largas",
+      "burst": "alguien que mate de golpe",
+      "pick": "alguien que atrape a un rival suelto",
+      "splitpush": "alguien que empuje solo una línea"
+    }
   }
 }

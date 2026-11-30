@@ -1,9 +1,9 @@
 // Team mode: reads the lobby from the LoL client (official local API) to know
-// when five friends play together, suggests a team style from their main
-// champions and keeps the style the group picked. Solo and duo never see it.
+// when five friends play together and suggests a team style from their main
+// champions; the draft then follows the team's picks (liveStyle). Solo and
+// duo never see it.
 
 import { useEffect, useState } from "react";
-import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { getSummonerById } from "../services/lcuService";
 import { getRiotProxyUrl, getTopMasteries } from "../services/riotApi";
@@ -11,18 +11,6 @@ import { settingsOrDefault } from "../services/accountResolve";
 import { trackFeature } from "../services/reports";
 import type { Champion, ChampionDb } from "../types/champion";
 import { isTeamParty, suggestStyle, type PartyInfo, type TeamStyle } from "../engine/teamStyle";
-
-/** The style the group picked; kept for the session (the next game of the
- * same group starts with it), changed with one click. */
-export const useTeamStyleStore = create<{ style: TeamStyle | null; setStyle: (s: TeamStyle | null) => void }>(
-  (set) => ({
-    style: null,
-    setStyle: (style) => {
-      if (style) trackFeature("team-style");
-      set({ style });
-    },
-  })
-);
 
 /** Phases in which the party is known: before the queue pops and in champ select. */
 const PARTY_PHASES = new Set(["Lobby", "Matchmaking", "ReadyCheck", "ChampSelect"]);
@@ -68,7 +56,6 @@ async function fetchSuggestion(ids: number[], db: ChampionDb): Promise<TeamStyle
 
 export function __testOnly_resetTeamMode() {
   SUGGESTION_CACHE.clear();
-  useTeamStyleStore.setState({ style: null });
 }
 
 export interface TeamMode {

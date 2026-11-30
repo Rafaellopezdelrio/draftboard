@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Archetype } from "../types/champion";
-import { fitsStyle, isTeamParty, orderByStyle, orderForTeam, suggestStyle } from "./teamStyle";
+import { fitsStyle, isTeamParty, liveStyle, orderByStyle, orderForTeam, styleGaps, suggestStyle } from "./teamStyle";
 
 const c = (...archetypes: Archetype[]) => ({ archetypes });
 const party = (size: number, gameMode: string | null = "CLASSIC") => ({ size, gameMode, summonerIds: [] });
@@ -85,5 +85,30 @@ describe("suggestStyle", () => {
   it("needs at least two players with known champions", () => {
     expect(suggestStyle([[c("engage")], [], []])).toBeNull();
     expect(suggestStyle([])).toBeNull();
+  });
+});
+
+describe("liveStyle", () => {
+  it("no champion yet: the group's suggestion (or nothing)", () => {
+    expect(liveStyle([], "poke")).toBe("poke");
+    expect(liveStyle([undefined, c()], null)).toBeNull();
+  });
+  it("follows the picks when the draft goes another way", () => {
+    expect(liveStyle([c("engage"), c("frontline"), c("poke")], "poke")).toBe("engage");
+  });
+  it("a tie keeps the suggestion, so it does not flip on every pick", () => {
+    expect(liveStyle([c("engage"), c("poke")], "poke")).toBe("poke");
+    expect(liveStyle([c("engage"), c("poke")], null)).toBe("engage");
+  });
+  it("champions with no known kind: the suggestion stays", () => {
+    expect(liveStyle([{ archetypes: [] }], "pick")).toBe("pick");
+  });
+});
+
+describe("styleGaps", () => {
+  it("the kinds the style needs that nobody brings yet", () => {
+    expect(styleGaps("engage", [c("engage")])).toEqual(["frontline"]);
+    expect(styleGaps("engage", [c("engage"), c("frontline", "peel")])).toEqual([]);
+    expect(styleGaps("protect", [undefined])).toEqual(["peel", "sustain-dps"]);
   });
 });
