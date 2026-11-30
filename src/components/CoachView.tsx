@@ -21,6 +21,10 @@ import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useRef } from "react";
 import { Skeleton, SkeletonRow } from "./ui/Skeleton";
+import { Tabs } from "./ui/Tabs";
+import { FightsTab, GoldTab, MatchHero, Scoreboard } from "./coach/PostGameParts";
+
+type PostGameTab = "summary" | "scoreboard" | "fights" | "gold";
 
 const COACH_TITLE_ID = "coach-view-title";
 
@@ -37,6 +41,8 @@ export function CoachView({ db, onClose }: Props) {
   const [matchTimeline, setMatchTimeline] = useState<MatchTimeline | null>(null);
   const [insights, setInsights] = useState<Insight[]>([]);
   const [gpi, setGpi] = useState<GpiScore | null>(null);
+  const [myPuuid, setMyPuuid] = useState<string | null>(null);
+  const [tab, setTab] = useState<PostGameTab>("summary");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [matchOptions, setMatchOptions] = useState<
@@ -105,6 +111,7 @@ export function CoachView({ db, onClose }: Props) {
         ]);
         setMatchFull(full);
         setMatchTimeline(timeline);
+        setMyPuuid(puuid);
         setInsights(insights);
         trackFeature("postgame-coach");
         setGpi(computeGpi(full, puuid, rank?.tier ?? null, timeline));
@@ -163,6 +170,7 @@ export function CoachView({ db, onClose }: Props) {
   }
 
   const me = matchFull?.participants.find((p) => p.puuid && true);
+  const mine = matchFull?.participants.find((p) => p.puuid === myPuuid) ?? null;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, true);
 
@@ -176,40 +184,33 @@ export function CoachView({ db, onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-4 w-[820px] max-h-[calc(100vh-40px)] flex flex-col"
+        className="animate-fade-in w-[1040px] max-w-full max-h-[calc(100vh-40px)] flex flex-col gap-3"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-3 gap-3">
-          <h2 id={COACH_TITLE_ID} className="text-[20px] font-semibold text-white">Coach</h2>
-          <div className="flex-1 grid grid-cols-3 gap-1 max-h-32 overflow-y-auto">
-            {matchOptions.map((m) => {
-              const selected = m.id === matchId;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => setMatchId(m.id)}
-                  className={`flex items-center gap-2 p-1 rounded text-left text-xs ${
-                    selected
-                      ? "bg-accent/20 border border-accent"
-                      : "border border-border-subtle hover:bg-bg-card"
-                  }`}
-                  title={`${m.champion} · ${queueLabel(m.queueId)} · ${Math.round(m.durationSec / 60)}min`}
-                >
-                  {m.iconUrl && (
-                    <img src={m.iconUrl} alt={m.champion} className="w-7 h-7 rounded" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-white">{m.champion}</p>
-                    <p
-                      className={`truncate ${m.win ? "text-good" : "text-bad"}`}
-                    >
-                      {m.win ? "W" : "L"} · {queueLabel(m.queueId)}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        <h2 id={COACH_TITLE_ID} className="text-[20px] font-semibold text-white">Coach</h2>
+        <div className="flex gap-1.5 overflow-x-auto pb-1 shrink-0">
+          {matchOptions.map((m) => {
+            const selected = m.id === matchId;
+            return (
+              <button
+                key={m.id}
+                onClick={() => setMatchId(m.id)}
+                className={`relative overflow-hidden flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-lg text-left text-xs shrink-0 w-[150px] transition-colors ${
+                  selected ? "bg-accent/20 ring-1 ring-accent/60" : "iv-panel hover:bg-white/[0.05]"
+                }`}
+                title={`${m.champion} · ${queueLabel(m.queueId)} · ${Math.round(m.durationSec / 60)}min`}
+              >
+                <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+                {m.iconUrl && <img src={m.iconUrl} alt={m.champion} className="w-7 h-7 rounded-md" />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-white">{m.champion}</p>
+                  <p className={`truncate ${m.win ? "text-good" : "text-bad"}`}>
+                    {m.win ? "W" : "L"} · {queueLabel(m.queueId)}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         {loading && (
@@ -234,11 +235,25 @@ export function CoachView({ db, onClose }: Props) {
         {err && <p className="text-bad">{err}</p>}
 
         {!loading && !err && matchFull && me && (
-          <div className="overflow-y-auto space-y-3">
-            <div className="text-xs text-white/50">
-              {Math.round(matchFull.durationSec / 60)}min ·{" "}
-              {queueLabel(matchFull.queueId)}
-            </div>
+          <div className="overflow-y-auto space-y-3 min-h-0">
+            <MatchHero match={matchFull} me={mine} champs={db.champions} />
+            <Tabs
+              ariaLabel={t("coach.tabs.label")}
+              active={tab}
+              onChange={setTab}
+              tabs={[
+                { value: "summary", label: t("coach.tabs.summary") },
+                { value: "scoreboard", label: t("coach.tabs.scoreboard") },
+                { value: "fights", label: t("coach.tabs.fights") },
+                { value: "gold", label: t("coach.tabs.gold") },
+              ]}
+            />
+            {tab === "scoreboard" && <Scoreboard match={matchFull} me={mine} champs={db.champions} patch={db.patch} />}
+            {tab === "fights" && <FightsTab match={matchFull} timeline={matchTimeline} me={mine} champs={db.champions} />}
+            {tab === "gold" && <GoldTab match={matchFull} timeline={matchTimeline} me={mine} />}
+            {tab === "summary" && (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-3 items-start">
+            <div className="space-y-3 min-w-0">
             {/* Top Insight card — surfaces the weakest GPI axis with a
               * concrete tip. Renders ABOVE the radar so the user gets
               * the actionable advice first, then dives into the
@@ -281,27 +296,37 @@ export function CoachView({ db, onClose }: Props) {
               );
             })()}
 
+            {!isRiftQueue(matchFull.queueId) ? (
+              // ARAM / Arena / URF: the engines skip these games on purpose.
+              <p className="text-white/50 text-center py-4">{t("coach.riftOnly")}</p>
+            ) : insights.length === 0 ? (
+              <p className="text-white/50 text-center py-4">
+                {t("coach.cleanGame")}
+              </p>
+            ) : (
+              insights.map((ins, i) => <InsightCard key={i} insight={ins} />)
+            )}
+            </div>
+            <div className="space-y-3 min-w-0">
             {/* GPI radar — always shown when available. Previously gated
               * on `showGpi` pref which defaulted to ON anyway; the gate
               * just left users confused when they accidentally toggled
               * it off. The radar is the single most useful visual in
               * CoachView so we don't hide it. */}
             {gpi && (
-              <div className="bg-bg-card border border-border-subtle rounded p-3">
+              <div className="iv-panel p-3">
                 <GpiRadar score={gpi} />
               </div>
             )}
 
             {aiEnabled && (
-              <div className="bg-bg-card border border-border-subtle rounded p-3 space-y-2">
-                <div className="flex items-baseline justify-between">
-                  <h3 className="text-sm uppercase tracking-wide text-accent">
-                    AI Coach
-                  </h3>
+              <div className="iv-panel p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[14px] font-semibold text-white">AI Coach</h3>
                   <button
                     onClick={runAi}
                     disabled={aiLoading || !aiUsable}
-                    className="text-xs px-2 py-1 bg-accent text-white rounded disabled:opacity-50"
+                    className="iv-primary text-xs font-semibold px-3 py-1.5 disabled:opacity-50"
                   >
                     {aiLoading ? t("coach.aiAnalyzing") : t("coach.aiAnalyze")}
                   </button>
@@ -317,15 +342,8 @@ export function CoachView({ db, onClose }: Props) {
                 )}
               </div>
             )}
-            {!isRiftQueue(matchFull.queueId) ? (
-              // ARAM / Arena / URF: the engines skip these games on purpose.
-              <p className="text-white/50 text-center py-4">{t("coach.riftOnly")}</p>
-            ) : insights.length === 0 ? (
-              <p className="text-white/50 text-center py-4">
-                {t("coach.cleanGame")}
-              </p>
-            ) : (
-              insights.map((ins, i) => <InsightCard key={i} insight={ins} />)
+            </div>
+            </div>
             )}
           </div>
         )}

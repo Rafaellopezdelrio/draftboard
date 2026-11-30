@@ -604,7 +604,49 @@
       "MID": "mid",
       "BOT": "bot",
       "JUNGLE": "jungla"
-    }
+    },
+    "tabs": {
+      "label": "Partes del repaso",
+      "summary": "Resumen",
+      "scoreboard": "Marcador",
+      "fights": "Peleas",
+      "gold": "Oro"
+    },
+    "victory": "Victoria",
+    "defeat": "Derrota",
+    "kdaRatio": "{{n}} KDA",
+    "perMin": "{{n}}/min",
+    "stats": {
+      "cs": "Súbditos",
+      "kp": "Participación",
+      "damage": "Daño a campeones",
+      "gold": "Oro",
+      "vision": "Visión"
+    },
+    "objectives": {
+      "title": "Objetivos: tu equipo – rival",
+      "tower": "Torres",
+      "dragon": "Dragones",
+      "baron": "Barones"
+    },
+    "myTeam": "Tu equipo",
+    "enemyTeam": "Equipo rival",
+    "cols": {
+      "player": "Jugador",
+      "kda": "KDA",
+      "cs": "Súbditos",
+      "damage": "Daño",
+      "gold": "Oro",
+      "vision": "Visión",
+      "items": "Objetos"
+    },
+    "fightsWon_one": "Peleas ganadas: {{won}} de {{count}}",
+    "fightsWon_other": "Peleas ganadas: {{won}} de {{count}}",
+    "structure": "Torre o súbditos",
+    "noFights": "No hubo muertes en esta partida.",
+    "noTimeline": "La línea de tiempo de esta partida no está disponible.",
+    "goldTeam": "Oro de tu equipo contra el rival",
+    "goldLane": "Tu oro contra tu rival de línea"
   },
   "lobby": {
     "title": "Lobby scout",

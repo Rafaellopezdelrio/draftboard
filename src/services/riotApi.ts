@@ -392,6 +392,8 @@ export interface MatchFull {
 
 export interface MatchParticipant {
   puuid: string;
+  /** "Name#TAG"; missing on old matches. */
+  riotId?: string;
   participantId: number;
   championId: number;
   teamId: number;
@@ -439,6 +441,8 @@ interface MatchDto {
     teams: MatchTeam[];
     participants: Array<{
       puuid: string;
+      riotIdGameName?: string;
+      riotIdTagline?: string;
       participantId: number;
       championId: number;
       teamId: number;
@@ -562,6 +566,7 @@ export async function getMatchFull(
     teams: m.info.teams,
     participants: m.info.participants.map((p) => ({
       puuid: p.puuid,
+      riotId: p.riotIdGameName ? `${p.riotIdGameName}#${p.riotIdTagline ?? ""}` : undefined,
       participantId: p.participantId,
       championId: p.championId,
       teamId: p.teamId,

@@ -7,6 +7,8 @@
 //     the insight cards (or a "clean game" note).
 //   - AI Coach sends the match, my/opponent champion names and rank to
 //     aiCoachAnalysis and renders the reply or the error.
+//   - Header: result, KDA and key numbers of my player; tabs Scoreboard,
+//     Fights (kills grouped from the timeline) and Gold (team gap graph).
 //
 // Engines that need a full Riot payload (analyzeMatch, computeGpi) are mocked
 // so each test pins the insights/GPI it needs; deriveTopInsight + GpiRadar run
@@ -525,5 +527,89 @@ describe("CoachView — non-Rift games", () => {
       fireEvent.click(screen.getByRole("button", { name: /Analizar con AI|Analizando/ }));
     });
     expect(vi.mocked(aiCoachAnalysis).mock.calls[0][0].opponentChampionName).toBeNull();
+  });
+});
+
+describe("CoachView — header and post-game tabs", () => {
+  const stats = (over: Record<string, unknown>) => ({
+    win: true,
+    kills: 0,
+    deaths: 0,
+    assists: 0,
+    cs: 0,
+    goldEarned: 0,
+    totalDamageDealtToChampions: 0,
+    visionScore: 0,
+    champLevel: 14,
+    items: [],
+    ...over,
+  });
+  const FULL = () =>
+    matchFull({
+      participants: [
+        participant({ puuid: "me", participantId: 1, riotId: "Rafa#EUW", ...stats({ kills: 7, deaths: 2, assists: 5, cs: 240, goldEarned: 12000, totalDamageDealtToChampions: 20000 }) }),
+        participant({ puuid: "ally", participantId: 2, championId: 9999, position: "JUNGLE", ...stats({ kills: 5, assists: 7 }) }),
+        participant({ puuid: "opp", participantId: 3, championId: 64, teamId: 200, riotId: "Enemy#KR", ...stats({ win: false, kills: 4, deaths: 7, goldEarned: 9000, totalDamageDealtToChampions: 10000 }) }),
+      ],
+      teams: [
+        { teamId: 100, win: true, objectives: { baron: { kills: 1 }, dragon: { kills: 3 }, tower: { kills: 8 }, riftHerald: { kills: 1 }, inhibitor: { kills: 1 } } },
+        { teamId: 200, win: false, objectives: { baron: { kills: 0 }, dragon: { kills: 1 }, tower: { kills: 2 }, riftHerald: { kills: 0 }, inhibitor: { kills: 0 } } },
+      ],
+    } as never);
+  const frame = (timestamp: number, gold: [number, number, number], events: unknown[] = []) => ({
+    timestamp,
+    events,
+    participantFrames: { "1": { totalGold: gold[0] }, "2": { totalGold: gold[1] }, "3": { totalGold: gold[2] } },
+  });
+  const TL = {
+    frames: [
+      frame(0, [500, 500, 500]),
+      frame(60_000, [900, 700, 600], [{ type: "CHAMPION_KILL", timestamp: 45_000, killerId: 1, victimId: 3 }]),
+      frame(120_000, [1600, 1100, 900], [{ type: "CHAMPION_KILL", timestamp: 100_000, killerId: 3, victimId: 2 }]),
+    ],
+  } as unknown as MatchTimeline;
+
+  beforeEach(() => {
+    vi.mocked(getMatchFull).mockResolvedValue(FULL());
+    vi.mocked(getMatchTimeline).mockResolvedValue(TL);
+  });
+
+  it("header: result, KDA, kill participation and objectives of my side", async () => {
+    await renderView();
+    const hero = screen.getByTestId("match-hero");
+    expect(hero).toHaveTextContent("Victoria");
+    expect(hero).toHaveTextContent("7 / 2 / 5");
+    expect(hero).toHaveTextContent("6.00 KDA");
+    expect(hero).toHaveTextContent("100%"); // (7+5) / 12 team kills
+    expect(hero).toHaveTextContent("8.0/min"); // 240 CS in 30 min
+    expect(screen.getByLabelText("Objetivos: tu equipo – rival")).toHaveTextContent("8 – 2");
+  });
+
+  it("scoreboard lists both teams with names, mine first", async () => {
+    await renderView();
+    fireEvent.click(screen.getByRole("tab", { name: "Marcador" }));
+    const board = screen.getByTestId("scoreboard");
+    expect(board).toHaveTextContent("Tu equipo");
+    expect(board).toHaveTextContent("Equipo rival");
+    expect(board.textContent!.indexOf("Rafa")).toBeLessThan(board.textContent!.indexOf("Enemy"));
+    expect(screen.queryByText("CS bajo")).toBeNull();
+  });
+
+  it("fights: kills grouped with who won each, from my side", async () => {
+    await renderView();
+    fireEvent.click(screen.getByRole("tab", { name: "Peleas" }));
+    const fights = screen.getByTestId("fights");
+    expect(fights).toHaveTextContent("Peleas ganadas: 1 de 2");
+    expect(fights).toHaveTextContent("0:45");
+    expect(fights).toHaveTextContent("1:40");
+  });
+
+  it("gold: team and lane gap at the end", async () => {
+    await renderView();
+    fireEvent.click(screen.getByRole("tab", { name: "Oro" }));
+    const graph = screen.getByTestId("gold-graph");
+    // (1600 + 1100) - 900 = +1.8k team; 1600 - 900 = +700 lane
+    expect(graph).toHaveTextContent("+1.8k");
+    expect(graph).toHaveTextContent("+700");
   });
 });

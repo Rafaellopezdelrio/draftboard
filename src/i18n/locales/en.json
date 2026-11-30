@@ -604,7 +604,49 @@
       "MID": "mid",
       "BOT": "bot",
       "JUNGLE": "jungle"
-    }
+    },
+    "tabs": {
+      "label": "Review sections",
+      "summary": "Summary",
+      "scoreboard": "Scoreboard",
+      "fights": "Fights",
+      "gold": "Gold"
+    },
+    "victory": "Victory",
+    "defeat": "Defeat",
+    "kdaRatio": "{{n}} KDA",
+    "perMin": "{{n}}/min",
+    "stats": {
+      "cs": "CS",
+      "kp": "Kill participation",
+      "damage": "Damage to champions",
+      "gold": "Gold",
+      "vision": "Vision"
+    },
+    "objectives": {
+      "title": "Objectives: your team – enemy",
+      "tower": "Towers",
+      "dragon": "Dragons",
+      "baron": "Barons"
+    },
+    "myTeam": "Your team",
+    "enemyTeam": "Enemy team",
+    "cols": {
+      "player": "Player",
+      "kda": "KDA",
+      "cs": "CS",
+      "damage": "Damage",
+      "gold": "Gold",
+      "vision": "Vision",
+      "items": "Items"
+    },
+    "fightsWon_one": "Fights won: {{won}} of {{count}}",
+    "fightsWon_other": "Fights won: {{won}} of {{count}}",
+    "structure": "Tower or minions",
+    "noFights": "Nobody died this game.",
+    "noTimeline": "This game's timeline isn't available.",
+    "goldTeam": "Your team's gold vs the enemy",
+    "goldLane": "Your gold vs your lane opponent"
   },
   "lobby": {
     "title": "Lobby scout",
