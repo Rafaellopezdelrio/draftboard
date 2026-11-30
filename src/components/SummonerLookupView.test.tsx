@@ -282,7 +282,7 @@ describe("SummonerLookupView — profile rendering", () => {
     expect(screen.getByTitle("GOLD II 45LP")).toBeInTheDocument();
     expect(screen.queryByTitle(/PLATINUM/)).not.toBeInTheDocument();
     const emblem = screen.getByRole("img", { name: "GOLD" }) as HTMLImageElement;
-    expect(emblem.src).toMatch(/ranked-mini-regalia\/gold\.png$/);
+    expect(emblem.src).toMatch(/ranked-emblem\/emblem-gold\.png$/);
     // Broken emblem image hides itself instead of showing a broken icon.
     fireEvent.error(emblem);
     expect(emblem.style.display).toBe("none");

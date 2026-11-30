@@ -259,6 +259,12 @@ html, body {
   box-shadow: var(--key-shadow);
   color: var(--text-1);
 }
+/* CDragon's ranked emblems sit small in the middle of a 1280x720 canvas:
+ * show only the crest. */
+.rank-emblem {
+  object-fit: contain;
+  object-view-box: inset(32% 39.5% 36.5% 39.5%);
+}
 /* Large figures tighten slightly. */
 .iv-fig {
   font-weight: 700;

@@ -76,7 +76,7 @@ const TIER_COLOR: Record<string, string> = {
 function emblemUrl(tier: string): string | null {
   const t = tier.toUpperCase();
   return TIER_COLOR[t]
-    ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-regalia/${t.toLowerCase()}.png`
+    ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${t.toLowerCase()}.png`
     : null;
 }
 
@@ -240,7 +240,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   const [matches, setMatches] = useState<MatchRow[] | null>(null);
   const [keyPoints, setKeyPoints] = useState<{ matchId: string; points: Insight[] } | null>(null);
   const [queue, setQueue] = useState<QueueFilter>("all");
-  const [emblemOk, setEmblemOk] = useState(true);
+  /** The emblem URL that failed to load (offline): hidden, the text stays. */
+  const [badEmblem, setBadEmblem] = useState<string | null>(null);
   // The first sync often finishes after this screen opens: read again then.
   const [syncTick, setSyncTick] = useState(0);
   useEffect(() => {
@@ -352,8 +353,13 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
               aria-label={t("simpleHome.recentStep")}
             >
               <div className="flex items-center gap-4 flex-wrap">
-                {emblem && emblemOk && (
-                  <img src={emblem} alt="" className="w-16 h-16 shrink-0" onError={() => setEmblemOk(false)} />
+                {emblem && badEmblem !== emblem && (
+                  <img
+                    src={emblem}
+                    alt=""
+                    className="rank-emblem w-16 h-16 shrink-0"
+                    onError={() => setBadEmblem(emblem)}
+                  />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className={LABEL}>{t("simpleHome.recentStep")}</p>

@@ -69,7 +69,7 @@ function rankEmblem(tier: string | undefined): string | null {
     "diamond", "master", "grandmaster", "challenger",
   ];
   if (!valid.includes(t)) return null;
-  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-regalia/${t}.png`;
+  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${t}.png`;
 }
 
 /** KDA color thresholds: ≥5 elite, 3-5 good, 2-3 ok, <2 bad. */
@@ -462,7 +462,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                           <img
                             src={emblem}
                             alt={data.rank?.tier ?? ""}
-                            className="w-20 h-20"
+                            className="rank-emblem w-20 h-20"
                             onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
                           />
                         ) : (

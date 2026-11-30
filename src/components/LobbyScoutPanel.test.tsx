@@ -181,7 +181,7 @@ describe("LobbyScoutPanel", () => {
     expect(row.getByText("lvl 300")).toBeInTheDocument();
     expect(row.getByRole("img", { name: "DIAMOND II" })).toHaveAttribute(
       "src",
-      expect.stringMatching(/ranked-mini-regalia\/diamond\.png$/)
+      expect.stringMatching(/ranked-emblem\/emblem-diamond\.png$/)
     );
     expect(row.getByText("DIAMOND II · 75 LP")).toBeInTheDocument();
     const wr = row.getByText("60% · 120g");

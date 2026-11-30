@@ -225,7 +225,7 @@ function rankEmblemUrl(rank: string | undefined | null): string | null {
   ];
   if (!tier || !valid.includes(tier)) return null;
   // CDragon hosts ranked emblems under a stable path. Lowercase, no spaces.
-  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-regalia/${tier}.png`;
+  return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${tier}.png`;
 }
 
 function PlayerRow({ p, db }: { p: ScoutedPlayer; db: ChampionDb }) {
@@ -272,7 +272,7 @@ function PlayerRow({ p, db }: { p: ScoutedPlayer; db: ChampionDb }) {
               <img
                 src={emblem}
                 alt={p.soloRank}
-                className="w-4 h-4 shrink-0"
+                className="rank-emblem w-4 h-4 shrink-0"
                 onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = "none")}
               />
             ) : (
