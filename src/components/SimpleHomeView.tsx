@@ -1,6 +1,7 @@
-// The simple home screen (no champ select, no game): how the last game went,
-// how the last ten went, and what the app will do once the player queues up.
-// Reads only the locally stored match summaries.
+// The home screen (no champ select, no game), laid out like a profile page:
+// rank on top, the coach on the last game, the match history, and on the
+// right how the recent games went (trends, champions) plus what the app will
+// do once the player queues up. Reads only the locally stored match summaries.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 import type { RankState } from "../hooks/useLcuPersonalData";
 import type { Insight } from "../engine/coachEngine";
 import { loadMatchInsights, pickKeyPoints } from "../services/matchInsights";
+import { queueLabel } from "../data/queueNames";
 
 interface Props {
   db: ChampionDb;
@@ -22,8 +24,8 @@ interface Props {
   onShowDetails: () => void;
 }
 
-const CARD = "rounded-2xl bg-bg-elev/60 border border-border-subtle p-5 flex flex-col gap-3 min-w-0";
-const STEP = "text-[11px] uppercase tracking-[0.14em] text-accent font-bold";
+const PANEL = "iv-panel p-4 flex flex-col gap-3 min-w-0";
+const LABEL = "text-[12px] font-semibold text-white/50";
 const RECENT = 10;
 /** Read more than RECENT so the record still has ten ranked games when some
  * recent ones are normals, Arena or ARAM. */
@@ -59,6 +61,36 @@ const DOT: Record<Insight["severity"], string> = {
 
 /** Master and above have no divisions. */
 const NO_DIVISION = new Set(["MASTER", "GRANDMASTER", "CHALLENGER"]);
+const TIER_COLOR: Record<string, string> = {
+  IRON: "#9a9a9a",
+  BRONZE: "#c08560",
+  SILVER: "#aebbc8",
+  GOLD: "#e2b25a",
+  PLATINUM: "#4fc0b0",
+  EMERALD: "#3ccb8c",
+  DIAMOND: "#7d93ff",
+  MASTER: "#b67cff",
+  GRANDMASTER: "#ff6b78",
+  CHALLENGER: "#f4d27a",
+};
+function emblemUrl(tier: string): string | null {
+  const t = tier.toUpperCase();
+  return TIER_COLOR[t]
+    ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-regalia/${t.toLowerCase()}.png`
+    : null;
+}
+
+export type QueueFilter = "all" | "solo" | "flex" | "normal" | "aram";
+const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "normal", "aram"];
+const QUEUE_IDS: Record<Exclude<QueueFilter, "all">, number[]> = {
+  solo: [420],
+  flex: [440],
+  normal: [400, 430, 480, 490],
+  aram: [450],
+};
+export function byQueue(matches: MatchRow[], f: QueueFilter): MatchRow[] {
+  return f === "all" ? matches : matches.filter((m) => QUEUE_IDS[f].includes(m.queueId));
+}
 
 export type NextTip =
   | { key: "deaths"; params: { deaths: number } }
@@ -99,10 +131,116 @@ export function bestChampion(matches: MatchRow[]): { championId: number; wins: n
   return best;
 }
 
+const kdaRatio = (k: number, d: number, a: number) => (k + a) / Math.max(1, d);
+
+export interface ChampLine {
+  championId: number;
+  games: number;
+  wins: number;
+  kda: number;
+}
+/** Most played champions over the given games, most games first. */
+export function champLines(matches: MatchRow[], limit = 5): ChampLine[] {
+  const by = new Map<number, { games: number; wins: number; k: number; d: number; a: number }>();
+  for (const m of matches) {
+    const s = by.get(m.championId) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
+    s.games += 1;
+    if (m.win) s.wins += 1;
+    s.k += m.kills;
+    s.d += m.deaths;
+    s.a += m.assists;
+    by.set(m.championId, s);
+  }
+  return [...by]
+    .map(([championId, s]) => ({ championId, games: s.games, wins: s.wins, kda: kdaRatio(s.k, s.d, s.a) }))
+    .sort((a, b) => b.games - a.games || b.wins - a.wins)
+    .slice(0, limit);
+}
+
+export interface PerfStat {
+  key: "kda" | "csMin" | "visionMin" | "goldMin";
+  /** Over all the games that have the number. */
+  avg: number;
+  /** Oldest game first, for the trend line. */
+  series: number[];
+}
+/** Per-game numbers for the performance column. Games without a stored value
+ * (rows synced before vision/gold were kept) are left out, not read as 0. */
+export function perfStats(matches: MatchRow[]): PerfStat[] {
+  const games = [...matches].filter((m) => m.durationSec > 0).reverse();
+  const stat = (key: PerfStat["key"], pick: (m: MatchRow) => number | null): PerfStat | null => {
+    const series = games.map(pick).filter((v): v is number => v != null && Number.isFinite(v));
+    if (series.length === 0) return null;
+    return { key, avg: series.reduce((s, v) => s + v, 0) / series.length, series };
+  };
+  const min = (m: MatchRow) => m.durationSec / 60;
+  return [
+    stat("kda", (m) => kdaRatio(m.kills, m.deaths, m.assists)),
+    // Supports and ARAM/Arena don't farm lanes: their CS would drag the line down.
+    stat("csMin", (m) => (m.position && m.position !== "UTILITY" ? m.cs / min(m) : null)),
+    stat("visionMin", (m) => (m.visionScore != null ? m.visionScore / min(m) : null)),
+    stat("goldMin", (m) => (m.goldEarned != null ? m.goldEarned / min(m) : null)),
+  ].filter((s): s is PerfStat => s !== null);
+}
+
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return <span className="w-24 h-7" aria-hidden="true" />;
+  const W = 96;
+  const H = 28;
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - ((v - lo) / span) * (H - 6)] as const);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="shrink-0">
+      <defs>
+        <linearGradient id="home-spark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,${H} ${line} ${W},${H}`} fill="url(#home-spark)" />
+      <polyline points={line} fill="none" stroke="var(--color-accent-soft)" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A ring filled to `value / max`, the figure in the middle. */
+function Ring({ value, max, label, tone, size = 44 }: {
+  value: number; max: number; label: string; tone: string; size?: number;
+}) {
+  const r = size / 2 - 3;
+  const c = 2 * Math.PI * r;
+  const fill = Math.max(0, Math.min(1, value / max));
+  return (
+    <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="3" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={tone}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={`${c * fill} ${c}`}
+        />
+      </svg>
+      <span className="absolute iv-fig text-[12px] text-white">{label}</span>
+    </span>
+  );
+}
+const kdaTone = (r: number) =>
+  r >= 4 ? "var(--color-accent-soft)" : r >= 2.5 ? "var(--color-good)" : r >= 1.5 ? "var(--color-meh)" : "var(--color-bad)";
+
 export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat, onShowDetails }: Props) {
   const { t, i18n } = useTranslation();
   const [matches, setMatches] = useState<MatchRow[] | null>(null);
   const [keyPoints, setKeyPoints] = useState<{ matchId: string; points: Insight[] } | null>(null);
+  const [queue, setQueue] = useState<QueueFilter>("all");
+  const [emblemOk, setEmblemOk] = useState(true);
   // The first sync often finishes after this screen opens: read again then.
   const [syncTick, setSyncTick] = useState(0);
   useEffect(() => {
@@ -137,19 +275,30 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   const rift = ranked.slice(0, RECENT);
   const wins = rift.filter((m) => m.win).length;
   const solo = rank && rank !== "unranked" ? rank : null;
+  const tierKey = solo?.tier.toUpperCase() ?? "";
   const seasonGames = solo ? solo.wins + solo.losses : 0;
-  const tierName = solo
-    ? t(`simpleHome.tiers.${solo.tier.toUpperCase()}`, { defaultValue: solo.tier })
-    : null;
+  const tierName = solo ? t(`simpleHome.tiers.${tierKey}`, { defaultValue: solo.tier }) : null;
+  const hasDivision = solo ? !NO_DIVISION.has(tierKey) : false;
   const rankLine = solo
-    ? NO_DIVISION.has(solo.tier.toUpperCase())
-      ? tierName
-      : `${tierName} ${solo.division}`
+    ? hasDivision
+      ? `${tierName} ${solo.division}`
+      : tierName
     : rank === "unranked"
       ? t("simpleHome.unranked")
       : null;
+  const emblem = solo ? emblemUrl(solo.tier) : null;
   const best = rift.length ? bestChampion(rift) : null;
   const bestChamp = best ? db.champions[String(best.championId)] : undefined;
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const today = ranked.filter((m) => m.gameEndTimestampMs >= dayStart.getTime());
+  const todayWins = today.filter((m) => m.win).length;
+
+  const shown = byQueue(matches ?? [], queue);
+  const shownWins = shown.filter((m) => m.win).length;
+  const perf = perfStats(shown);
+  const champs = champLines(shown);
+
   const tip = last ? nextTip(last) : null;
   const keyMatchId = last && KEY_POINT_ROLES.has(last.position) ? last.matchId : null;
   useEffect(() => {
@@ -173,170 +322,314 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
     if (min < 60 * 24) return t("simpleHome.agoHours", { n: Math.round(min / 60) });
     return t("simpleHome.agoDays", { n: Math.round(min / (60 * 24)) });
   };
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+  const fmt = (key: PerfStat["key"], v: number) => (key === "goldMin" ? Math.round(v).toString() : v.toFixed(key === "visionMin" ? 2 : 1));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4" data-testid="simple-home">
-      <section className={`${CARD} border-accent/40`} aria-label={t("simpleHome.lastStep")}>
-        <p className={STEP}>{t("simpleHome.lastStep")}</p>
-        {!last ? (
-          <p className="text-sm text-white/60">
-            {matches === null ? t("simpleHome.loading") : t("simpleHome.noGames")}
+    <div className="flex flex-col gap-4" data-testid="simple-home">
+      <header className="flex items-end justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-[20px] font-semibold text-white">{t("nav.home")}</h1>
+          <p className="text-[13px] text-white/50">
+            {matches === null ? t("simpleHome.loading") : t("simpleHome.lastGames", { count: shown.length })}
           </p>
-        ) : (
-          <>
-            <div className="flex items-center gap-4">
-              {lastChamp && <img src={lastChamp.iconUrl} alt="" className="w-20 h-20 rounded-xl shrink-0" />}
-              <div className="min-w-0">
-                <h2 className={`text-2xl font-bold ${last.win ? "text-white" : "text-white/85"}`}>
-                  {t(last.win ? "simpleHome.wonWith" : "simpleHome.lostWith", {
-                    name: lastChamp?.name ?? "—",
-                  })}
-                </h2>
-                <p className="text-sm text-white/55">
-                  {t("simpleHome.minutes", { n: Math.round(last.durationSec / 60) })} ·{" "}
-                  {ago(last.gameEndTimestampMs)}
-                </p>
-              </div>
-            </div>
-            <div>
-              <p className="text-3xl font-bold text-white tabular-nums">
-                {last.kills} / {last.deaths} / {last.assists}
-              </p>
-              <p className="text-xs text-white/50">{t("simpleHome.kda")}</p>
-            </div>
-            {points ? (
-              <div className="rounded-xl border border-accent/30 bg-accent/5 p-3" data-testid="home-key-points">
-                <p className="text-sm font-bold text-accent">{t("simpleHome.keyTitle")}</p>
-                <ul className="mt-1.5 space-y-2">
-                  {points.map((p) => (
-                    <li key={p.title} className="flex gap-2">
-                      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${DOT[p.severity]}`} aria-hidden />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white">{p.title}</p>
-                        <p className="text-sm text-white/70 leading-snug">{p.action ?? p.detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : tip && (
-              <div className="rounded-xl border border-meh/30 bg-meh/10 p-3">
-                <p className="text-sm font-bold text-meh">{t("simpleHome.nextTitle")}</p>
-                <p className="text-sm text-white/80 leading-snug">
-                  {t(`simpleHome.tip.${tip.key}`, tip.params)}
-                </p>
-              </div>
-            )}
-          </>
-        )}
-        <div className="flex gap-2 flex-wrap mt-auto pt-2">
-          {last && (
-            <button
-              type="button"
-              onClick={onOpenReview}
-              className="rounded-xl bg-accent text-white font-semibold text-sm px-4 py-2 hover:brightness-110 transition"
-            >
-              {t("simpleHome.review")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenChat}
-            className="rounded-xl border border-border-strong text-white/80 hover:text-white font-semibold text-sm px-4 py-2 transition"
-          >
-            {t("simpleHome.askCoach")}
-          </button>
         </div>
-      </section>
+        <div className="iv-seg" role="group" aria-label={t("simpleHome.queueFilter")}>
+          {QUEUE_FILTERS.map((q) => (
+            <button key={q} type="button" aria-pressed={queue === q} className="iv-seg-key" onClick={() => setQueue(q)}>
+              {t(`simpleHome.queues.${q}`)}
+            </button>
+          ))}
+        </div>
+      </header>
 
-      <div className="flex flex-col gap-4 min-w-0">
-        {(rank || rift.length > 0) && (
-          <section className={CARD} aria-label={t("simpleHome.recentStep")}>
-            <p className={STEP}>{t("simpleHome.recentStep")}</p>
-            {rankLine ? (
-              <h2 className="text-2xl font-bold text-white">
-                {rankLine}
-                {solo && (
-                  <span className="ml-2 text-base font-semibold text-white/60 tabular-nums">
-                    {t("simpleHome.lp", { lp: solo.lp })}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
+        <div className="flex flex-col gap-4 min-w-0">
+          {(rank || rift.length > 0) && (
+            <section
+              className="iv-panel p-5 flex flex-col gap-4 min-w-0"
+              style={{ background: "var(--light), var(--sheen), var(--surface-1)" }}
+              aria-label={t("simpleHome.recentStep")}
+            >
+              <div className="flex items-center gap-4 flex-wrap">
+                {emblem && emblemOk && (
+                  <img src={emblem} alt="" className="w-16 h-16 shrink-0" onError={() => setEmblemOk(false)} />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className={LABEL}>{t("simpleHome.recentStep")}</p>
+                  {rankLine ? (
+                    <h2 className="text-[26px] font-bold leading-tight" style={{ color: TIER_COLOR[tierKey] ?? "#fff" }}>
+                      {rankLine}
+                      {solo && (
+                        <span className="ml-2 text-base font-semibold text-white/70 iv-fig">
+                          {t("simpleHome.lp", { lp: solo.lp })}
+                        </span>
+                      )}
+                    </h2>
+                  ) : (
+                    <p className="text-sm text-white/60">{t("simpleHome.rankUnknown")}</p>
+                  )}
+                  {solo && hasDivision && (
+                    <div className="mt-2 h-1.5 max-w-xs rounded-full bg-white/[0.07] overflow-hidden" aria-hidden="true">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${Math.min(100, solo.lp)}%`, background: TIER_COLOR[tierKey] }}
+                      />
+                    </div>
+                  )}
+                </div>
+                {/* The squares show the last ten: here goes the whole season,
+                    so the player sees the long-run picture too. */}
+                {seasonGames > 0 ? (
+                  <div className="text-right">
+                    <p className="text-[22px] iv-fig text-white">
+                      {t("simpleHome.seasonRecord", { wins: solo!.wins, losses: solo!.losses })}
+                    </p>
+                    <p className="text-[12px] text-white/50 iv-fig">
+                      {t("simpleHome.seasonDetail", {
+                        count: seasonGames,
+                        pct: Math.round((solo!.wins / seasonGames) * 100),
+                      })}
+                    </p>
+                  </div>
+                ) : (
+                  rift.length > 0 && (
+                    <div className="text-right">
+                      <p className="text-[22px] iv-fig text-white">
+                        {wins} – {rift.length - wins}
+                      </p>
+                      <p className="text-[12px] text-white/50">{t("simpleHome.winsLosses")}</p>
+                    </div>
+                  )
+                )}
+              </div>
+              <div className="flex items-center gap-3 flex-wrap pt-3 border-t border-white/[0.06]">
+                <p className="text-[13px] font-semibold text-white/70">
+                  {rift.length > 0 ? t("simpleHome.recentTitle", { count: rift.length }) : t("simpleHome.noRanked")}
+                </p>
+                {/* One square per game, newest on the left, so the card visibly
+                    moves after every game even when the totals stay the same. */}
+                <ol className="flex gap-1" aria-label={t("simpleHome.recentRow")}>
+                  {rift.map((m) => {
+                    const champ = db.champions[String(m.championId)]?.name ?? "—";
+                    const result = t(m.win ? "simpleHome.resultWin" : "simpleHome.resultLoss");
+                    return (
+                      <li
+                        key={m.matchId}
+                        title={`${champ} · ${result}`}
+                        aria-label={`${champ} · ${result}`}
+                        className={`w-6 h-6 rounded-[3px] text-[11px] font-bold flex items-center justify-center ${
+                          m.win ? "bg-good/20 text-good" : "bg-bad/20 text-bad"
+                        }`}
+                      >
+                        {t(m.win ? "simpleHome.winShort" : "simpleHome.lossShort")}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {today.length > 0 && (
+                  <span className="ml-auto text-[12px] text-white/55 iv-fig">
+                    {t("simpleHome.today", { wins: todayWins, losses: today.length - todayWins })}
                   </span>
                 )}
-              </h2>
-            ) : (
-              <p className="text-sm text-white/60">{t("simpleHome.rankUnknown")}</p>
-            )}
-            <p className="text-sm font-semibold text-white/70">
-              {rift.length > 0 ? t("simpleHome.recentTitle", { count: rift.length }) : t("simpleHome.noRanked")}
-            </p>
-            {/* One square per game, newest on the left, so the card visibly
-                moves after every game even when the totals stay the same. */}
-            <ol className="flex gap-1" aria-label={t("simpleHome.recentRow")}>
-              {rift.map((m) => {
-                const champ = db.champions[String(m.championId)]?.name ?? "—";
-                const result = t(m.win ? "simpleHome.resultWin" : "simpleHome.resultLoss");
-                return (
-                  <li
-                    key={m.matchId}
-                    title={`${champ} · ${result}`}
-                    aria-label={`${champ} · ${result}`}
-                    className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center ${
-                      m.win ? "bg-good/20 text-good" : "bg-bad/20 text-bad"
-                    }`}
-                  >
-                    {t(m.win ? "simpleHome.winShort" : "simpleHome.lossShort")}
-                  </li>
-                );
-              })}
-            </ol>
-            {/* The squares already show the last ten: below goes the whole
-                season, so the player sees the long-run picture too. */}
-            {seasonGames > 0 ? (
-              <div>
-                <p className="text-3xl font-bold text-white tabular-nums">
-                  {t("simpleHome.seasonRecord", { wins: solo!.wins, losses: solo!.losses })}
-                </p>
-                <p className="text-xs text-white/50 tabular-nums">
-                  {t("simpleHome.seasonDetail", {
-                    count: seasonGames,
-                    pct: Math.round((solo!.wins / seasonGames) * 100),
-                  })}
-                </p>
               </div>
-            ) : (
-              rift.length > 0 && (
-                <div>
-                  <p className="text-3xl font-bold text-white tabular-nums">
-                    {wins} – {rift.length - wins}
-                  </p>
-                  <p className="text-xs text-white/50">{t("simpleHome.winsLosses")}</p>
-                </div>
-              )
-            )}
-            {best && bestChamp && (
-              <p className="text-sm text-white/65">
-                {t("simpleHome.best", { name: bestChamp.name, wins: best.wins, games: best.games })}
-              </p>
-            )}
-          </section>
-        )}
+              {best && bestChamp && (
+                <p className="text-[13px] text-white/60">
+                  {t("simpleHome.best", { name: bestChamp.name, wins: best.wins, games: best.games })}
+                </p>
+              )}
+            </section>
+          )}
 
-        <section className={`${CARD} flex-1`} aria-label={t("simpleHome.autoStep")}>
-          <p className={STEP}>{t("simpleHome.autoStep")}</p>
-          <h2 className="text-xl font-bold text-white">{t("simpleHome.autoTitle")}</h2>
-          <p className="text-sm text-white/60">{t("simpleHome.autoIntro")}</p>
-          <ol className="text-sm text-white/70 space-y-1 list-decimal list-inside">
-            <li>{t("simpleHome.autoDraft")}</li>
-            <li>{t("simpleHome.autoGame")}</li>
-            <li>{t("simpleHome.autoAfter")}</li>
-          </ol>
-          <button
-            type="button"
-            onClick={onShowDetails}
-            className="self-start mt-auto text-xs text-white/60 hover:text-white border border-dashed border-border-strong rounded-full px-4 py-1.5 transition"
-          >
-            {t("simple.moreDetails")}
-          </button>
-        </section>
+          <section className={PANEL} aria-label={t("simpleHome.lastStep")}>
+            <p className={LABEL}>{t("simpleHome.lastStep")}</p>
+            {!last ? (
+              <p className="text-sm text-white/60">
+                {matches === null ? t("simpleHome.loading") : t("simpleHome.noGames")}
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center gap-4">
+                  {lastChamp && <img src={lastChamp.iconUrl} alt="" className="w-16 h-16 rounded-lg shrink-0" />}
+                  <div className="min-w-0 flex-1">
+                    <h2 className={`text-[20px] font-semibold ${last.win ? "text-good" : "text-bad"}`}>
+                      {t(last.win ? "simpleHome.wonWith" : "simpleHome.lostWith", {
+                        name: lastChamp?.name ?? "—",
+                      })}
+                    </h2>
+                    <p className="text-[13px] text-white/55">
+                      {t("simpleHome.minutes", { n: Math.round(last.durationSec / 60) })} ·{" "}
+                      {ago(last.gameEndTimestampMs)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[22px] iv-fig text-white">
+                      {last.kills} / {last.deaths} / {last.assists}
+                    </p>
+                    <p className="text-[11px] text-white/45">{t("simpleHome.kda")}</p>
+                  </div>
+                </div>
+                {points ? (
+                  <div className="rounded-lg bg-accent/[0.08] p-3" data-testid="home-key-points">
+                    <p className="text-[13px] font-semibold text-accent-soft">{t("simpleHome.keyTitle")}</p>
+                    <ul className="mt-1.5 space-y-2">
+                      {points.map((p) => (
+                        <li key={p.title} className="flex gap-2">
+                          <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${DOT[p.severity]}`} aria-hidden />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-white">{p.title}</p>
+                            <p className="text-sm text-white/70 leading-snug">{p.action ?? p.detail}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : tip && (
+                  <div className="rounded-lg bg-meh/[0.08] p-3">
+                    <p className="text-[13px] font-semibold text-meh">{t("simpleHome.nextTitle")}</p>
+                    <p className="text-sm text-white/80 leading-snug">
+                      {t(`simpleHome.tip.${tip.key}`, tip.params)}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex gap-2 flex-wrap">
+              {last && (
+                <button type="button" onClick={onOpenReview} className="iv-primary text-sm font-semibold px-4 py-2">
+                  {t("simpleHome.review")}
+                </button>
+              )}
+              <button type="button" onClick={onOpenChat} className="iv-btn text-sm font-semibold px-4 py-2">
+                {t("simpleHome.askCoach")}
+              </button>
+            </div>
+          </section>
+
+          {matches !== null && matches.length > 0 && (
+            <section className={PANEL} aria-label={t("simpleHome.historyTitle")}>
+              <p className={LABEL}>{t("simpleHome.historyTitle")}</p>
+              {shown.length === 0 ? (
+                <p className="text-sm text-white/55">{t("simpleHome.noQueueGames")}</p>
+              ) : (
+                <ul className="flex flex-col gap-1.5" data-testid="home-history">
+                  {shown.map((m) => {
+                    const champ = db.champions[String(m.championId)];
+                    const ratio = kdaRatio(m.kills, m.deaths, m.assists);
+                    const tone = m.win ? "76 155 255" : "255 93 110";
+                    return (
+                      <li
+                        key={m.matchId}
+                        className="relative flex items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
+                        style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.12), rgb(${tone} / 0) 45%), var(--surface-1)` }}
+                      >
+                        <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+                        {champ && <img src={champ.iconUrl} alt="" className="w-9 h-9 rounded-md shrink-0" />}
+                        <div className="w-28 min-w-0">
+                          <p className={`text-[13px] font-semibold truncate ${m.win ? "text-good" : "text-bad"}`}>
+                            {champ?.name ?? "—"}
+                          </p>
+                          <p className="text-[11px] text-white/45 truncate">
+                            {queueLabel(m.queueId)} · {clock(m.durationSec)}
+                          </p>
+                        </div>
+                        <div className="w-24">
+                          <p className="text-[13px] iv-fig text-white">
+                            <span>{m.kills}</span>
+                            <span className="text-white/35"> / </span>
+                            <span className="text-bad">{m.deaths}</span>
+                            <span className="text-white/35"> / </span>
+                            <span>{m.assists}</span>
+                          </p>
+                          <p className="text-[11px] text-white/45 iv-fig">{t("simpleHome.cs", { n: m.cs })}</p>
+                        </div>
+                        <span className="ml-auto text-[11px] text-white/40 whitespace-nowrap hidden sm:inline">
+                          {ago(m.gameEndTimestampMs)}
+                        </span>
+                        <Ring
+                          value={ratio}
+                          max={5}
+                          label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}
+                          tone={kdaTone(ratio)}
+                          size={38}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4 min-w-0">
+          {shown.length > 0 && (
+            <section className={PANEL} aria-label={t("simpleHome.perfTitle")} data-testid="home-perf">
+              <div className="flex items-center gap-3">
+                <Ring
+                  value={shownWins}
+                  max={shown.length}
+                  label={`${Math.round((shownWins / shown.length) * 100)}%`}
+                  tone="var(--color-good)"
+                  size={52}
+                />
+                <div>
+                  <p className={LABEL}>{t("simpleHome.perfTitle")}</p>
+                  <p className="text-[15px] iv-fig text-white">
+                    {t("simpleHome.seasonRecord", { wins: shownWins, losses: shown.length - shownWins })}
+                  </p>
+                </div>
+              </div>
+              <ul className="flex flex-col gap-2">
+                {perf.map((s) => (
+                  <li key={s.key} className="flex items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] text-white/45">{t(`simpleHome.stats.${s.key}`)}</p>
+                      <p className="text-[15px] iv-fig text-white">{fmt(s.key, s.avg)}</p>
+                    </div>
+                    <Sparkline values={s.series} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {champs.length > 0 && (
+            <section className={PANEL} aria-label={t("simpleHome.champsTitle")}>
+              <p className={LABEL}>{t("simpleHome.champsTitle")}</p>
+              <ul className="flex flex-col gap-2" data-testid="home-champs">
+                {champs.map((c) => {
+                  const champ = db.champions[String(c.championId)];
+                  const pct = Math.round((c.wins / c.games) * 100);
+                  return (
+                    <li key={c.championId} className="flex items-center gap-2.5">
+                      {champ && <img src={champ.iconUrl} alt="" className="w-8 h-8 rounded-md shrink-0" />}
+                      <span className="text-[13px] text-white truncate flex-1">{champ?.name ?? "—"}</span>
+                      <span className={`text-[12px] iv-fig ${pct >= 50 ? "text-good" : "text-bad"}`}>{pct}%</span>
+                      <span className="text-[11px] text-white/45 iv-fig shrink-0 text-right">
+                        {t("simpleHome.champGames", { count: c.games, kda: c.kda.toFixed(1) })}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          <section className={PANEL} aria-label={t("simpleHome.autoStep")}>
+            <p className={LABEL}>{t("simpleHome.autoStep")}</p>
+            <h2 className="text-[16px] font-semibold text-white">{t("simpleHome.autoTitle")}</h2>
+            <p className="text-sm text-white/60">{t("simpleHome.autoIntro")}</p>
+            <ol className="text-sm text-white/70 space-y-1 list-decimal list-inside">
+              <li>{t("simpleHome.autoDraft")}</li>
+              <li>{t("simpleHome.autoGame")}</li>
+              <li>{t("simpleHome.autoAfter")}</li>
+            </ol>
+            <button type="button" onClick={onShowDetails} className="iv-btn self-start text-xs px-3 py-1.5">
+              {t("simple.moreDetails")}
+            </button>
+          </section>
+        </div>
       </div>
     </div>
   );

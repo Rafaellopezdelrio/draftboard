@@ -2477,7 +2477,31 @@
       "MASTER": "Master",
       "GRANDMASTER": "Grandmaster",
       "CHALLENGER": "Challenger"
-    }
+    },
+    "lastGames_one": "Last game",
+    "lastGames_other": "Last {{count}} games",
+    "queueFilter": "Filter by queue",
+    "queues": {
+      "all": "All",
+      "solo": "Solo/Duo",
+      "flex": "Flex",
+      "normal": "Normal",
+      "aram": "ARAM"
+    },
+    "historyTitle": "Match history",
+    "noQueueGames": "No games from this queue among the latest stored.",
+    "perfTitle": "Performance",
+    "stats": {
+      "kda": "KDA",
+      "csMin": "CS per minute",
+      "visionMin": "Vision per minute",
+      "goldMin": "Gold per minute"
+    },
+    "champsTitle": "Champions",
+    "champGames_one": "{{count}} game · {{kda}} KDA",
+    "champGames_other": "{{count}} games · {{kda}} KDA",
+    "cs": "{{n}} CS",
+    "today": "Today {{wins}}W {{losses}}L"
   },
   "systemToast": {
     "fetchFailedTitle": "Couldn't get fresh data",

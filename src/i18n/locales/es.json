@@ -2477,7 +2477,31 @@
       "MASTER": "Maestro",
       "GRANDMASTER": "Gran Maestro",
       "CHALLENGER": "Aspirante"
-    }
+    },
+    "lastGames_one": "Última partida",
+    "lastGames_other": "Últimas {{count}} partidas",
+    "queueFilter": "Filtrar por cola",
+    "queues": {
+      "all": "Todas",
+      "solo": "Solo/Dúo",
+      "flex": "Flex",
+      "normal": "Normal",
+      "aram": "ARAM"
+    },
+    "historyTitle": "Historial de partidas",
+    "noQueueGames": "No hay partidas de esta cola entre las últimas guardadas.",
+    "perfTitle": "Rendimiento",
+    "stats": {
+      "kda": "KDA",
+      "csMin": "Súbditos por minuto",
+      "visionMin": "Visión por minuto",
+      "goldMin": "Oro por minuto"
+    },
+    "champsTitle": "Campeones",
+    "champGames_one": "{{count}} partida · {{kda}} KDA",
+    "champGames_other": "{{count}} partidas · {{kda}} KDA",
+    "cs": "{{n}} súbditos",
+    "today": "Hoy {{wins}}V {{losses}}D"
   },
   "systemToast": {
     "fetchFailedTitle": "No hemos podido traer datos nuevos",

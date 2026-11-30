@@ -3,7 +3,15 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { SimpleHomeView, nextTip, bestChampion, __testOnly_resetKeyPoints } from "./SimpleHomeView";
+import {
+  SimpleHomeView,
+  nextTip,
+  bestChampion,
+  perfStats,
+  champLines,
+  byQueue,
+  __testOnly_resetKeyPoints,
+} from "./SimpleHomeView";
 import { loadMatchInsights } from "../services/matchInsights";
 import type { Insight } from "../engine/coachEngine";
 import type { ChampionDb } from "../types/champion";
@@ -85,7 +93,49 @@ describe("bestChampion", () => {
   });
 });
 
+describe("perfStats / champLines / byQueue", () => {
+  it("leaves out games without the number instead of reading 0, oldest first", () => {
+    const ms = [
+      match({ position: "UTILITY", cs: 30, visionScore: null, durationSec: 30 * 60 }), // newest
+      match({ position: "MIDDLE", cs: 240, visionScore: 30, durationSec: 30 * 60 }),
+      match({ position: "", cs: 100, goldEarned: null, durationSec: 20 * 60 }), // ARAM
+    ];
+    const s = Object.fromEntries(perfStats(ms).map((x) => [x.key, x]));
+    expect(s.csMin.series).toEqual([8]); // support and ARAM skipped
+    expect(s.visionMin.series).toEqual([2, 1]);
+    expect(s.goldMin.series).toHaveLength(2);
+    expect(s.kda.series).toHaveLength(3);
+  });
+
+  it("champions by games played, then wins; queue filter by id", () => {
+    const ms = [match({ championId: 238 }), match(), match({ win: false }), match({ queueId: 450 })];
+    expect(champLines(ms).map((c) => [c.championId, c.games, c.wins])).toEqual([
+      [64, 3, 2],
+      [238, 1, 1],
+    ]);
+    expect(byQueue(ms, "aram")).toHaveLength(1);
+    expect(byQueue(ms, "solo")).toHaveLength(3);
+    expect(byQueue(ms, "all")).toHaveLength(4);
+  });
+});
+
 describe("SimpleHomeView", () => {
+  it("history, performance and champions follow the queue filter", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([match(), match({ championId: 238, queueId: 450, position: "", win: false })]);
+    render(<SimpleHomeView {...base} />);
+    const history = await screen.findByTestId("home-history");
+    expect(history.querySelectorAll("li")).toHaveLength(2);
+    expect(screen.getByText("Últimas 2 partidas")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "ARAM" }));
+    expect(screen.getByRole("button", { name: "ARAM" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("home-history").querySelectorAll("li")).toHaveLength(1);
+    expect(screen.getByTestId("home-history")).toHaveTextContent("Zed");
+    expect(screen.getByTestId("home-perf")).toHaveTextContent("0V 1D");
+    fireEvent.click(screen.getByRole("button", { name: "Flex" }));
+    expect(screen.getByText(/No hay partidas de esta cola/)).toBeInTheDocument();
+    expect(screen.queryByTestId("home-perf")).toBeNull();
+  });
+
   it("no stored games: plain empty state, no review button, still offers the coach", async () => {
     render(<SimpleHomeView {...base} />);
     expect(await screen.findByText(/Todavía no hay partidas guardadas/)).toBeInTheDocument();
