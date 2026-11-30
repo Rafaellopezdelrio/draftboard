@@ -232,6 +232,9 @@ async function checkHandData() {
       const missing = Object.keys(champs).filter((id) => !keys.has(id));
       if (missing.length) bad.push(`${f}: missing ${missing.join(", ")}`);
     }
+    const spikes = new Set([...read("powerSpikes").matchAll(/^\s+(\w+): \{ level1to3/gm)].map((m) => m[1]));
+    const noSpikes = Object.keys(champs).filter((id) => !spikes.has(id));
+    if (noSpikes.length) bad.push(`powerSpikes: missing ${noSpikes.join(", ")}`);
     if (bad.length) fail(`hand data (Data Dragon ${version})`, bad.join("; "));
     else pass(`hand data (Data Dragon ${version})`, `${tagged.length} items, ${Object.keys(champs).length} champions`);
   } catch (e) {

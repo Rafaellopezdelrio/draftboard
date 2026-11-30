@@ -33,13 +33,17 @@ export function PowerSpikesBars({ championId }: Props) {
           return (
             <div
               key={b.labelKey}
-              className="flex-1 flex flex-col items-center justify-end gap-1"
+              className="flex-1 h-full flex flex-col items-center gap-1"
               title={t(b.tooltipKey)}
             >
-              <div
-                className={`${color} w-full rounded-t transition-all`}
-                style={{ height: `${h}%` }}
-              />
+              {/* The % height needs a parent with a real height: this box
+                  fills the column above the label. */}
+              <div className="flex-1 w-full flex items-end">
+                <div
+                  className={`${color} w-full rounded-t transition-all`}
+                  style={{ height: `${h}%` }}
+                />
+              </div>
               <span className="text-[10px] text-white/50">{t(b.labelKey)}</span>
             </div>
           );
