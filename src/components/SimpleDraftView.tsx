@@ -292,7 +292,7 @@ export function SimpleDraftView({
   const prepare = buildChampionKey && buildRole && buildChamp && (
     <section className={CARD} aria-label={t("simple.buyTitle")} data-testid="simple-prepare-card">
       <h2 className="text-xl font-bold text-white">{t("simple.prepareTitle")}</h2>
-      <div className={`grid grid-cols-1 gap-4 ${noLaneMode ? "" : "lg:grid-cols-2"}`}>
+      <div className={`grid grid-cols-1 gap-4 ${noLaneMode ? "" : "md:grid-cols-2"}`}>
         {!noLaneMode && <SimplePrepare db={db} champion={buildChamp} role={buildRole} />}
         <div className="space-y-2 min-w-0">
           <p className="text-xs text-white/60">{t("simple.buyFor", { name: buildChamp.name })}</p>
@@ -350,7 +350,7 @@ export function SimpleDraftView({
           enemyMains={enemyMains}
         />
       )}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr_1fr] gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_1.6fr_1fr] gap-4">
         <section className={CARD} aria-label={t("simple.teamsTitle")} data-testid="simple-teams">
           <p className={LABEL}>{t("simple.teamsTitle")}</p>
           {allyKeys.length + enemyKeys.length === 0 ? (

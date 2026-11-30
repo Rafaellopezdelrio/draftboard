@@ -225,7 +225,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       <MomentBar moment="live">
         <span className="tabular-nums">{t("simpleLive.minute", { time: formatTime(gameTime) })}</span>
       </MomentBar>
-      <div className={`grid grid-cols-1 gap-4 ${objectives.length > 0 ? "lg:grid-cols-[2fr_1fr]" : ""}`}>
+      <div className={`grid grid-cols-1 gap-4 ${objectives.length > 0 ? "md:grid-cols-[2fr_1fr]" : ""}`}>
         <section className={`${CARD} border-accent/40 p-6`} aria-label={t("simpleLive.nowStep")}>
           <p className={STEP}>{t("simpleLive.nowStep")}</p>
           <h2
@@ -262,7 +262,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
         )}
       </div>
 
-      <div className={`grid grid-cols-1 gap-4 ${leads.length > 0 && !noLaneMode ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
+      <div className={`grid grid-cols-1 gap-4 ${leads.length > 0 && !noLaneMode ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
         <section className={CARD} aria-label={t("simpleLive.buyTitle")}>
           <p className={LABEL}>{t("simpleLive.buyTitle")}</p>
           {counters.map((s) => (
