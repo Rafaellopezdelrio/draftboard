@@ -2186,6 +2186,7 @@
     "calm": "Todo en orden. Sigue sumando oro y mira el mapa.",
     "timerNow": "¡Ya!",
     "buyTitle": "Lo siguiente",
+    "buyNone": "Nada especial contra ellos todavía: sigue tu build normal.",
     "gold": "Tienes {{gold}} de oro.",
     "goldShop": "Tienes {{gold}} de oro: vuelve a base cuando puedas.",
     "rivalsTitle": "Ojo con",

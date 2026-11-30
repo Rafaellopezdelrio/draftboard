@@ -158,6 +158,9 @@ describe("SimpleLiveView", () => {
     const bar = screen.getByTestId("moment-bar");
     expect(within(bar).getByText(/minuto 12:40/)).toBeInTheDocument();
     expect(within(bar).getByText("3 · En partida")).toHaveAttribute("aria-current", "step");
+    // No counter item to buy: a plain line instead of an empty card.
+    const buy = screen.getByRole("region", { name: "Lo siguiente" });
+    expect(within(buy).getByText("Nada especial contra ellos todavía: sigue tu build normal.")).toBeInTheDocument();
   });
 
   it("shows every live objective with its name, soonest first, and names the Elder", () => {
@@ -190,6 +193,7 @@ describe("SimpleLiveView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Build contra tu rival/ }));
     expect(screen.getByTestId("matchup-card")).toHaveTextContent("LeeSin|121");
     expect(within(buy).getByText("Tienes 1250 de oro: vuelve a base cuando puedas.")).toBeInTheDocument();
+    expect(within(buy).queryByText(/Nada especial/)).toBeNull();
   });
 
   it("rivals card names who to fear, who to watch and who to attack", () => {

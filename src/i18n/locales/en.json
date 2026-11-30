@@ -2186,6 +2186,7 @@
     "calm": "All good. Keep earning gold and watch the map.",
     "timerNow": "Now!",
     "buyTitle": "Next up",
+    "buyNone": "Nothing special against them yet: keep your usual build.",
     "gold": "You have {{gold}} gold.",
     "goldShop": "You have {{gold}} gold: go back to base when you can.",
     "rivalsTitle": "Watch out for",

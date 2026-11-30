@@ -279,7 +279,10 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
               </div>
             </div>
           ))}
-          <p className="text-xs text-white/60 mt-auto">
+          {counters.length === 0 && (
+            <p className="text-sm text-white/80 leading-snug">{t("simpleLive.buyNone")}</p>
+          )}
+          <p className={`text-xs text-white/60 ${counters.length > 0 ? "mt-auto" : ""}`}>
             {gold >= GOLD_TO_SHOP
               ? t("simpleLive.goldShop", { gold })
               : t("simpleLive.gold", { gold })}
