@@ -12,7 +12,7 @@ import {
   liveChampionKey,
   type LiveGamePlayer,
 } from "../services/liveClient";
-import { deriveTimers, formatTime, SUMMONERS_RIFT_MAP } from "../services/liveTimers";
+import { deriveTimers, formatTime, isSwiftplay, SUMMONERS_RIFT_MAP } from "../services/liveTimers";
 import { localItemName } from "../services/itemMeta";
 import { coachLiveGame, type LiveCoachSeverity } from "../engine/liveCoachEngine";
 import { suggestInGameAdaptations } from "../engine/inGameAdapter";
@@ -113,6 +113,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       snapshot
         ? deriveTimers(snapshot.events, snapshot.gameData.gameTime, {
             mapNumber: snapshot.gameData.mapNumber,
+            gameMode: snapshot.gameData.gameMode,
             dragonsByTeam: control?.dragonsByTeam ?? null,
           })
         : null,
@@ -175,6 +176,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
         : null,
     spikeProfile: myChamp ? getPowerSpikes(myChamp.id) : null,
     isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
+    swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
   const ranked = [...insights].sort(
     (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity)

@@ -1,19 +1,32 @@
 // Live objective timers shown while a game is in progress.
 //
 // When the Live Client API (localhost:2999) is reachable we drive the
-// countdowns from the real game clock + recorded kill events, so the
-// numbers tick down in real time. When the API isn't available (older
-// LoL build, game just starting) we degrade to a static reference card
-// so the user still sees the canonical spawn schedule.
+// countdowns from the real game clock + recorded kill events (the shared
+// deriveTimers, same as the simple view and the overlay), so the numbers
+// tick down in real time. When the API isn't available (older LoL build,
+// game just starting) we degrade to a static reference card so the user
+// still sees the canonical spawn schedule.
 
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveGame, useLiveGameTime } from "../hooks/useLiveGame";
-import type { LiveGameEvent } from "../services/liveClient";
-import { Activity, Bug, Crown, Eye, Flame, Skull } from "lucide-react";
+import {
+  BARON_RESPAWN_SEC,
+  DRAGON_RESPAWN_SEC,
+  FIRST_BARON_SPAWN_SEC,
+  FIRST_DRAGON_SPAWN_SEC,
+  GRUBS_SPAWN_SEC,
+  HERALD_SPAWN_SEC,
+  deriveTimers,
+  formatTime,
+} from "../services/liveTimers";
+import { attributeObjectives, type LiveGameEvent } from "../services/liveClient";
+import { Activity, Bug, Eye, Flame, Skull } from "lucide-react";
+
+type RowKey = "drake" | "grubs" | "herald" | "baron";
 
 interface TimerRow {
-  name: string;
+  key: RowKey;
   IconComponent: React.ComponentType<{ className?: string }>;
   color: string;
   /** Solid bg class for the progress bar fill. Must be a literal class
@@ -21,123 +34,92 @@ interface TimerRow {
   fillColor: string;
   ringColor: string;
   firstSpawnSec: number;
+  /** 0 = spawns once per game. */
   respawnSec: number;
 }
 
-// Canonical schedule for Season 14+ Summoner's Rift. Atakhan is the new
-// 20-min objective; only spawns once per game so respawnSec stays 0.
-// Icons use lucide for crisp vector renders + mint-accented ring colors
-// so the panel stays cohesive with the rest of the brand.
+// Summoner's Rift, season 2026 (patch 26.1+): no Atakhan, Baron at 20:00.
 const TIMERS: TimerRow[] = [
   {
-    name: "Drake",
+    key: "drake",
     IconComponent: Flame,
     color: "text-orange-300",
     fillColor: "bg-orange-300",
     ringColor: "border-orange-300/40 bg-orange-300/5",
-    firstSpawnSec: 5 * 60,
-    respawnSec: 5 * 60,
+    firstSpawnSec: FIRST_DRAGON_SPAWN_SEC,
+    respawnSec: DRAGON_RESPAWN_SEC,
   },
   {
-    // Void Grubs (S14): spawn once at 6:00, despawn when Herald takes over at
-    // ~14:00. One-time window like Atakhan — no respawn, no kill tracking
-    // (Riot's HordeKill events aren't surfaced in our snapshot).
-    name: "Voidgrubs",
+    key: "grubs",
     IconComponent: Bug,
     color: "text-green-300",
     fillColor: "bg-green-300",
     ringColor: "border-green-300/40 bg-green-300/5",
-    firstSpawnSec: 6 * 60,
+    firstSpawnSec: GRUBS_SPAWN_SEC,
     respawnSec: 0,
   },
   {
-    name: "Herald",
+    key: "herald",
     IconComponent: Eye,
     color: "text-purple-300",
     fillColor: "bg-purple-300",
     ringColor: "border-purple-300/40 bg-purple-300/5",
-    firstSpawnSec: 14 * 60,
-    respawnSec: 6 * 60,
+    firstSpawnSec: HERALD_SPAWN_SEC,
+    respawnSec: 0,
   },
   {
-    name: "Baron",
+    key: "baron",
     IconComponent: Skull,
     color: "text-bad",
     fillColor: "bg-bad",
     ringColor: "border-bad/40 bg-bad/5",
-    firstSpawnSec: 25 * 60,
-    respawnSec: 6 * 60,
-  },
-  {
-    name: "Atakhan",
-    IconComponent: Crown,
-    color: "text-accent",
-    fillColor: "bg-accent",
-    ringColor: "border-accent/40 bg-accent/5",
-    firstSpawnSec: 20 * 60,
-    respawnSec: 0,
+    firstSpawnSec: FIRST_BARON_SPAWN_SEC,
+    respawnSec: BARON_RESPAWN_SEC,
   },
 ];
 
-function formatMMSS(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
-}
-
-/**
- * Walk the live event log once and pull out the last kill time for each
- * tracked objective. Cheap — `events` typically holds <100 entries even
- * mid-late game.
- *
- * Herald: Riot stopped killing Herald in S14 (rift charge mechanic). We
- * still track first spawn; second-cycle ETA is unreliable across patches
- * so we hide it when we don't have a clean signal.
- */
-function lastKills(events: LiveGameEvent[]): {
-  drake: number | null;
-  herald: number | null;
-  baron: number | null;
-} {
-  let drake: number | null = null;
-  let herald: number | null = null;
-  let baron: number | null = null;
+/** Last kill time of a respawning objective, for the "last at" line. */
+function lastKillAt(events: LiveGameEvent[], name: string): number | null {
+  let at: number | null = null;
   for (const ev of events) {
-    if (typeof ev.EventTime !== "number") continue;
-    if (ev.EventName === "DragonKill") drake = ev.EventTime;
-    else if (ev.EventName === "HeraldKill") herald = ev.EventTime;
-    else if (ev.EventName === "BaronKill") baron = ev.EventTime;
+    if (ev.EventName === name && typeof ev.EventTime === "number") at = ev.EventTime;
   }
-  return { drake, herald, baron };
-}
-
-function etaFor(
-  row: TimerRow,
-  killedAt: number | null,
-  gameTime: number,
-  t: (key: string) => string
-): { etaSec: number; ready: boolean; label: string } {
-  // No respawn after first kill (Atakhan) → either "spawn at X" or done.
-  if (row.respawnSec === 0) {
-    if (killedAt !== null) return { etaSec: 0, ready: false, label: t("liveTimers.dead") };
-    const eta = row.firstSpawnSec - gameTime;
-    return { etaSec: eta, ready: eta <= 0, label: eta <= 0 ? t("liveTimers.now") : formatMMSS(eta) };
-  }
-  // Respawnable: next spawn = killedAt + respawnSec, or first spawn if not killed yet.
-  const next = killedAt !== null ? killedAt + row.respawnSec : row.firstSpawnSec;
-  const eta = next - gameTime;
-  return { etaSec: eta, ready: eta <= 0, label: eta <= 0 ? t("liveTimers.now") : formatMMSS(eta) };
+  return at;
 }
 
 export function InGameTimers() {
   const { t } = useTranslation();
   const liveState = useLiveGame(true);
   const liveTime = useLiveGameTime(liveState);
-  const live = liveState.inGame && liveState.snapshot;
+  const snapshot = liveState.inGame ? liveState.snapshot : null;
 
-  const kills = useMemo(
-    () => (live ? lastKills(liveState.snapshot!.events) : { drake: null, herald: null, baron: null }),
-    [live, liveState.snapshot]
-  );
+  const live = useMemo(() => {
+    if (!snapshot) return null;
+    const { gameData, events, allPlayers } = snapshot;
+    const timers = deriveTimers(events, gameData.gameTime, {
+      mapNumber: gameData.mapNumber,
+      gameMode: gameData.gameMode,
+      dragonsByTeam: attributeObjectives(events, allPlayers).dragonsByTeam,
+    });
+    const at: Record<RowKey, number | null> = {
+      drake: timers.nextDragonAt,
+      grubs: timers.grubsAt,
+      herald: timers.heraldAt,
+      baron: timers.nextBaronAt,
+    };
+    const lastAt: Record<RowKey, number | null> = {
+      drake: lastKillAt(events, "DragonKill"),
+      grubs: null,
+      herald: null,
+      baron: lastKillAt(events, "BaronKill"),
+    };
+    return { elder: timers.nextDragonElder, at, lastAt };
+  }, [snapshot]);
+
+  const rowName = (row: TimerRow) =>
+    row.key === "drake" && live?.elder
+      ? t("liveTimers.names.elder")
+      : t(`liveTimers.names.${row.key}`);
 
   return (
     <div className="space-y-2 p-3 bg-bg-elev border border-border-subtle rounded">
@@ -148,7 +130,7 @@ export function InGameTimers() {
         </h3>
         {live && (
           <span className="text-[10px] uppercase tracking-widest text-good tabular-nums">
-            ● {formatMMSS(liveTime)}
+            ● {formatTime(liveTime)}
           </span>
         )}
       </div>
@@ -156,36 +138,36 @@ export function InGameTimers() {
         {TIMERS.map((row) => {
           const Icon = row.IconComponent;
           if (live) {
-            const killedAt =
-              row.name === "Drake" ? kills.drake :
-              row.name === "Herald" ? kills.herald :
-              row.name === "Baron" ? kills.baron :
-              null;
-            const { ready, label, etaSec } = etaFor(row, killedAt, liveTime, t);
+            const next = live.at[row.key];
+            // Taken, gone from the pit, or not in this mode (Swiftplay).
+            if (next === null) return null;
+            const etaSec = next - liveTime;
+            const ready = etaSec <= 0;
+            const killedAt = live.lastAt[row.key];
             // Progress bar — visualise how close we are to spawn.
             // Width: 0% when far away, 100% when ready. Helps the user
             // glance at the card and feel urgency without doing math.
-            const total = row.respawnSec || row.firstSpawnSec;
+            const total = killedAt !== null && row.respawnSec > 0 ? row.respawnSec : next;
             const progress = ready
               ? 100
               : Math.max(0, Math.min(100, 100 - (etaSec / total) * 100));
             return (
               <div
-                key={row.name}
+                key={row.key}
                 className={`relative rounded p-2 border overflow-hidden ${
                   ready ? "border-good ring-2 ring-good/40 bg-good/5 animate-pulse" : row.ringColor
                 }`}
               >
                 <div className="flex items-center gap-1.5 mb-0.5">
                   <Icon className={`w-3.5 h-3.5 ${row.color}`} />
-                  <p className={`text-sm font-semibold ${row.color}`}>{row.name}</p>
+                  <p className={`text-sm font-semibold ${row.color}`}>{rowName(row)}</p>
                 </div>
                 <p className={`text-xs tabular-nums ${ready ? "text-good font-bold" : "text-white/85"}`}>
-                  {ready ? t("liveTimers.spawnNow") : t("liveTimers.next", { label })}
+                  {ready ? t("liveTimers.spawnNow") : t("liveTimers.next", { label: formatTime(etaSec) })}
                 </p>
-                {killedAt !== null && row.respawnSec > 0 && (
+                {killedAt !== null && (
                   <p className="text-[9px] text-white/40 mt-0.5">
-                    {t("liveTimers.lastAt", { time: formatMMSS(killedAt) })}
+                    {t("liveTimers.lastAt", { time: formatTime(killedAt) })}
                   </p>
                 )}
                 {/* Progress bar — animates as the timer counts down. */}
@@ -203,12 +185,12 @@ export function InGameTimers() {
           // No live data — static reference card.
           return (
             <div
-              key={row.name}
+              key={row.key}
               className={`rounded p-2 border ${row.ringColor}`}
             >
               <div className="flex items-center gap-1.5 mb-0.5">
                 <Icon className={`w-3.5 h-3.5 ${row.color}`} />
-                <p className={`text-sm font-semibold ${row.color}`}>{row.name}</p>
+                <p className={`text-sm font-semibold ${row.color}`}>{rowName(row)}</p>
               </div>
               <p className="text-[11px] text-white/65 tabular-nums">
                 {t("liveTimers.firstSpawn", { min: Math.round(row.firstSpawnSec / 60) })}

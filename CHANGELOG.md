@@ -6,6 +6,18 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Fixed
+- Objective timers follow the 2026 map (patch 26.1+): the full timer card
+  still had the 2025 schedule (Grubs 6:00, Herald 14:00 with respawn, Baron
+  25:00, Atakhan); now Grubs 8:00 and Herald 15:00 once each, Baron 20:00,
+  no Atakhan, all from the shared `deriveTimers`.
+- The dragon and Baron timers no longer vanish when the objective spawns
+  and nobody has taken it: they read "now" until it dies.
+- Per-team dragon count (Soul alerts) no longer counts the Elder, and uses
+  the assisters when a minion lands the last hit.
+- Swiftplay rules: Baron 12:00, two elemental drakes, Elder 15:00, no
+  Grubs/Herald, and Soul = both drakes in the coach.
+
 ## [0.6.12] — 2026-11-30
 
 ### Fixed

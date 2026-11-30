@@ -30,7 +30,7 @@ import {
   attributeObjectives,
   type LiveGamePlayer,
 } from "./services/liveClient";
-import { deriveTimers, formatTime, SUMMONERS_RIFT_MAP } from "./services/liveTimers";
+import { deriveTimers, formatTime, isSwiftplay, SUMMONERS_RIFT_MAP } from "./services/liveTimers";
 import {
   coachLiveGame,
   type LiveCoachSeverity,
@@ -127,6 +127,7 @@ export function OverlayApp() {
       snapshot
         ? deriveTimers(snapshot.events, snapshot.gameData.gameTime, {
             mapNumber: snapshot.gameData.mapNumber,
+            gameMode: snapshot.gameData.gameMode,
             dragonsByTeam: attributeObjectives(snapshot.events, snapshot.allPlayers)
               .dragonsByTeam,
           })
@@ -215,6 +216,7 @@ export function OverlayApp() {
         : null,
     spikeProfile: getPowerSpikes(myRecord?.rawChampionName?.split("_").pop()),
     isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
+    swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
 
   const close = async () => {

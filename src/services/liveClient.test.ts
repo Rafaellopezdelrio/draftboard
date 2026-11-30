@@ -239,6 +239,20 @@ describe("attributeObjectives — join event killers to teams", () => {
     const r = attributeObjectives([ev("DragonKill", "Rafa", 305)], players);
     expect(r.dragonsByTeam).toEqual({ ORDER: 1, CHAOS: 0 });
   });
+
+  it("counts elemental drakes only: the Elder is not a Soul drake", () => {
+    const players = [mkPlayer({ summonerName: "Rafa", team: "ORDER" })];
+    const elder = { ...ev("DragonKill", "Rafa", 1900), DragonType: "Elder" };
+    const r = attributeObjectives([ev("DragonKill", "Rafa", 305), elder], players);
+    expect(r.dragonsByTeam).toEqual({ ORDER: 1, CHAOS: 0 });
+  });
+
+  it("falls back to the assisters when the last hit was not a champion", () => {
+    const players = [mkPlayer({ summonerName: "Rafa", team: "CHAOS" })];
+    const smite = { ...ev("DragonKill", "SRU_OrderMinionMelee", 305), Assisters: ["Rafa"] };
+    const r = attributeObjectives([smite], players);
+    expect(r.dragonsByTeam).toEqual({ ORDER: 0, CHAOS: 1 });
+  });
 });
 
 describe("liveRosterKeys — in-game roster from the Live Client player list", () => {

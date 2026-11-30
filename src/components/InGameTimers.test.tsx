@@ -27,17 +27,17 @@ describe("InGameTimers — static fallback (no live data)", () => {
     mockState.snapshot = null;
   });
 
-  it("renders the 5 canonical objectives with first-spawn minutes", () => {
+  it("renders the 2026 objectives with first-spawn minutes (no Atakhan)", () => {
     render(<InGameTimers />);
-    expect(screen.getByText(/Drake/)).toBeInTheDocument();
-    expect(screen.getByText(/Voidgrubs/)).toBeInTheDocument();
-    expect(screen.getByText(/Herald/)).toBeInTheDocument();
-    expect(screen.getByText(/Baron/)).toBeInTheDocument();
-    expect(screen.getByText(/Atakhan/)).toBeInTheDocument();
+    expect(screen.getByText("Dragón")).toBeInTheDocument();
+    expect(screen.getByText("Larvas del Vacío")).toBeInTheDocument();
+    expect(screen.getByText("Heraldo")).toBeInTheDocument();
+    expect(screen.getByText("Barón")).toBeInTheDocument();
+    expect(screen.queryByText(/Atakhan/)).toBeNull();
     expect(screen.getByText(/1ª spawn: 5min/)).toBeInTheDocument();
-    expect(screen.getByText(/1ª spawn: 6min/)).toBeInTheDocument();
-    expect(screen.getByText(/1ª spawn: 14min/)).toBeInTheDocument();
-    expect(screen.getByText(/1ª spawn: 25min/)).toBeInTheDocument();
+    expect(screen.getByText(/1ª spawn: 8min/)).toBeInTheDocument();
+    expect(screen.getByText(/1ª spawn: 15min/)).toBeInTheDocument();
+    expect(screen.getByText(/1ª spawn: 20min/)).toBeInTheDocument();
   });
 
   it("shows the static reference tip", () => {
@@ -92,5 +92,30 @@ describe("InGameTimers — live mode", () => {
     render(<InGameTimers />);
     // Drake first spawn at 300s, current 350s => ready
     expect(screen.getAllByText(/Spawn ahora/).length).toBeGreaterThan(0);
+  });
+
+  it("Swiftplay: no Voidgrubs or Herald, Baron countdown to 12:00", () => {
+    mockState.snapshot = {
+      gameData: { gameTime: 600, gameMode: "SWIFTPLAY", mapNumber: 11 },
+      events: [],
+      allPlayers: [],
+      activePlayer: null,
+    };
+    render(<InGameTimers />);
+    expect(screen.queryByText("Larvas del Vacío")).toBeNull();
+    expect(screen.queryByText("Heraldo")).toBeNull();
+    // 12:00 - 10:00 = 2:00
+    expect(screen.getByText(/Próximo: 2:00/)).toBeInTheDocument();
+  });
+
+  it("names the Elder once it is next", () => {
+    mockState.snapshot = {
+      gameData: { gameTime: 1810, gameMode: "CLASSIC", mapNumber: 11 },
+      events: [{ EventID: 1, EventName: "DragonKill", EventTime: 1800, DragonType: "Elder" }],
+      allPlayers: [],
+      activePlayer: null,
+    };
+    render(<InGameTimers />);
+    expect(screen.getByText("Dragón Ancestral")).toBeInTheDocument();
   });
 });

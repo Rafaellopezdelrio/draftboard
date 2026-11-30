@@ -221,6 +221,17 @@ describe("coachLiveGame", () => {
     expect(theyHaveSoul.some((i) => i.key === "soul-take")).toBe(false);
   });
 
+  it("Swiftplay: Soul is both drakes, so one drake is soul point unless split", () => {
+    const swift = { ...base, me: p({ position: "JUNGLE" }), myTeam: "ORDER" as const, swiftplay: true };
+    const theyHaveOne = coachLiveGame({ ...swift, dragonsByTeam: { ORDER: 0, CHAOS: 1 } });
+    expect(theyHaveOne).toContainEqual(expect.objectContaining({ key: "soul-deny" }));
+    const iHaveOne = coachLiveGame({ ...swift, dragonsByTeam: { ORDER: 1, CHAOS: 0 } });
+    expect(iHaveOne).toContainEqual(expect.objectContaining({ key: "soul-take" }));
+    // 1-1: nobody can get Soul any more.
+    const split = coachLiveGame({ ...swift, dragonsByTeam: { ORDER: 1, CHAOS: 1 } });
+    expect(split.some((i) => i.key.startsWith("soul-"))).toBe(false);
+  });
+
   it("skips the recall tip off Summoner's Rift, keeps it when unspecified", () => {
     const args = { ...base, me: p({ position: "JUNGLE" }), gameTime: 900, currentGold: 2500 };
     expect(coachLiveGame({ ...args, isRift: false }).some((i) => i.key === "recall")).toBe(false);

@@ -60,6 +60,8 @@ export interface LiveCoachArgs {
   /** false off Summoner's Rift (ARAM, Arena...) to drop Rift-only advice like
    *  recalling. Omit to keep the Rift behaviour. */
   isRift?: boolean;
+  /** Swiftplay: only two elemental drakes, Soul = both of them. */
+  swiftplay?: boolean;
 }
 
 /** Champion strength (0-10) at the current game window, keyed off level. */
@@ -79,7 +81,9 @@ const CS_AHEAD = 25; // CS lead worth converting to map pressure
 const DRAGON_PREP_WINDOW = 45; // seconds before spawn to start prepping
 const BARON_PREP_WINDOW = 60;
 const RECALL_GOLD = 2000;
-const SOUL_POINT = 3; // a team on 3 dragons takes Soul on its next dragon
+// Soul = 4 drakes (2 in Swiftplay); a team one short takes it on its next one.
+const SOUL_DRAKES = 4;
+const SWIFTPLAY_SOUL_DRAKES = 2;
 const BARON_BUFF_SEC = 180; // Baron buff lasts ~3min
 const LOW_HP_PCT = 0.2; // retreat nudge below 20% HP
 const STEALTH_WARD = 3340;
@@ -115,6 +119,7 @@ export function coachLiveGame(args: LiveCoachArgs): LiveCoachInsight[] {
     myHpPct,
     spikeProfile,
     isRift,
+    swiftplay,
   } = args;
   if (!me || gameTime < MIN_GAME_TIME) return [];
 
@@ -226,15 +231,18 @@ export function coachLiveGame(args: LiveCoachArgs): LiveCoachInsight[] {
   if (myTeam && other && dragonsByTeam) {
     const mine = dragonsByTeam[myTeam];
     const theirs = dragonsByTeam[other];
-    // Once either team has Soul (4) the race is over: next drake is Elder.
-    const soulClaimed = mine >= 4 || theirs >= 4;
-    if (!soulClaimed && theirs >= SOUL_POINT) {
+    const soulAt = swiftplay ? SWIFTPLAY_SOUL_DRAKES : SOUL_DRAKES;
+    // Once either team has Soul the race is over: next drake is Elder. In
+    // Swiftplay a 1-1 split also ends it (only two drakes ever spawn).
+    const soulClaimed =
+      mine >= soulAt || theirs >= soulAt || (!!swiftplay && mine > 0 && theirs > 0);
+    if (!soulClaimed && theirs >= soulAt - 1) {
       out.push({
         key: "soul-deny",
         severity: "critical",
         textKey: "liveCoach.soulDeny",
       });
-    } else if (!soulClaimed && mine >= SOUL_POINT) {
+    } else if (!soulClaimed && mine >= soulAt - 1) {
       out.push({
         key: "soul-take",
         severity: "good",

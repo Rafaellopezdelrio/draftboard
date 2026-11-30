@@ -237,10 +237,10 @@ describe("OverlayApp", () => {
     expect(within(rowOf("Barón")).getByText("spawn")).toBeInTheDocument();
   });
 
-  it("hides the objective block when no timer is pending", () => {
+  it("keeps an alive dragon on screen and hides Baron before 17:00", () => {
     setGame({ gameTime: 725, players: [mkPlayer({ summonerName: "Me#EUW" })] });
     render(<OverlayApp />);
-    expect(screen.queryByText("Dragón")).toBeNull();
+    expect(screen.getByText("Dragón")).toBeInTheDocument();
     expect(screen.queryByText("Barón")).toBeNull();
   });
 

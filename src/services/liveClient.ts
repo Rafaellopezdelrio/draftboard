@@ -292,19 +292,31 @@ export function attributeObjectives(
     ];
     for (const v of variants) if (v) teamByName.set(v, p.team);
   }
-  const teamOf = (killer: string | undefined): "ORDER" | "CHAOS" | null =>
-    teamByName.get(norm(killer)) ?? teamByName.get(stripTag(killer)) ?? null;
+  const teamOfName = (name: string | undefined): "ORDER" | "CHAOS" | null =>
+    teamByName.get(norm(name)) ?? teamByName.get(stripTag(name)) ?? null;
+  // A minion or pet can land the last hit; then an assister tells the team.
+  const teamOf = (ev: LiveGameEvent): "ORDER" | "CHAOS" | null => {
+    const killer = teamOfName(ev.KillerName);
+    if (killer) return killer;
+    for (const a of ev.Assisters ?? []) {
+      const t = teamOfName(a);
+      if (t) return t;
+    }
+    return null;
+  };
 
+  // Elemental drakes only: the Elder doesn't count towards Soul.
   const dragonsByTeam = { ORDER: 0, CHAOS: 0 };
   let lastBaronTeam: "ORDER" | "CHAOS" | null = null;
   let lastBaronAt: number | null = null;
   for (const ev of events) {
     if (ev.EventName === "DragonKill") {
-      const t = teamOf(ev.KillerName);
+      if (ev.DragonType === "Elder") continue;
+      const t = teamOf(ev);
       if (t) dragonsByTeam[t]++;
     } else if (ev.EventName === "BaronKill") {
       if (typeof ev.EventTime === "number") lastBaronAt = ev.EventTime;
-      lastBaronTeam = teamOf(ev.KillerName);
+      lastBaronTeam = teamOf(ev);
     }
   }
   return { dragonsByTeam, lastBaronTeam, lastBaronAt };

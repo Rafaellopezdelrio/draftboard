@@ -163,8 +163,9 @@ describe("LiveGamePanel", () => {
     expect(within(screen.getByText("Gold").parentElement!).getByText("1235")).toBeInTheDocument();
     expect(within(screen.getByText("Lvl").parentElement!).getByText("11")).toBeInTheDocument();
 
-    // Past 5:00 with no kill events -> no objective rows; quiet game -> no coach.
-    expect(screen.queryByText("Dragón")).toBeNull();
+    // Past 5:00 with no kill events -> the dragon is up (reads "now"); Baron
+    // only shows from 17:00; quiet game -> no coach.
+    expect(screen.getByText("Dragón")).toBeInTheDocument();
     expect(screen.queryByText("Barón")).toBeNull();
     expect(screen.queryByText("Coach en vivo")).toBeNull();
     expect(screen.queryByText("Counters según items enemigos")).toBeNull();

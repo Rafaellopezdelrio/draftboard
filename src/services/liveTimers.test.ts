@@ -7,6 +7,10 @@ import {
   FIRST_DRAGON_SPAWN_SEC,
   FIRST_BARON_SPAWN_SEC,
   ELDER_RESPAWN_SEC,
+  GRUBS_SPAWN_SEC,
+  HERALD_SPAWN_SEC,
+  SWIFTPLAY_BARON_SPAWN_SEC,
+  SWIFTPLAY_ELDER_SPAWN_SEC,
 } from "./liveTimers";
 import type { LiveGameEvent } from "./liveClient";
 
@@ -22,10 +26,9 @@ describe("deriveTimers", () => {
     expect(deriveTimers([], 17 * 60).nextBaronAt).toBe(FIRST_BARON_SPAWN_SEC);
   });
 
-  it("returns null dragon once past first spawn with no kill yet", () => {
-    // After 5:00 with no DragonKill we can't project the next one (it's up now
-    // or contested) — null rather than a stale guess.
-    expect(deriveTimers([], FIRST_DRAGON_SPAWN_SEC + 30).nextDragonAt).toBeNull();
+  it("keeps the first dragon on screen once it is up and nobody killed it", () => {
+    // It used to vanish at 5:00 while the drake was alive; now it reads "now".
+    expect(deriveTimers([], FIRST_DRAGON_SPAWN_SEC + 30).nextDragonAt).toBe(FIRST_DRAGON_SPAWN_SEC);
   });
 
   it("projects the next dragon from the last DragonKill", () => {
@@ -56,13 +59,17 @@ describe("deriveTimers", () => {
   it("projects the first Baron spawn at 20:00 until it is up", () => {
     expect(deriveTimers([], 19 * 60 + 15).nextBaronAt).toBe(FIRST_BARON_SPAWN_SEC);
     expect(FIRST_BARON_SPAWN_SEC).toBe(20 * 60);
-    expect(deriveTimers([], FIRST_BARON_SPAWN_SEC + 30).nextBaronAt).toBeNull();
+    // Up and alive: stays at 20:00 ("now") instead of vanishing.
+    expect(deriveTimers([], FIRST_BARON_SPAWN_SEC + 30).nextBaronAt).toBe(FIRST_BARON_SPAWN_SEC);
   });
 
   it("returns no timers off Summoner's Rift (ARAM / Arena)", () => {
     expect(deriveTimers([], 270, { mapNumber: 12 })).toEqual({
       nextDragonAt: null,
+      nextDragonElder: false,
       nextBaronAt: null,
+      grubsAt: null,
+      heraldAt: null,
     });
     expect(deriveTimers([], 270, { mapNumber: 30 }).nextDragonAt).toBeNull();
     expect(deriveTimers([], 270, { mapNumber: 11 }).nextDragonAt).toBe(
@@ -94,6 +101,55 @@ describe("deriveTimers", () => {
     // 7 drakes dead guarantees Soul even if attribution failed.
     const seven = [1, 2, 3, 4, 5, 6, 7].map((i) => ev("DragonKill", i * 300));
     expect(deriveTimers(seven, 2110).nextDragonAt).toBe(2100 + ELDER_RESPAWN_SEC);
+  });
+
+  it("flags when the next dragon is the Elder", () => {
+    expect(deriveTimers([], 120).nextDragonElder).toBe(false);
+    const elder = { EventName: "DragonKill", EventTime: 1800, DragonType: "Elder" } as LiveGameEvent;
+    expect(deriveTimers([elder], 1810).nextDragonElder).toBe(true);
+  });
+
+  it("tracks Voidgrubs (8:00) and Herald (15:00) once each", () => {
+    expect(deriveTimers([], 300).grubsAt).toBe(GRUBS_SPAWN_SEC);
+    expect(deriveTimers([ev("HordeKill", 500)], 520).grubsAt).toBeNull();
+    // The pit is Herald's from 15:00: grubs leave even if nobody took them.
+    expect(deriveTimers([], HERALD_SPAWN_SEC).grubsAt).toBeNull();
+    expect(deriveTimers([], 600).heraldAt).toBe(HERALD_SPAWN_SEC);
+    expect(deriveTimers([ev("HeraldKill", 950)], 960).heraldAt).toBeNull();
+    // From 20:00 the pit is Baron's.
+    expect(deriveTimers([], FIRST_BARON_SPAWN_SEC).heraldAt).toBeNull();
+  });
+
+  describe("Swiftplay (patch 26.1 rules)", () => {
+    const swift = { gameMode: "SWIFTPLAY" };
+
+    it("Baron at 12:00, no Voidgrubs or Herald", () => {
+      expect(deriveTimers([], 9 * 60, swift).nextBaronAt).toBe(SWIFTPLAY_BARON_SPAWN_SEC);
+      expect(deriveTimers([], 8 * 60, swift).nextBaronAt).toBeNull();
+      expect(SWIFTPLAY_BARON_SPAWN_SEC).toBe(12 * 60);
+      const r = deriveTimers([], 300, swift);
+      expect(r.grubsAt).toBeNull();
+      expect(r.heraldAt).toBeNull();
+    });
+
+    it("only two elemental drakes, then Elder at 15:00", () => {
+      const two = [ev("DragonKill", 330), ev("DragonKill", 640)];
+      const r = deriveTimers(two, 650, swift);
+      expect(r.nextDragonAt).toBe(SWIFTPLAY_ELDER_SPAWN_SEC);
+      expect(r.nextDragonElder).toBe(true);
+    });
+
+    it("Elder at 15:00 replaces a drake that would come later", () => {
+      const one = [ev("DragonKill", 660)]; // 11:00 + 5:00 = 16:00 > 15:00
+      expect(deriveTimers(one, 670, swift).nextDragonAt).toBe(SWIFTPLAY_ELDER_SPAWN_SEC);
+      // Earlier kill: the second drake still comes first.
+      expect(deriveTimers([ev("DragonKill", 330)], 340, swift).nextDragonAt).toBe(330 + DRAGON_RESPAWN_SEC);
+    });
+
+    it("after an Elder kill, the next Elder is 6:00 later", () => {
+      const elder = { EventName: "DragonKill", EventTime: 960, DragonType: "Elder" } as LiveGameEvent;
+      expect(deriveTimers([elder], 970, swift).nextDragonAt).toBe(960 + ELDER_RESPAWN_SEC);
+    });
   });
 });
 

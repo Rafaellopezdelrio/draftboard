@@ -23,6 +23,7 @@ import {
 import {
   deriveTimers,
   formatTime,
+  isSwiftplay,
   SUMMONERS_RIFT_MAP,
   type DerivedTimers,
 } from "../services/liveTimers";
@@ -107,6 +108,7 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
     if (!snapshot) return null;
     return deriveTimers(snapshot.events, snapshot.gameData.gameTime, {
       mapNumber: snapshot.gameData.mapNumber,
+      gameMode: snapshot.gameData.gameMode,
       dragonsByTeam: control?.dragonsByTeam ?? null,
     });
   }, [snapshot, control]);
@@ -190,6 +192,7 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
         : null,
     spikeProfile: myChamp ? getPowerSpikes(myChamp.id) : null,
     isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
+    swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
 
   return (

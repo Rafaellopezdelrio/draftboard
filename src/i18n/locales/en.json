@@ -1821,8 +1821,13 @@
     "firstSpawn": "1st spawn: {{min}}min",
     "respawn": "Respawn: {{min}}min",
     "wardTip": "Ward the river 30s before spawn. Push side waves first.",
-    "dead": "dead",
-    "now": "now"
+    "names": {
+      "drake": "Dragon",
+      "elder": "Elder Dragon",
+      "grubs": "Voidgrubs",
+      "herald": "Rift Herald",
+      "baron": "Baron"
+    }
   },
   "liveGame": {
     "counters": "Counters by enemy items",
