@@ -6,6 +6,14 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Changed
+- When champ select starts and Draftboard is hidden by the clock (started
+  with Windows) or minimized, the window comes up by itself. Only on the way
+  in: closing it during that champ select sticks until the next one.
+- New installs: the first screen has a ticked box "Open Draftboard when the
+  PC starts" (hidden by the clock). Untick it to keep it off; Settings
+  still switches it. Rafael played a Ranked 5s with the app closed (30/11).
+
 ## [0.6.10] — 2026-11-30
 
 Team mode for five-stacks: the app reads the team's style from the draft,

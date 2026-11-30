@@ -13,6 +13,8 @@ import { TERMS_VERSION } from "../config";
 
 const reportInstall = vi.fn();
 vi.mock("../services/reports", () => ({ reportInstall: () => reportInstall() }));
+const enableAutostart = vi.fn(async () => {});
+vi.mock("../services/autostart", () => ({ enableAutostart: () => enableAutostart() }));
 
 const initialState = usePrefsStore.getState();
 const setPref = vi.fn<(key: string, value: unknown) => Promise<void>>(async () => {});
@@ -141,5 +143,31 @@ describe("TermsGate", () => {
     fireEvent.click(screen.getAllByRole("checkbox")[0]);
     fireEvent.click(screen.getByRole("button", { name: "Acepto los cambios" }));
     expect(reportInstall).not.toHaveBeenCalled();
+  });
+
+  // Rafael 30/11: new installs start with Windows unless unticked.
+  it("new install: 'open when the PC starts' comes ticked and is applied; unticked, it is not", () => {
+    setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
+    renderGate();
+    const auto = screen.getByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ });
+    expect(auto).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
+    expect(enableAutostart).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    enableAutostart.mockClear();
+    setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
+    renderGate();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
+    expect(enableAutostart).not.toHaveBeenCalled();
+  });
+
+  it("re-acceptance after a terms update: no start-with-Windows box (their setting stays)", () => {
+    setPrefs({ termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1 });
+    renderGate();
+    expect(screen.queryByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ })).toBeNull();
   });
 });

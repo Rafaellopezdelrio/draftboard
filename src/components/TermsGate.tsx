@@ -11,6 +11,7 @@ import { ScrollText, Shield, Database, Bot } from "lucide-react";
 import { usePrefsStore } from "../state/prefsStore";
 import { TERMS_VERSION } from "../config";
 import { reportInstall } from "../services/reports";
+import { enableAutostart } from "../services/autostart";
 
 interface Props {
   /** Render the children only after acceptance. */
@@ -27,6 +28,9 @@ export function TermsGate({ children }: Props) {
   // Opt-in, never pre-ticked (GDPR): error + usage reports stay off unless
   // the user ticks this.
   const [shareChecked, setShareChecked] = useState(false);
+  // New installs: start with Windows, hidden by the clock, so the app is
+  // there when champ select comes up (Rafael, 30/11). Ticked, can be unticked.
+  const [autostartChecked, setAutostartChecked] = useState(true);
 
   // Wait for prefs to hydrate from SQLite before deciding whether to
   // show the gate — otherwise the user sees the gate flash even after
@@ -116,10 +120,22 @@ export function TermsGate({ children }: Props) {
             />
             <span className="text-sm text-white/65">{t("terms.shareLabel")}</span>
           </label>
+          {!acceptedAt && (
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autostartChecked}
+                onChange={(e) => setAutostartChecked(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-accent"
+              />
+              <span className="text-sm text-white/65">{t("terms.autostartLabel")}</span>
+            </label>
+          )}
           <button
             onClick={() => {
               // First acceptance ever = a new install (an update keeps it).
               if (!acceptedAt) reportInstall();
+              if (!acceptedAt && autostartChecked) void enableAutostart();
               setPref("telemetryEnabled", shareChecked);
               // Write timestamp + version atomically so a partial save
               // can't leave us in a "accepted but version unknown" state.

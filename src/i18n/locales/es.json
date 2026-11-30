@@ -720,6 +720,7 @@
     "licenseSuffix": "dentro del paquete.",
     "agreeLabel": "He leído y acepto el aviso de privacidad, el uso de datos y el disclaimer de Riot Games.",
     "shareLabel": "Opcional: enviar avisos de errores y qué pantallas y funciones uso, de forma anónima, para mejorar Draftboard.",
+    "autostartLabel": "Abrir Draftboard al encender el PC. Se queda escondida junto al reloj y sale sola en la selección de campeones.",
     "acceptNew": "Acepto y empezar",
     "acceptUpdated": "Acepto los cambios"
   },

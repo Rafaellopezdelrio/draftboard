@@ -720,6 +720,7 @@
     "licenseSuffix": "inside the package.",
     "agreeLabel": "I have read and accept the privacy notice, the data usage and the Riot Games disclaimer.",
     "shareLabel": "Optional: send error reports and which screens and features I use, anonymously, to improve Draftboard.",
+    "autostartLabel": "Open Draftboard when the PC starts. It stays hidden by the clock and comes up by itself in champ select.",
     "acceptNew": "Accept & start",
     "acceptUpdated": "Accept the changes"
   },
