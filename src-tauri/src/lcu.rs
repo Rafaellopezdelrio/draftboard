@@ -111,8 +111,12 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
     // we'd never see them until the next state transition. Do an initial
     // REST GET to seed the frontend immediately. Failure is fine — we
     // just rely on the websocket from that point.
+    // Already in champ select when we connect: the app was just opened, so
+    // that champ select does not bring the window up again.
+    let mut in_session = false;
     if let Ok(initial) = fetch_lcu_json("/lol-champ-select/v1/session").await {
         if initial.is_object() {
+            in_session = true;
             let _ = app.emit("lcu:champ-select", &initial);
         }
     }
@@ -132,6 +136,11 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
                 // fails (this was the bug behind "Draftboard didn't detect
                 // my champ pick").
                 if let Some(envelope) = val.get(2) {
+                    let (now_in, reveal) = champ_select_step(in_session, envelope);
+                    in_session = now_in;
+                    if reveal {
+                        reveal_main_window(app);
+                    }
                     // LCU sends `eventType: "Delete"` with `data: null` when
                     // the user leaves champ select. Emitting `null` made the
                     // frontend listener access `.myTeam` on null and silently
@@ -148,6 +157,31 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// One champ-select websocket event: (in champ select now, bring the window
+/// up). Up only on the step in, so closing the window during that champ
+/// select sticks until the next one. Done here, not in the page: a hidden
+/// WebView2 window slows its timers down to once a minute.
+pub(crate) fn champ_select_step(was_in: bool, envelope: &Value) -> (bool, bool) {
+    let deleted = envelope.get("eventType").and_then(Value::as_str) == Some("Delete");
+    let has_session = envelope.get("data").map(Value::is_object).unwrap_or(false);
+    let now_in = has_session && !deleted;
+    (now_in, now_in && !was_in)
+}
+
+/// Started with Windows (hidden by the clock) or minimized: champ select is
+/// when the app is useful, so show it (Rafael played a Ranked 5s with it
+/// closed, 30/11). Already on screen: left alone.
+fn reveal_main_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if !w.is_visible().unwrap_or(true) {
+            let _ = w.show();
+        }
+        if w.is_minimized().unwrap_or(false) {
+            let _ = w.unminimize();
+        }
+    }
 }
 
 async fn update_status(app: &AppHandle, connected: bool, reason: Option<String>) {
@@ -1039,6 +1073,19 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)] // unwrap/expect idiomatic in tests
 
     use super::*;
+
+    #[test]
+    fn champ_select_step_brings_the_window_up_only_on_the_way_in() {
+        use serde_json::json;
+        let session = json!({ "eventType": "Update", "data": { "myTeam": [] } });
+        let create = json!({ "eventType": "Create", "data": { "myTeam": [] } });
+        let gone = json!({ "eventType": "Delete", "data": null });
+        assert_eq!(champ_select_step(false, &create), (true, true));
+        assert_eq!(champ_select_step(false, &session), (true, true));
+        assert_eq!(champ_select_step(true, &session), (true, false));
+        assert_eq!(champ_select_step(true, &gone), (false, false));
+        assert_eq!(champ_select_step(false, &gone), (false, false));
+    }
 
     #[test]
     fn rune_replace_only_touches_draftboard_pages() {

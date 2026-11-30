@@ -6,6 +6,12 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Fixed
+- The window coming up at champ select (0.6.11) relied on a page timer,
+  which Windows slows to about once a minute while the window is hidden:
+  it could show up late. The app's backend now does it the moment the
+  client says champ select started.
+
 ## [0.6.11] — 2026-11-30
 
 The app is there when champ select starts.

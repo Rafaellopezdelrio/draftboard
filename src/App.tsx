@@ -165,7 +165,6 @@ import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useScheduledJobs } from "./state/scheduledJobs";
 import { useGamePhase } from "./state/inGameDetection";
 import { useTeamMode } from "./hooks/useTeamMode";
-import { useRevealOnChampSelect } from "./hooks/useRevealOnChampSelect";
 import { liveStyle, orderForTeam } from "./engine/teamStyle";
 import { TeamStyleCard } from "./components/TeamStyleCard";
 import { useLiveGame } from "./hooks/useLiveGame";
@@ -279,8 +278,6 @@ function App() {
   const { guideChampionKey, setGuideChampionKey } = useChampionGuideEvent();
   const [personalStats, setPersonalStats] = useState<ChampionPersonalStat[]>([]);
   const gamePhase = useGamePhase();
-  // Hidden in the tray or minimized: champ select brings the window up.
-  useRevealOnChampSelect(gamePhase.phase);
   // Game over → drop the board that was kept for the game. The 5 s poll can
   // skip the end-of-game phases, so "was in game, now in lobby" counts too.
   const prevGamePhase = useRef<string | null>(null);
