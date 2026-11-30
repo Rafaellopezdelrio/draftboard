@@ -1,0 +1,73 @@
+// fetchOpggMetaAllRoles: when op.gg or the server fails, the last list that
+// loaded (up to three weeks old) is used before the hand-made fallback.
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fetchProxyJson } from "./proxyFetch";
+import { fetchOpggMetaAllRoles } from "./opggMeta";
+
+vi.mock("./riotApi", () => ({ getRiotProxyUrl: vi.fn(() => "https://proxy.test") }));
+vi.mock("./proxyFetch", () => ({ fetchProxyJson: vi.fn() }));
+vi.mock("./breadcrumbs", () => ({ trackFetch: vi.fn() }));
+vi.mock("./fetchNotify", () => ({ emitFetchFailure: vi.fn() }));
+
+const mFetch = vi.mocked(fetchProxyJson);
+const NAMES = new Map([
+  ["Ahri", "103"],
+  ["Garen", "86"],
+]);
+const row = (name: string, tier = "S") => ({ name, tier, winRate: 0.52, pickRate: 0.08, banRate: 0.03, kda: 2.5, rank: 1 });
+const LIST = { top: [row("Garen", "A")], mid: [row("Ahri")], jungle: [], adc: [], support: [] };
+const DAY = 24 * 60 * 60 * 1000;
+
+// Node has no usable localStorage here: a plain in-memory one.
+const store = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, v),
+  removeItem: (k: string) => void store.delete(k),
+  clear: () => store.clear(),
+});
+
+beforeEach(() => {
+  mFetch.mockReset();
+  store.clear();
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("fetchOpggMetaAllRoles: last good list", () => {
+  it("uses the saved list when op.gg fails afterwards", async () => {
+    mFetch.mockResolvedValueOnce(LIST);
+    const live = await fetchOpggMetaAllRoles(NAMES);
+    expect(live).toHaveLength(2);
+
+    mFetch.mockRejectedValueOnce(new Error("502"));
+    const fallback = await fetchOpggMetaAllRoles(NAMES);
+    expect(fallback).toEqual(live);
+  });
+
+  it("uses it too when op.gg answers with an empty list", async () => {
+    mFetch.mockResolvedValueOnce(LIST);
+    await fetchOpggMetaAllRoles(NAMES);
+    mFetch.mockResolvedValueOnce({ top: [], mid: [], jungle: [], adc: [], support: [] });
+    expect(await fetchOpggMetaAllRoles(NAMES)).toHaveLength(2);
+  });
+
+  it("ignores a saved list older than three weeks", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-01T12:00:00Z"));
+    mFetch.mockResolvedValueOnce(LIST);
+    await fetchOpggMetaAllRoles(NAMES);
+    vi.setSystemTime(new Date(Date.parse("2026-11-01T12:00:00Z") + 22 * DAY));
+    mFetch.mockRejectedValueOnce(new Error("502"));
+    expect(await fetchOpggMetaAllRoles(NAMES)).toEqual([]);
+  });
+
+  it("returns nothing on a first launch with op.gg down", async () => {
+    mFetch.mockRejectedValueOnce(new Error("502"));
+    expect(await fetchOpggMetaAllRoles(NAMES)).toEqual([]);
+  });
+});

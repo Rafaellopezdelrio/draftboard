@@ -58,27 +58,8 @@ export async function fetchOpggMetaAllRoles(
     // empty the entire tier-list panel; the wrapped call gives us three
     // honest tries before falling back to the next meta source.
     const data = await fetchProxyJson<OpggTierListResponse>(url);
-    const result: MetaTier[] = [];
-    let unknownCount = 0;
-    for (const laneKey of Object.keys(LANE_TO_ROLE) as Array<keyof OpggTierListResponse>) {
-      const role = LANE_TO_ROLE[laneKey];
-      const entries = data[laneKey] ?? [];
-      for (const e of entries) {
-        const key = nameToKey.get(e.name);
-        if (!key) {
-          unknownCount++;
-          continue;
-        }
-        result.push({
-          championKey: key,
-          role,
-          tier: e.tier,
-          winRate: e.winRate,
-          pickRate: e.pickRate,
-          banRate: e.banRate,
-        });
-      }
-    }
+    const { result, unknownCount } = toMetaTiers(data, nameToKey);
+    if (result.length > 0) saveLastGood(data);
     // eslint-disable-next-line no-console
     console.log(
       `[opgg] loaded ${result.length} tier entries (${unknownCount} unknown names; worker pre-filtered off-meta picks)`
@@ -89,6 +70,7 @@ export async function fetchOpggMetaAllRoles(
       // another meta source; breadcrumb so telemetry reveals the break instead
       // of the user just getting quietly worse data.
       trackFetch("opgg meta", "fail", "scraper 200 but 0 tier entries (op.gg layout change?)");
+      return lastGood(nameToKey);
     }
     return result;
   } catch (e) {
@@ -98,6 +80,63 @@ export async function fetchOpggMetaAllRoles(
     // tier list panel. emitFetchFailure throttles per-source so an
     // outage doesn't spam toasts.
     emitFetchFailure("op.gg meta", e);
+    return lastGood(nameToKey);
+  }
+}
+
+function toMetaTiers(
+  data: Partial<OpggTierListResponse>,
+  nameToKey: Map<string, string>
+): { result: MetaTier[]; unknownCount: number } {
+  const result: MetaTier[] = [];
+  let unknownCount = 0;
+  for (const laneKey of Object.keys(LANE_TO_ROLE) as Array<keyof OpggTierListResponse>) {
+    const role = LANE_TO_ROLE[laneKey];
+    for (const e of data[laneKey] ?? []) {
+      const key = nameToKey.get(e.name);
+      if (!key) {
+        unknownCount++;
+        continue;
+      }
+      result.push({
+        championKey: key,
+        role,
+        tier: e.tier,
+        winRate: e.winRate,
+        pickRate: e.pickRate,
+        banRate: e.banRate,
+      });
+    }
+  }
+  return { result, unknownCount };
+}
+
+// Last op.gg list that loaded, so an op.gg or server outage falls back to
+// a list a few days old instead of the hand-made one in data/metaTierList
+// (which only covers a first launch with op.gg down). Too old = not used:
+// the meta moves every patch (two weeks).
+const LAST_GOOD_KEY = "draftboard-opgg-tierlist";
+const LAST_GOOD_MAX_AGE_MS = 21 * 24 * 60 * 60 * 1000;
+
+function saveLastGood(data: OpggTierListResponse): void {
+  try {
+    localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ ts: Date.now(), data }));
+  } catch {
+    // storage full or blocked: the live list still works
+  }
+}
+
+function lastGood(nameToKey: Map<string, string>): MetaTier[] {
+  try {
+    const raw = localStorage.getItem(LAST_GOOD_KEY);
+    if (!raw) return [];
+    const saved = JSON.parse(raw) as { ts?: number; data?: Partial<OpggTierListResponse> };
+    if (!saved.data || typeof saved.ts !== "number" || Date.now() - saved.ts > LAST_GOOD_MAX_AGE_MS) return [];
+    const { result } = toMetaTiers(saved.data, nameToKey);
+    // eslint-disable-next-line no-console
+    console.log(`[opgg] op.gg unavailable: using the list saved ${Math.round((Date.now() - saved.ts) / 3_600_000)} h ago`);
+    return result;
+  } catch {
     return [];
   }
 }
