@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.13",
+    date: "2026-11-30",
+    highlights: [
+      "🐉 Relojes de objetivos con el mapa de 2026: larvas 8:00, Heraldo 15:00, Barón 20:00 y sin Atakhan",
+      "⏱️ El reloj del dragón y del Barón ya no desaparece cuando salen: pone \"ya\" hasta que alguien los mata",
+      "🔥 El contador de dragones de cada equipo ya no suma el Ancestral (avisos de alma bien)",
+      "⚡ Partida rápida con sus reglas: Barón a los 12, dos dragones y Ancestral a los 15",
+    ],
+    highlightsEn: [
+      "🐉 Objective timers follow the 2026 map: Voidgrubs 8:00, Herald 15:00, Baron 20:00 and no Atakhan",
+      "⏱️ The dragon and Baron timers no longer vanish when they spawn: they read \"now\" until someone kills them",
+      "🔥 Each team's dragon count no longer includes the Elder (Soul alerts are right)",
+      "⚡ Swiftplay rules: Baron at 12, two drakes and Elder at 15",
+    ],
+  },
+  {
     version: "0.6.12",
     date: "2026-11-30",
     highlights: [

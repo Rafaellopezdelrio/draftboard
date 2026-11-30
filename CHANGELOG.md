@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.13] — 2026-11-30
+
 ### Fixed
 - Objective timers follow the 2026 map (patch 26.1+): the full timer card
   still had the 2025 schedule (Grubs 6:00, Herald 14:00 with respawn, Baron
