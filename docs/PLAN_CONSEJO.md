@@ -302,7 +302,7 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
     ver CHANGELOG y la nota de "Medir el coach…"). Servidor 2026-11-25.1;
     firma idéntica al .sig; instalador 6 872 504 bytes descarga bien; /health
     y una llamada a Riot por el servidor responden bien.
-  - **30/11 (sin publicar):** vista una selección real de Ranked 5s (cola
+  - **30/11 noche: publicada la 0.6.10** (Rafael: "Publica"; servidor 2026-11-30.1, firma idéntica, instalador 6 873 779 bytes). Lleva lo de abajo y el modo equipo sin botones (la app lee el estilo del draft). Vista una selección real de Ranked 5s (cola
     710, 5 en la sala; forma sin nombres en
     `D:\Claude\draftboard\lcu-muestras\`): bans 3+3, picks 3+3, bans 2+2
     (empieza el rival), picks 2+2. Arreglado: el aviso "te toca" saltaba por
