@@ -6,6 +6,26 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.17] — 2026-11-30
+
+### Fixed
+- Ability names were always fetched from Data Dragon in en_US; they now load
+  in es_ES / en_US by UI language. Rune tooltips use CommunityDragon's
+  localized perk names instead of op.gg's English ones; the spells row and
+  icons use i18n spell names ("Destello + Prender" in Spanish).
+- Item signals (`itemTags`) carry Data Dragon 16.23's exact stats (Banshee's
+  Veil is AP now, Edge of Night has no MR); this season's tank, lifesteal and
+  crit items added (Kaenic Rookern, Unending Despair, Hollow Radiance,
+  Overlord's Bloodmail, BotRK, Hexoptics…).
+- Worker (already live): skill order read from op.gg's new list shape.
+
+### Changed
+- Tier list: an A under 50 % win rate becomes B (worker, already live).
+- Tier list shows "saved N h/days ago" when it comes from the stored copy,
+  and a copy from another patch is not used.
+- `verify-data` also checks the hand-written data against Data Dragon and
+  every build part across the five lanes.
+
 ## [0.6.16] — 2026-11-30
 
 ### Fixed

@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.17",
+    date: "2026-11-30",
+    highlights: [
+      "🌐 Habilidades, runas y hechizos salen en español (antes salían en inglés): Destello, Conquistador, Orbe del engaño",
+      "🛡️ La app reconoce los objetos de esta temporada que compra el rival (Kaenic Rookern, Unending Despair, Blade of the Ruined King…) para aconsejarte penetración o heridas graves",
+      "📊 Tier list: los campeones que pierden más de lo que ganan ya no salen en A; y si ves la lista guardada, te dice de hace cuánto es",
+      "🧭 Vuelve el orden de habilidades en todas las builds",
+    ],
+    highlightsEn: [
+      "🌐 Abilities, runes and summoner spells now follow the app language",
+      "🛡️ The app knows this season's items the enemy buys (Kaenic Rookern, Unending Despair, Blade of the Ruined King…) to suggest penetration or grievous wounds",
+      "📊 Tier list: champions that lose more than they win are no longer in A; and when you see the saved list, it says how old it is",
+      "🧭 The skill order is back in every build",
+    ],
+  },
+  {
     version: "0.6.16",
     date: "2026-11-30",
     highlights: [
