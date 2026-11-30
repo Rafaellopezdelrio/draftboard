@@ -65,10 +65,10 @@ describe("suggestInGameAdaptations", () => {
     const out = suggestInGameAdaptations({
       champion: mageChamp,
       enemyPlayers: [
-        { items: [{ itemID: 4401 }] },          // FoN 70 MR
+        { items: [{ itemID: 2504 }] },          // Kaenic Rookern 80 MR
+        { items: [{ itemID: 4401 }] },          // FoN 55 MR
         { items: [{ itemID: 3065 }] },          // Spirit Visage 50 MR
-        { items: [{ itemID: 3102 }] },          // Banshee's 50 MR
-        { items: [{ itemID: 3091 }] },          // Wit's End 50 MR (total 220 > 200)
+        { items: [{ itemID: 3091 }] },          // Wit's End 45 MR (total 230 > 200)
       ],
       gameTime: 18 * 60,
     });

@@ -19,6 +19,8 @@ const BASE = (
   "https://draftboard-riot-proxy.rafael-lopez-serrano-99.workers.dev"
 ).replace(/\/$/, "");
 
+import { readFileSync } from "node:fs";
+
 const TIMEOUT_MS = 20000;
 let failures = 0;
 
@@ -210,6 +212,33 @@ async function checkGroqKey() {
   }
 }
 
+// Hand-written data in src/data does not renew itself. Riot's Data Dragon
+// says when it went stale: a tagged item removed from Summoner's Rift, or a
+// new champion missing from the role / archetype maps.
+async function checkHandData() {
+  const read = (f) => readFileSync(new URL(`../src/data/${f}.ts`, import.meta.url), "utf8");
+  try {
+    const dd = "https://ddragon.leagueoflegends.com";
+    const [version] = await (await fetch(`${dd}/api/versions.json`)).json();
+    const [champs, items] = await Promise.all(
+      ["champion", "item"].map(async (f) => (await (await fetch(`${dd}/cdn/${version}/data/en_US/${f}.json`)).json()).data)
+    );
+    const bad = [];
+    const tagged = [...read("itemTags").matchAll(/^\s*(\d{4,6}): \{/gm)].map((m) => m[1]);
+    const gone = tagged.filter((id) => !items[id]?.maps?.["11"] || items[id].gold?.purchasable === false);
+    if (gone.length) bad.push(`itemTags: not on the Rift any more ${gone.join(", ")}`);
+    for (const f of ["championRoles", "championArchetypes"]) {
+      const keys = new Set([...read(f).matchAll(/^\s+([A-Za-z]+): \[/gm)].map((m) => m[1]));
+      const missing = Object.keys(champs).filter((id) => !keys.has(id));
+      if (missing.length) bad.push(`${f}: missing ${missing.join(", ")}`);
+    }
+    if (bad.length) fail(`hand data (Data Dragon ${version})`, bad.join("; "));
+    else pass(`hand data (Data Dragon ${version})`, `${tagged.length} items, ${Object.keys(champs).length} champions`);
+  } catch (e) {
+    fail("hand data", e.message);
+  }
+}
+
 console.log(`Draftboard data-layer check -> ${BASE}\n`);
 await checkHealth();
 await checkCounters();
@@ -219,6 +248,7 @@ await checkMeta();
 await checkRankMeta();
 await checkRiotKey();
 await checkGroqKey();
+await checkHandData();
 
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);

@@ -7,9 +7,9 @@ import {
 
 describe("aggregateBuildStats", () => {
   it("sums known items + ignores unknown", () => {
-    // Bloodthirster (80 AD + heal), Infinity Edge (70 AD + crit)
+    // Bloodthirster (80 AD + heal), Infinity Edge (75 AD + crit)
     const stats = aggregateBuildStats([3072, 3031, 99999]);
-    expect(stats.ad).toBe(150);
+    expect(stats.ad).toBe(155);
     expect(stats.healItems).toBe(1);
     expect(stats.critItems).toBe(1);
   });

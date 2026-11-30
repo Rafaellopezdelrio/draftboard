@@ -5,6 +5,7 @@ open. Not user documentation — see [`../README.md`](../README.md) for that.
 
 ## Status
 
+- **2026-11-30 — hand data vs Data Dragon 16.23 (app part unreleased)**: `championRoles` / `championArchetypes` cover 173/173; `itemTags` was a season old — Banshee's Veil is an AP item now (was tagged 450 HP), Edge of Night has no MR, Thornmail 150 HP, Rapid Firecannon / Navori no AD. All 55 tagged items now carry Data Dragon's exact armor/MR/HP/AD/AP; added this season's Kaenic Rookern, Unending Despair, Hollow Radiance, Overlord's Bloodmail, Titanic Hydra, Protoplasm Harness, Blade of The Ruined King (healer), Hexoptics, Fiendhunter Bolts, Runaan's (crit); Shieldbow gets crit, Scimitar heal. `verify-data` gains `checkHandData` (every 6 h): fails when a tagged item leaves the Rift or a new champion is missing from roles/archetypes. `powerSpikes` still 53/173 (needs hand-written profiles in es/en, not done).
 - **2026-11-30 — tier list: A under 50 % → B (worker 2026-11-30.12 deployed, version 5b332c46, Rafael: "Sí, despliega"; verify-data all green; live: S 20, A 42, B 67, Lee Sin B)**: review vs u.gg (Emerald+, 26.23) without Rafael's own rules: our 20 S are all S/S+ on u.gg, but op.gg's A held 12 champions u.gg puts in B or lower (Lee Sin 48.5 %, Yasuo, Zed, Akali…). `rankLaneRows` now drops an A under `A_MIN_WIN_RATE` 0.50 to B, using exact wins / games from the lane list (`exactWinRate`; op.gg rounds win_rate) and op.gg's rounded rate in the per-rank list (its summary has no win count). Same band as u.gg 47.9 % → 53.9 %, bad A 12 → 1, S unchanged. Main list cache `opgg-tierlist-v14`; per-rank lanes regrade on read. The rounding is NOT used for S on purpose: exact rates would drop Garen/TF/Jinx/Thresh (50.7-51 %), which u.gg rates S/S+.
 - **2026-11-30 — op.gg watch (worker 2026-11-30.11 deployed, version 6ec7bcc6, Rafael: "Sí, despliega"; verify-data all green; app part unreleased)**: op.gg now sends the skill order as a list, so every build had no skills; `extractSkills` reads both shapes (cache `opgg-build-v9`). `scripts/verify-data.mjs` now checks all 5 lanes (items >= 1000, spells, skills, runes), the tier list (5 lanes, sane rates, every S >= 51 %), a per-rank lane, and Riot/Groq through allowed routes. The `scraper-watch` workflow was `disabled_inactivity` since 2026-10-23: re-enable it in GitHub Actions. App: the saved op.gg list says how old it is on the tier list screen and is dropped on another patch (`metaSavedAt`).
 - **2026-11-30 — v0.6.16 released** (Rafael: "Sí, publica"; worker 2026-11-30.10, version 24d70182; signature identical, installer 6 876 823 bytes): `onlyRealItems` (item sets), simple screens keep columns from 768px, tier list fallback = last good op.gg list (localStorage `draftboard-opgg-tierlist`, max 21 days) before `data/metaTierList`, four retired items out of `itemTags`. Not yet seen in a real game.
@@ -588,6 +589,9 @@ the old version.
     empty there — leaveChampSelect reset it (last phase not FINALIZATION /
     GAME_STARTING?). It now logs `[lcuSync] left champ select — last phase X
     → board kept|reset`; read it after the next real game.
+    **Resolved (log read 2026-11-30):** 6 real games on 2026-11-23 all left
+    on `GAME_STARTING → board kept`; the 2 `BAN_PICK → board reset` were
+    dodges, where a reset is right. The board survives into the game.
   - Log lives at `%LOCALAPPDATA%\com.draftboard.app\logs\draftboard.log`
     (timestamps UTC).
 - **Live-game surfaces are not verifiable headless**: overlay topmost /

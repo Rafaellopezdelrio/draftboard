@@ -21,10 +21,21 @@ describe("aggregateEnemyItems", () => {
     });
   });
 
-  it("sums defensive stats across enemies (Thornmail = 80 armor / 350 hp)", () => {
+  it("sums defensive stats across enemies (Thornmail = 75 armor / 150 hp)", () => {
     const r = aggregateEnemyItems([enemy(3075)]);
-    expect(r.totalArmor).toBe(80);
-    expect(r.totalHp).toBe(350);
+    expect(r.totalArmor).toBe(75);
+    expect(r.totalHp).toBe(150);
+  });
+
+  it("knows this season's tank items (Kaenic Rookern, Unending Despair)", () => {
+    const r = aggregateEnemyItems([enemy(2504), enemy(2502)]);
+    expect(r.totalMr).toBe(80);
+    expect(r.totalArmor).toBe(50);
+    expect(r.shielders).toBe(1);
+  });
+
+  it("counts Blade of The Ruined King as a healer (lifesteal)", () => {
+    expect(aggregateEnemyItems([enemy(3153)]).healers).toBe(1);
   });
 
   it("counts a healer once even when they stack multiple heal items", () => {
@@ -47,7 +58,7 @@ describe("aggregateEnemyItems", () => {
     // saying it shouldn't — a false grievous-wounds trigger.
     const r = aggregateEnemyItems([enemy(3071)]);
     expect(r.healers).toBe(0);
-    expect(r.totalAd).toBe(55);
+    expect(r.totalAd).toBe(45);
     expect(r.totalHp).toBe(400);
   });
 

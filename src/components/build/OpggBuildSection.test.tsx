@@ -198,9 +198,10 @@ describe("OpggBuildSection — full payload", () => {
 
   it("rolls the core items up into stat chips", async () => {
     renderSection();
-    expect(chip("AD")).toBe("AD105");
-    expect(chip("AP")).toBe("AP100");
-    expect(chip("HP")).toBe("HP450");
+    // Data Dragon 16.23: IE 75 AD, Rapid Firecannon no AD, Zhonya 105 AP, Spirit Visage 400 HP.
+    expect(chip("AD")).toBe("AD75");
+    expect(chip("AP")).toBe("AP105");
+    expect(chip("HP")).toBe("HP400");
     expect(chip("ARM")).toBe("ARM50");
     expect(chip("MR")).toBe("MR50");
     expect(chip("CRIT")).toBe("CRIT2");
@@ -401,7 +402,7 @@ describe("OpggBuildSection — sparse payloads", () => {
     expect(screen.getByText(/0\.3k partidas/)).toBeInTheDocument();
     expect(screen.getByText("50.0% WR").className).toContain("text-white/55");
 
-    expect(chip("AP")).toBe("AP120");
+    expect(chip("AP")).toBe("AP130");
     for (const label of ["AD", "HP", "ARM", "MR", "CRIT"]) {
       expect(screen.queryByText(label, { selector: "span.opacity-70" })).toBeNull();
     }
