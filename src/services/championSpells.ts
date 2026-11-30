@@ -5,6 +5,8 @@
 // Cached per (patch, championId) tuple — champion detail JSONs are
 // small (~10KB) so the memory cost is fine even with all champs loaded.
 
+import { ddragonLocale } from "./itemMeta";
+
 export interface ChampionSpell {
   /** Internal Riot ID — e.g. "AatroxQ". Used to construct icon URL. */
   id: string;
@@ -33,16 +35,18 @@ const cache = new Map<string, ChampionSpellSet>();
 const inFlight = new Map<string, Promise<ChampionSpellSet | null>>();
 const subscribers = new Set<() => void>();
 
-function key(patch: string, championId: string): string {
-  return `${patch}::${championId}`;
+// Ability names in the UI language: Spanish UI shows Riot's Spanish names.
+function key(patch: string, championId: string, locale: string): string {
+  return `${patch}::${locale}::${championId}`;
 }
 
 async function fetchChampion(
   patch: string,
-  championId: string
+  championId: string,
+  locale: string
 ): Promise<ChampionSpellSet | null> {
   try {
-    const url = `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/champion/${championId}.json`;
+    const url = `https://ddragon.leagueoflegends.com/cdn/${patch}/data/${locale}/champion/${championId}.json`;
     const res = await fetch(url);
     if (!res.ok) return null;
     const json = (await res.json()) as DDragonChampionData;
@@ -85,11 +89,12 @@ export function getChampionSpells(
   patch: string,
   championId: string
 ): ChampionSpellSet | null {
-  const k = key(patch, championId);
+  const locale = ddragonLocale();
+  const k = key(patch, championId, locale);
   const cached = cache.get(k);
   if (cached) return cached;
   if (inFlight.has(k)) return null;
-  const p = fetchChampion(patch, championId).then((set) => {
+  const p = fetchChampion(patch, championId, locale).then((set) => {
     if (set) {
       cache.set(k, set);
       notifyLoaded();

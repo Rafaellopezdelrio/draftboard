@@ -26,7 +26,12 @@ interface CDragonPerk {
   name?: string;
 }
 
+import { i18n } from "../i18n";
+
 let cache: Record<number, string> | null = null;
+/** Rune names per CommunityDragon locale ("default" = English). */
+const names = new Map<string, Record<number, string>>();
+const namesLoading = new Set<string>();
 let loadPromise: Promise<void> | null = null;
 const subscribers = new Set<() => void>();
 
@@ -62,6 +67,7 @@ async function loadPerks(): Promise<void> {
         }
       }
       cache = map;
+      if (!names.has("default")) names.set("default", namesOf(list));
       notifyLoaded();
     } catch {
       // Network down or CDragon offline — leave cache null (fallback URL
@@ -97,17 +103,50 @@ export function getPerkIconUrl(id: number): string {
   return FALLBACK_URL;
 }
 
+function namesOf(list: CDragonPerk[]): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const p of list) if (typeof p.id === "number" && p.name) out[p.id] = p.name;
+  return out;
+}
+
+/** CommunityDragon folder for the UI language (Spanish or English). */
+function cdragonLocale(lang: string | undefined = i18n.language): string {
+  return lang?.startsWith("es") ? "es_es" : "default";
+}
+
+async function loadNames(locale: string): Promise<void> {
+  try {
+    const res = await fetch(PERKS_JSON_URL.replace("/global/default/", `/global/${locale}/`));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    names.set(locale, namesOf((await res.json()) as CDragonPerk[]));
+    notifyLoaded();
+  } catch {
+    namesLoading.delete(locale); // ask again on the next render
+  }
+}
+
 /**
- * Register a callback to fire once perks.json finishes loading. Used
- * by RuneIcon to force a re-render so the fallback URL gets replaced
- * with the real icon as soon as the manifest is available.
+ * Rune name in the UI language (Riot's own: "Conquistador" in Spanish),
+ * or null until that language's list has loaded; then subscribers fire.
+ */
+export function getPerkName(id: number): string | null {
+  const locale = cdragonLocale();
+  const list = names.get(locale);
+  if (list) return list[id] ?? null;
+  if (!namesLoading.has(locale)) {
+    namesLoading.add(locale);
+    void loadNames(locale);
+  }
+  return null;
+}
+
+/**
+ * Register a callback to fire when perks.json (icons) or a language's rune
+ * names finish loading. Used by RuneIcon to re-render so the fallback icon
+ * and op.gg's English name are replaced as soon as the data is there.
  */
 export function subscribeToPerkIcons(cb: () => void): () => void {
-  // If already loaded, fire immediately and skip subscription.
-  if (cache) {
-    cb();
-    return () => {};
-  }
+  if (cache) cb();
   subscribers.add(cb);
   return () => subscribers.delete(cb);
 }

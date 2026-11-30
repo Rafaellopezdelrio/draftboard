@@ -6,8 +6,10 @@
 
 import { useEffect, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { SUMMONER_SPELL_META } from "../../services/opggBuilds";
 import { getItemMeta, subscribeToItemMeta } from "../../services/itemMeta";
-import { getPerkIconUrl, subscribeToPerkIcons } from "../../services/perkIcons";
+import { getPerkIconUrl, getPerkName, subscribeToPerkIcons } from "../../services/perkIcons";
 
 /**
  * DDragon item icon by ID. Returns null for invalid IDs (0, undefined,
@@ -54,7 +56,7 @@ export function PerkIcon({ id, small = false }: { id: number; small?: boolean })
   const [, manifestLoaded] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeToPerkIcons(manifestLoaded), []);
   const size = small ? "w-5 h-5" : "w-8 h-8";
-  const fallback = t("build.perkFallback", { id });
+  const fallback = getPerkName(id) ?? t("build.perkFallback", { id });
   return (
     <img
       src={getPerkIconUrl(id)}
@@ -64,6 +66,15 @@ export function PerkIcon({ id, small = false }: { id: number; small?: boolean })
       title={fallback}
     />
   );
+}
+
+/**
+ * Summoner spell name in the UI language ("Destello" / "Flash"). Names live
+ * in i18n (simple.spell.<id>); SUMMONER_SPELL_META's are English.
+ */
+export function summonerSpellName(id: number, t: TFunction): string {
+  const meta = SUMMONER_SPELL_META[id];
+  return meta ? t(`simple.spell.${id}`, { defaultValue: meta.name }) : t("build.spellFallback", { id });
 }
 
 /**
@@ -84,7 +95,7 @@ export function SpellIcon({
   const src = meta
     ? `https://ddragon.leagueoflegends.com/cdn/${patch}/img/spell/${meta.icon}`
     : `https://raw.communitydragon.org/latest/game/data/spells/icons2d/summoner_flash.png`;
-  const fallback = meta?.name ?? t("build.spellFallback", { id });
+  const fallback = summonerSpellName(id, t);
   return (
     <img
       src={src}

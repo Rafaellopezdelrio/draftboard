@@ -11,6 +11,7 @@ import { usePrefsStore, DEFAULT_PREFS } from "../../state/prefsStore";
 import { UI_FEEDBACK_MS } from "../../config";
 import * as lcu from "../../services/lcuService";
 import { i18n } from "../../i18n";
+import enBundle from "../../i18n/locales/en.json";
 
 vi.mock("../../services/lcuService", () => ({ applySummonerSpells: vi.fn() }));
 
@@ -49,12 +50,13 @@ describe("SpellsRow — display", () => {
   it("names both spells and points their icons at DDragon", () => {
     renderRow();
     expect(screen.getByText("Hechizos de invocador")).toBeInTheDocument();
-    expect(screen.getByText("Flash + Ignite")).toBeInTheDocument();
-    expect(screen.getByAltText("Flash")).toHaveAttribute(
+    // Spanish UI → Riot's Spanish names.
+    expect(screen.getByText("Destello + Prender")).toBeInTheDocument();
+    expect(screen.getByAltText("Destello")).toHaveAttribute(
       "src",
       `https://ddragon.leagueoflegends.com/cdn/${PATCH}/img/spell/SummonerFlash.png`
     );
-    expect(screen.getByAltText("Ignite")).toHaveAttribute(
+    expect(screen.getByAltText("Prender")).toHaveAttribute(
       "src",
       `https://ddragon.leagueoflegends.com/cdn/${PATCH}/img/spell/SummonerDot.png`
     );
@@ -76,9 +78,20 @@ describe("SpellsRow — display", () => {
     expect(screen.getByText(`${(winRate * 100).toFixed(0)}% WR`).className).toContain(cls);
   });
 
-  it("falls back to 'Spell <id>' for spells missing from the meta table", () => {
+  it("names the spells in English in the English UI", async () => {
+    i18n.addResourceBundle("en", "translation", enBundle, true, true);
+    await act(async () => void (await i18n.changeLanguage("en")));
+    try {
+      renderRow();
+      expect(screen.getByText("Flash + Ignite")).toBeInTheDocument();
+    } finally {
+      await act(async () => void (await i18n.changeLanguage("es")));
+    }
+  });
+
+  it("falls back to 'Hechizo <id>' for spells missing from the meta table", () => {
     renderRow({ spell1Id: 4, spell2Id: 99 });
-    expect(screen.getByText("Flash + Spell 99")).toBeInTheDocument();
+    expect(screen.getByText("Destello + Hechizo 99")).toBeInTheDocument();
     // Unknown spell icon uses the generic CommunityDragon fallback + i18n alt.
     expect(screen.getByAltText("Hechizo 99")).toHaveAttribute(
       "src",
@@ -90,7 +103,7 @@ describe("SpellsRow — display", () => {
     renderRow({ winRate: null, pickRate: null });
     expect(screen.queryByText(/% WR/)).toBeNull();
     expect(screen.queryByText(/% PR/)).toBeNull();
-    expect(screen.getByText("Flash + Ignite")).toBeInTheDocument();
+    expect(screen.getByText("Destello + Prender")).toBeInTheDocument();
   });
 
   it("translates the reason key and prefixes an arrow only when coherence overrode op.gg", () => {
@@ -148,7 +161,7 @@ describe("SpellsRow — apply", () => {
     expect(btn.className).toContain("text-good");
     const toast = screen.getByRole("status");
     expect(toast).toHaveTextContent("Hechizos aplicados");
-    expect(toast).toHaveTextContent("Flash + Teleport");
+    expect(toast).toHaveTextContent("Destello + Teleportar");
 
     act(() => vi.advanceTimersByTime(UI_FEEDBACK_MS.appliedFlash));
     expect(screen.getByRole("button", { name: "Aplicar" })).toBeInTheDocument();
@@ -161,7 +174,7 @@ describe("SpellsRow — apply", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Spell 98 + Spell 99");
+    expect(screen.getByRole("status")).toHaveTextContent("Hechizo 98 + Hechizo 99");
   });
 
   it("shows an error toast and keeps the button idle when not in champ select", async () => {

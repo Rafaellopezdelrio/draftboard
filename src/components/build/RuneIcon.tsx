@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "../../i18n";
 import { lookupPerkId } from "../../data/runePerkIds";
-import { getPerkIconUrl, subscribeToPerkIcons } from "../../services/perkIcons";
+import { getPerkIconUrl, getPerkName, subscribeToPerkIcons } from "../../services/perkIcons";
 
 /** op.gg ships tree names in English; these are the canonical keys under
  *  the `runeTrees` i18n namespace (localized per uiLocale). */
@@ -77,11 +77,13 @@ export function RuneIcon({ name, keystone = false, small = false }: Props) {
   }
 
   const src = getPerkIconUrl(perkId);
+  // op.gg names runes in English; show Riot's name in the UI language.
+  const label = getPerkName(perkId) ?? name;
   return (
-    <span className="relative inline-block group/rune" aria-label={name}>
+    <span className="relative inline-block group/rune" aria-label={label}>
       <img
         src={src}
-        alt={name}
+        alt={label}
         className={`${size} rounded ${keystone ? "ring-2 ring-accent/70 shadow-[0_0_8px_rgba(78,205,196,0.45)] bg-black/40 p-0.5" : "ring-1 ring-border-subtle bg-black/30"}`}
         onError={(e) => {
           const img = e.currentTarget;
@@ -93,7 +95,7 @@ export function RuneIcon({ name, keystone = false, small = false }: Props) {
         role="tooltip"
         className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-7 px-1.5 py-0.5 rounded bg-bg-elev/95 border border-border-subtle text-[10px] text-white whitespace-nowrap opacity-0 group-hover/rune:opacity-100 transition-opacity z-30 shadow-md"
       >
-        {name}
+        {label}
       </span>
     </span>
   );

@@ -42,6 +42,7 @@ vi.mock("../services/lcuService", () => ({ applyRunesResult: vi.fn() }));
 // Perk icon URLs come from CommunityDragon's manifest (network) — stub it.
 vi.mock("../services/perkIcons", () => ({
   getPerkIconUrl: (id: number) => `perk-icon/${id}.png`,
+  getPerkName: () => null,
   subscribeToPerkIcons: () => () => {},
 }));
 vi.mock("../engine/inGameAdapter", () => ({ suggestInGameAdaptations: vi.fn() }));

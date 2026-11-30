@@ -40,6 +40,7 @@ vi.mock("../../services/itemMeta", () => ({
 }));
 vi.mock("../../services/perkIcons", () => ({
   getPerkIconUrl: (id: number) => `perk-${id}.png`,
+  getPerkName: () => null,
   subscribeToPerkIcons: () => () => {},
 }));
 vi.mock("../../services/championSpells", () => ({
@@ -250,7 +251,7 @@ describe("OpggBuildSection — full payload", () => {
 
   it("keeps op.gg's spells when coherent and shows their pick/win rate", async () => {
     renderSection();
-    expect(screen.getByText("Flash + Heal")).toBeInTheDocument();
+    expect(screen.getByText("Destello + Curar")).toBeInTheDocument();
     expect(screen.getByText(i18n.t("build.spellReason.botStandard"))).toBeInTheDocument();
     expect(screen.getByText("53% WR")).toBeInTheDocument();
     expect(screen.getByText("80% PR")).toBeInTheDocument();
@@ -261,7 +262,7 @@ describe("OpggBuildSection — full payload", () => {
   // another pair (jungle → Flash+Smite) they must not be shown under it.
   it("hides op.gg's pick/win rate when coherence shows a different pair", async () => {
     renderSection({ role: "JUNGLE" });
-    expect(screen.getByText("Flash + Smite")).toBeInTheDocument();
+    expect(screen.getByText("Destello + Aplastar")).toBeInTheDocument();
     expect(screen.queryByText("53% WR")).toBeNull();
     expect(screen.queryByText("80% PR")).toBeNull();
     await act(async () => {});
@@ -373,7 +374,7 @@ describe("OpggBuildSection — sparse payloads", () => {
     expect(screen.queryByText("Adaptaciones vs comp enemiga")).toBeNull();
 
     // Spells still render: jungle coherence forces Flash + Smite.
-    expect(screen.getByText("Flash + Smite")).toBeInTheDocument();
+    expect(screen.getByText("Destello + Aplastar")).toBeInTheDocument();
     expect(
       screen.getByText(`↳ ${i18n.t("build.spellReason.jungleSmite")}`)
     ).toBeInTheDocument();

@@ -15,7 +15,7 @@ import { UI_FEEDBACK_MS } from "../../config";
 import { SUMMONER_SPELL_META } from "../../services/opggBuilds";
 import { usePrefsStore } from "../../state/prefsStore";
 import { useToast } from "../ui/ToastContainer";
-import { SpellIcon } from "./icons";
+import { SpellIcon, summonerSpellName } from "./icons";
 
 interface Props {
   spell1Id: number;
@@ -47,6 +47,7 @@ export function SpellsRow({
   const [applied, setApplied] = useState(false);
   const meta1 = SUMMONER_SPELL_META[spell1Id];
   const meta2 = SUMMONER_SPELL_META[spell2Id];
+  const pair = `${summonerSpellName(spell1Id, t)} + ${summonerSpellName(spell2Id, t)}`;
   const wr = winRate ?? null;
   const wrColor =
     wr === null ? "" : wr >= 0.52 ? "text-good" : wr >= 0.49 ? "text-white/65" : "text-bad/80";
@@ -62,9 +63,7 @@ export function SpellsRow({
     pushToast({
       type: ok ? "success" : "error",
       title: ok ? t("build.spellsApplied") : t("build.spellsApplyError"),
-      detail: ok
-        ? `${meta1?.name ?? `Spell ${spell1Id}`} + ${meta2?.name ?? `Spell ${spell2Id}`}`
-        : t("build.spellsNotInChampSelect"),
+      detail: ok ? pair : t("build.spellsNotInChampSelect"),
       durationMs: 2500,
     });
   };
@@ -92,7 +91,7 @@ export function SpellsRow({
         <SpellIcon id={spell1Id} meta={meta1} patch={patch} />
         <SpellIcon id={spell2Id} meta={meta2} patch={patch} />
         <span className="text-xs text-white/70 flex-1">
-          {meta1?.name ?? `Spell ${spell1Id}`} + {meta2?.name ?? `Spell ${spell2Id}`}
+          {pair}
         </span>
         {showButton && (
           <button
