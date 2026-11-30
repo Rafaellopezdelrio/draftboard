@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.12] — 2026-11-30
+
 ### Fixed
 - The window coming up at champ select (0.6.11) relied on a page timer,
   which Windows slows to about once a minute while the window is hidden:

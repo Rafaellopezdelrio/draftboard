@@ -18,6 +18,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.12",
+    date: "2026-11-30",
+    highlights: [
+      "🪟 La ventana sale al momento al empezar la selección aunque lleve horas escondida (antes podía tardar hasta un minuto)",
+    ],
+    highlightsEn: [
+      "🪟 The window comes up right away when champ select starts, even after hours hidden (it could take up to a minute before)",
+    ],
+  },
+  {
     version: "0.6.11",
     date: "2026-11-30",
     highlights: [
