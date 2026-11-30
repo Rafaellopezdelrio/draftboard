@@ -1043,6 +1043,14 @@
       "needKey": "You need an API key ({{provider}}) in Prefs. Groq is free.",
       "generating": "Generating pro guide...",
       "regenerate": "regenerate"
+    },
+    "tag": {
+      "Assassin": "Assassin",
+      "Fighter": "Fighter",
+      "Mage": "Mage",
+      "Marksman": "Marksman",
+      "Support": "Support",
+      "Tank": "Tank"
     }
   },
   "metaSync": {

@@ -179,13 +179,13 @@ describe("ChampionGuideView — shell", () => {
     expect(fetchChampionDetail).toHaveBeenCalledWith("16.10.1", "MissFortune");
     await act(async () => resolve(DETAIL));
     expect(screen.queryByText("Cargando guía...")).not.toBeInTheDocument();
-    expect(screen.getByText("Stats Riot")).toBeInTheDocument();
+    expect(screen.getByText("Estadísticas de Riot")).toBeInTheDocument();
   });
 
   it("renders the hero header with at most 3 of this champion's meta tiers", async () => {
     await renderGuide();
     expect(screen.getByRole("dialog", { name: "Aatrox" })).toBeInTheDocument();
-    expect(screen.getByText("title of Aatrox")).toBeInTheDocument();
+    expect(screen.getByText("la Espada de los Oscuros")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Aatrox" })).toHaveAttribute(
       "src",
       "https://cdn.test/icon/Aatrox.png"
@@ -196,7 +196,7 @@ describe("ChampionGuideView — shell", () => {
 
   it("closes on Escape and backdrop click, not on clicks inside the modal", async () => {
     const { onClose } = await renderGuide();
-    fireEvent.click(screen.getByText("title of Aatrox"));
+    fireEvent.click(screen.getByText("la Espada de los Oscuros"));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -208,29 +208,29 @@ describe("ChampionGuideView — shell", () => {
 describe("ChampionGuideView — role selector", () => {
   it("starts on the first role, only enables available roles and feeds the Build tab", async () => {
     await renderGuide();
-    expect(roleButton("TOP")).toHaveClass("bg-accent/20");
-    expect(roleButton("JUNGLE")).toBeEnabled();
-    expect(roleButton("MIDDLE")).toBeDisabled();
-    expect(roleButton("MIDDLE")).toHaveClass("line-through");
+    expect(roleButton("Arriba")).toHaveClass("bg-accent/20");
+    expect(roleButton("Jungla")).toBeEnabled();
+    expect(roleButton("Medio")).toBeDisabled();
+    expect(roleButton("Medio")).toHaveClass("line-through");
 
-    openTab("Build & runas");
+    openTab("Build y runas");
     expect(screen.getByTestId("build-panel")).toHaveTextContent("266|TOP|0");
 
-    fireEvent.click(roleButton("JUNGLE"));
-    expect(roleButton("JUNGLE")).toHaveClass("bg-accent/20");
-    expect(roleButton("TOP")).not.toHaveClass("bg-accent/20");
+    fireEvent.click(roleButton("Jungla"));
+    expect(roleButton("Jungla")).toHaveClass("bg-accent/20");
+    expect(roleButton("Arriba")).not.toHaveClass("bg-accent/20");
     expect(screen.getByTestId("build-panel")).toHaveTextContent("266|JUNGLE|0");
 
-    fireEvent.click(roleButton("MIDDLE"));
+    fireEvent.click(roleButton("Medio"));
     expect(screen.getByTestId("build-panel")).toHaveTextContent("266|JUNGLE|0");
   });
 
   it("defaults to MIDDLE for a champion without listed roles", async () => {
     await renderGuide("99");
     // Every role button is disabled, yet MIDDLE is the active selection.
-    expect(roleButton("MIDDLE")).toBeDisabled();
-    expect(roleButton("MIDDLE")).toHaveClass("bg-accent/20");
-    openTab("Build & runas");
+    expect(roleButton("Medio")).toBeDisabled();
+    expect(roleButton("Medio")).toHaveClass("bg-accent/20");
+    openTab("Build y runas");
     expect(screen.getByTestId("build-panel")).toHaveTextContent("99|MIDDLE|0");
   });
 });
@@ -238,8 +238,8 @@ describe("ChampionGuideView — role selector", () => {
 describe("ChampionGuideView — overview & abilities", () => {
   it("overview shows db tags, 0-10 Riot stats as bars, and the lore", async () => {
     await renderGuide();
-    expect(screen.getByText("Fighter")).toBeInTheDocument();
-    expect(screen.getByText("Tank")).toBeInTheDocument();
+    expect(screen.getByText("Luchador")).toBeInTheDocument();
+    expect(screen.getByText("Tanque")).toBeInTheDocument();
     const attack = screen.getByText("Ataque").parentElement!;
     expect(within(attack).getByText("8/10")).toBeInTheDocument();
     const attackBar = attack.nextElementSibling!.firstElementChild as HTMLElement;
@@ -248,22 +248,22 @@ describe("ChampionGuideView — overview & abilities", () => {
     expect(within(screen.getByText("Defensa").parentElement!).getByText("4/10")).toBeInTheDocument();
     expect(within(screen.getByText("Magia").parentElement!).getByText("3/10")).toBeInTheDocument();
     expect(within(screen.getByText("Dificultad").parentElement!).getByText("4/10")).toBeInTheDocument();
-    expect(screen.getByText("Lore")).toBeInTheDocument();
+    expect(screen.getByText("Historia")).toBeInTheDocument();
     expect(screen.getByText("Antaño fue un honorable defensor de Shurima.")).toBeInTheDocument();
   });
 
   it("omits the lore panel when the detail has no lore", async () => {
     vi.mocked(fetchChampionDetail).mockResolvedValue({ ...DETAIL, lore: "" });
     await renderGuide();
-    expect(screen.getByText("Stats Riot")).toBeInTheDocument();
-    expect(screen.queryByText("Lore")).not.toBeInTheDocument();
+    expect(screen.getByText("Estadísticas de Riot")).toBeInTheDocument();
+    expect(screen.queryByText("Historia")).not.toBeInTheDocument();
   });
 
   it("renders no overview/abilities body when the detail could not be fetched", async () => {
     vi.mocked(fetchChampionDetail).mockResolvedValue(null);
     await renderGuide();
     expect(screen.queryByText("Cargando guía...")).not.toBeInTheDocument();
-    expect(screen.queryByText("Stats Riot")).not.toBeInTheDocument();
+    expect(screen.queryByText("Estadísticas de Riot")).not.toBeInTheDocument();
     openTab("Habilidades");
     expect(screen.queryByText("Espada Oscura")).not.toBeInTheDocument();
   });
@@ -318,9 +318,9 @@ describe("ChampionGuideView — overview & abilities", () => {
 describe("ChampionGuideView — tips tab", () => {
   it("shows generic tips plus the curated 'when facing' tips in the UI locale", async () => {
     await renderGuide();
-    openTab("Tips");
-    expect(screen.getByText("Tips para jugarlo bien")).toBeInTheDocument();
-    expect(screen.getByText("Aprende sus combos básicos en práctica antes de SoloQ")).toBeInTheDocument();
+    openTab("Consejos");
+    expect(screen.getByText("Consejos para jugarlo bien")).toBeInTheDocument();
+    expect(screen.getByText("Aprende sus combos básicos en una partida de práctica antes de ir a clasificatoria")).toBeInTheDocument();
     expect(screen.getByText("Cuando lo enfrentas")).toBeInTheDocument();
     expect(screen.getByText(/Mortal Reminder o Executioner's contra su healing/)).toBeInTheDocument();
   });
@@ -328,22 +328,22 @@ describe("ChampionGuideView — tips tab", () => {
   it("switches the curated tips to English when the UI locale is en", async () => {
     setPrefs({ uiLocale: "en" });
     await renderGuide();
-    openTab("Tips");
+    openTab("Consejos");
     expect(screen.getByText(/stand at the edge to dodge the knock-up/)).toBeInTheDocument();
     expect(screen.queryByText(/pisa el borde/)).not.toBeInTheDocument();
   });
 
   it("hides the 'when facing' panel for a champion without curated tips", async () => {
     await renderGuide("99");
-    openTab("Tips");
-    expect(screen.getByText("Tips para jugarlo bien")).toBeInTheDocument();
+    openTab("Consejos");
+    expect(screen.getByText("Consejos para jugarlo bien")).toBeInTheDocument();
     expect(screen.queryByText("Cuando lo enfrentas")).not.toBeInTheDocument();
   });
 
   // Curated tips are keyed by DDragon id ("MissFortune"), not display name.
   it("shows curated tips for a champion whose display name differs from its id", async () => {
     await renderGuide("21");
-    openTab("Tips");
+    openTab("Consejos");
     expect(screen.getByText("Cuando lo enfrentas")).toBeInTheDocument();
     expect(screen.getByText(/Esquiva su double-up \(Q\)/)).toBeInTheDocument();
   });
@@ -353,26 +353,26 @@ describe("ChampionGuideView — AI guide tab", () => {
   it("without a provider key: disabled generate button and a provider-specific hint", async () => {
     setPrefs({ riotProxyUrl: "" });
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
     // Cache lookup uses the numeric champion key, plus role and language.
     expect(getCachedGuide).toHaveBeenCalledWith(266, "16.10.1", "TOP", "es");
-    expect(screen.getByText("Guía AI · TOP · 26.10")).toBeInTheDocument();
-    expect(screen.getByText(/Genera una guía AI para Aatrox en TOP/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generar guía AI" })).toBeDisabled();
-    expect(screen.getByText("Necesitas API key (groq) en Prefs. Groq es gratis.")).toBeInTheDocument();
-    expect(screen.queryByText("cacheado")).not.toBeInTheDocument();
+    expect(screen.getByText("Guía IA · Arriba · 26.10")).toBeInTheDocument();
+    expect(screen.getByText(/Genera una guía con IA para Aatrox en Arriba/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generar guía con IA" })).toBeDisabled();
+    expect(screen.getByText("Necesitas la clave de groq en Ajustes. Groq es gratis.")).toBeInTheDocument();
+    expect(screen.queryByText("guardada")).not.toBeInTheDocument();
   });
 
   it("groq without a key generates through the proxy (default user)", async () => {
     setPrefs({ groqApiKey: "", riotProxyUrl: "https://proxy.test" });
     vi.mocked(generateChampionGuide).mockResolvedValue("Texto vía proxy");
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
     expect(screen.queryByText(/Necesitas API key/)).not.toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Generar guía AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Generar guía con IA" }));
     });
     expect(generateChampionGuide).toHaveBeenCalledWith(
       expect.objectContaining({ provider: "groq", apiKey: "" })
@@ -386,16 +386,16 @@ describe("ChampionGuideView — AI guide tab", () => {
       role === "TOP" ? { championId: 266, patch, guideText: "Guía de top", generatedTsMs: 0 } : null
     );
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
     expect(screen.getByText("Guía de top")).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(roleButton("JUNGLE"));
+      fireEvent.click(roleButton("Jungla"));
     });
     expect(getCachedGuide).toHaveBeenLastCalledWith(266, "16.10.1", "JUNGLE", "es");
     expect(screen.queryByText("Guía de top")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generar guía AI" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generar guía con IA" })).toBeInTheDocument();
 
     await act(async () => {
       setPrefs({ groqApiKey: "gsk-test", aiCoachLanguage: "en" });
@@ -408,19 +408,19 @@ describe("ChampionGuideView — AI guide tab", () => {
     let resolve!: (s: string) => void;
     vi.mocked(generateChampionGuide).mockReturnValueOnce(new Promise((r) => (resolve = r)));
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Generar guía AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Generar guía con IA" }));
     });
     await act(async () => {
-      fireEvent.click(roleButton("JUNGLE"));
+      fireEvent.click(roleButton("Jungla"));
     });
     await act(async () => {
       resolve("Guía de top tardía");
     });
     expect(screen.queryByText("Guía de top tardía")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generar guía AI" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generar guía con IA" })).toBeInTheDocument();
   });
 
   it("renders a cached guide immediately with the cached badge", async () => {
@@ -431,13 +431,13 @@ describe("ChampionGuideView — AI guide tab", () => {
       generatedTsMs: 0,
     });
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
-    expect(screen.getByText("cacheado")).toBeInTheDocument();
+    expect(screen.getByText("guardada")).toBeInTheDocument();
     expect(screen.getByText("Win condition")).toBeInTheDocument();
     expect(screen.getByText("sustain").tagName).toBe("STRONG");
-    expect(screen.queryByRole("button", { name: "Generar guía AI" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "regenerar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generar guía con IA" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "volver a generar" })).toBeInTheDocument();
   });
 
   it("generates with the selected role/language, shows progress, then allows a forced regenerate", async () => {
@@ -445,11 +445,11 @@ describe("ChampionGuideView — AI guide tab", () => {
     let resolve!: (s: string) => void;
     vi.mocked(generateChampionGuide).mockReturnValueOnce(new Promise((r) => (resolve = r)));
     await renderGuide();
-    fireEvent.click(roleButton("JUNGLE"));
-    openTab("Guía AI");
+    fireEvent.click(roleButton("Jungla"));
+    openTab("Guía IA");
     await act(async () => {});
 
-    const gen = screen.getByRole("button", { name: "Generar guía AI" });
+    const gen = screen.getByRole("button", { name: "Generar guía con IA" });
     expect(gen).toBeEnabled();
     expect(screen.queryByText(/Necesitas API key/)).not.toBeInTheDocument();
     await act(async () => {
@@ -467,16 +467,16 @@ describe("ChampionGuideView — AI guide tab", () => {
       // Today's shop, in the guide's language.
       itemNames: ["Sundered Sky"],
     });
-    expect(screen.getByText("Generando guía profesional...")).toBeInTheDocument();
+    expect(screen.getByText("Generando la guía...")).toBeInTheDocument();
 
     await act(async () => resolve("Primer texto"));
-    expect(screen.queryByText("Generando guía profesional...")).not.toBeInTheDocument();
+    expect(screen.queryByText("Generando la guía...")).not.toBeInTheDocument();
     expect(screen.getByText("Primer texto")).toBeInTheDocument();
-    expect(screen.getByText("cacheado")).toBeInTheDocument();
+    expect(screen.getByText("guardada")).toBeInTheDocument();
 
     vi.mocked(generateChampionGuide).mockResolvedValueOnce("Segundo texto");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "regenerar" }));
+      fireEvent.click(screen.getByRole("button", { name: "volver a generar" }));
     });
     expect(generateChampionGuide).toHaveBeenLastCalledWith(expect.objectContaining({ force: true }));
     expect(screen.getByText("Segundo texto")).toBeInTheDocument();
@@ -489,9 +489,9 @@ describe("ChampionGuideView — AI guide tab", () => {
     setPrefs({ aiProvider: provider, groqApiKey: "groq-should-not-be-used", ...keys });
     vi.mocked(generateChampionGuide).mockResolvedValue("ok");
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Generar guía AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Generar guía con IA" }));
     });
     expect(generateChampionGuide).toHaveBeenCalledWith(
       expect.objectContaining({ provider, apiKey: expected })
@@ -502,13 +502,13 @@ describe("ChampionGuideView — AI guide tab", () => {
     setPrefs({ groqApiKey: "gsk-test" });
     vi.mocked(generateChampionGuide).mockRejectedValue(new Error("rate limited"));
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Generar guía AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Generar guía con IA" }));
     });
     expect(screen.getByText("Error: rate limited")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generar guía AI" })).toBeEnabled();
-    expect(screen.queryByText("cacheado")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generar guía con IA" })).toBeEnabled();
+    expect(screen.queryByText("guardada")).not.toBeInTheDocument();
   });
 
   it("renders the markdown subset: headings, paragraphs, lists, bold and italics", async () => {
@@ -531,7 +531,7 @@ describe("ChampionGuideView — AI guide tab", () => {
       generatedTsMs: 0,
     });
     await renderGuide();
-    openTab("Guía AI");
+    openTab("Guía IA");
     await act(async () => {});
 
     expect(screen.getByText("Win condition")).toHaveClass("text-accent");

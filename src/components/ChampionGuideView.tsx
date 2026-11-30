@@ -109,7 +109,8 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
                 {champ.name}
               </h2>
               <p className="text-sm text-white/70 italic mt-1">
-                {champ.title}
+                {/* detail comes in the UI language; champ (en_US list) is the fallback */}
+                {detail?.title ?? champ.title}
               </p>
             </div>
             <div className="flex flex-col gap-1">
@@ -118,7 +119,7 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
                   key={m.role}
                   className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest"
                 >
-                  <span className="text-white/60">{m.role}</span>
+                  <span className="text-white/60">{t(`simpleLive.lane.${m.role}`, { defaultValue: m.role })}</span>
                   <TierBadge tier={m.tier} size="sm" />
                 </div>
               ))}
@@ -149,7 +150,7 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
                           : "text-white/15 cursor-not-allowed line-through"
                     }`}
                   >
-                    {r}
+                    {t(`simpleLive.lane.${r}`)}
                   </button>
                 );
               })}
@@ -229,12 +230,12 @@ function OverviewTab({
       <Panel padding="sm">
         <div className="space-y-2">
           <div className="flex flex-wrap gap-1">
-            {champ.tags.map((t) => (
+            {champ.tags.map((tag) => (
               <span
-                key={t}
+                key={tag}
                 className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-bg-card ring-1 ring-border-subtle text-white/65"
               >
-                {t}
+                {t(`championGuide.tag.${tag}`, { defaultValue: tag })}
               </span>
             ))}
           </div>
@@ -511,7 +512,7 @@ function AiGuideTab({
         <div className="flex items-center gap-2">
           <Bot className="w-3.5 h-3.5 text-accent" />
           <p className="text-[10px] uppercase tracking-widest text-accent font-semibold">
-            {t("championGuide.ai.title", { role, patch: displayPatch(patch) })}
+            {t("championGuide.ai.title", { role: t(`simpleLive.lane.${role}`), patch: displayPatch(patch) })}
           </p>
         </div>
         {cached && (
@@ -524,7 +525,7 @@ function AiGuideTab({
       {!text && !loading && (
         <>
           <p className="text-xs text-white/65 mb-2">
-            {t("championGuide.ai.description", { name: championName, role })}
+            {t("championGuide.ai.description", { name: championName, role: t(`simpleLive.lane.${role}`) })}
           </p>
           <button
             onClick={() => generate(false)}

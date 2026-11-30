@@ -1013,36 +1013,44 @@
     "defense": "Defensa",
     "magic": "Magia",
     "difficulty": "Dificultad",
-    "tipsHeader": "Tips para jugarlo bien",
-    "tipLearn": "Aprende sus combos básicos en práctica antes de SoloQ",
-    "tipSpike": "Identifica el power spike (revisa tab Resumen)",
-    "tipBuild": "Mira las builds por rol en tab Build & runas",
+    "tipsHeader": "Consejos para jugarlo bien",
+    "tipLearn": "Aprende sus combos básicos en una partida de práctica antes de ir a clasificatoria",
+    "tipSpike": "Mira cuándo es fuerte (pestaña Resumen)",
+    "tipBuild": "Mira las builds por rol en la pestaña Build y runas",
     "whenFacing": "Cuando lo enfrentas",
     "role": "Rol",
     "loadingGuide": "Cargando guía...",
-    "statsRiot": "Stats Riot",
-    "lore": "Lore",
+    "statsRiot": "Estadísticas de Riot",
+    "lore": "Historia",
     "tabs": {
       "overview": "Resumen",
       "abilities": "Habilidades",
-      "build": "Build & runas",
-      "tips": "Tips",
-      "ai": "Guía AI"
+      "build": "Build y runas",
+      "tips": "Consejos",
+      "ai": "Guía IA"
     },
     "abil": {
-      "cd": "CD:",
+      "cd": "Enfriamiento:",
       "cost": "Coste:",
       "range": "Rango:"
     },
     "ai": {
-      "configureKey": "Configura API key ({{provider}}) en Prefs",
-      "title": "Guía AI · {{role}} · {{patch}}",
-      "cached": "cacheado",
-      "description": "Genera una guía AI para {{name}} en {{role}} adaptada al parche actual. Se cachea: la próxima vez será instantánea.",
-      "generate": "Generar guía AI",
-      "needKey": "Necesitas API key ({{provider}}) en Prefs. Groq es gratis.",
-      "generating": "Generando guía profesional...",
-      "regenerate": "regenerar"
+      "configureKey": "Pon la clave de {{provider}} en Ajustes",
+      "title": "Guía IA · {{role}} · {{patch}}",
+      "cached": "guardada",
+      "description": "Genera una guía con IA para {{name}} en {{role}} según el parche actual. Se guarda: la próxima vez sale al instante.",
+      "generate": "Generar guía con IA",
+      "needKey": "Necesitas la clave de {{provider}} en Ajustes. Groq es gratis.",
+      "generating": "Generando la guía...",
+      "regenerate": "volver a generar"
+    },
+    "tag": {
+      "Assassin": "Asesino",
+      "Fighter": "Luchador",
+      "Mage": "Mago",
+      "Marksman": "Tirador",
+      "Support": "Apoyo",
+      "Tank": "Tanque"
     }
   },
   "metaSync": {
