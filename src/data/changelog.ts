@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.14",
+    date: "2026-11-30",
+    highlights: [
+      "🧭 Pantallas más ordenadas: arriba ves si estás en Inicio, Selección o En partida",
+      "🎯 Selección: equipos a la izquierda (toca a tu rival de línea), qué elegir en el centro, bans y probabilidad de ganar a la derecha",
+      "🐉 En partida: lo que hay que hacer ahora en grande y al lado todos los objetivos (dragón o Ancestral, larvas, Heraldo y Barón)",
+      "📂 Lo demás (plan de partida, build contra tu rival) queda plegado en \"Más detalle\"",
+    ],
+    highlightsEn: [
+      "🧭 Tidier screens: the top bar shows whether you are at Home, Champ select or In game",
+      "🎯 Champ select: teams on the left (tap your lane opponent), what to pick in the middle, bans and win chance on the right",
+      "🐉 In game: what to do now in big letters, with every objective next to it (dragon or Elder, Voidgrubs, Herald and Baron)",
+      "📂 The rest (game plan, build vs your lane opponent) folds into \"More detail\"",
+    ],
+  },
+  {
     version: "0.6.13",
     date: "2026-11-30",
     highlights: [

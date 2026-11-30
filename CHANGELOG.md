@@ -6,6 +6,20 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.14] — 2026-11-30
+
+### Changed
+- Ordered simple screens (Rafael picked designs 2 and 3, 30/11): a moment bar
+  (Home / Champ select / In game) on top. Champ select: teams (tap your lane
+  opponent) | pick | bans + win chance, then the prepare card once you have
+  a champion; the team mode card sits under the bar; the game plan folds
+  into "More detail". In game: Right now + Objectives card, then Next up /
+  Watch out / Lanes; the matchup build folds into "More detail".
+
+### Fixed
+- The simple in-game screen shows every objective (dragon or Elder, Voidgrubs,
+  Herald, Baron), not only dragon and Baron.
+
 ## [0.6.13] — 2026-11-30
 
 ### Fixed
