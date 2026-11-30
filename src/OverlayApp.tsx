@@ -7,17 +7,15 @@
 // Shares the data-fetching hook (useLiveGame) with the main panel — same
 // numbers, same source.
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Activity,
-  Crown,
-  GripHorizontal,
-  Sparkles,
-  Sword,
-  Timer,
-  X,
-} from "lucide-react";
+import { Activity, GripHorizontal, Sword, X } from "lucide-react";
+import { ObjectivesBar } from "./components/overlay/ObjectivesBar";
+import { BuildPathCard } from "./components/overlay/BuildPathCard";
+import { fetchLatestPatch } from "./services/dataDragon";
+import { setRiotProxyUrl } from "./services/riotApi";
+import { validateProxyUrl } from "./services/inputValidation";
+import { usePrefsStore } from "./state/prefsStore";
 import { useLiveGame, useLiveGameTime } from "./hooks/useLiveGame";
 import {
   assertOverlayTopmost,
@@ -134,6 +132,24 @@ export function OverlayApp() {
         : null,
     [snapshot]
   );
+
+  // The overlay is its own window: it needs the proxy (op.gg build) and the
+  // Data Dragon patch (item recipes, icons) for the build path card.
+  const proxyPref = usePrefsStore((s) => s.prefs.riotProxyUrl);
+  useEffect(() => {
+    let url: string | null = null;
+    try {
+      url = validateProxyUrl(proxyPref) || null;
+    } catch {
+      url = null;
+    }
+    setRiotProxyUrl(url);
+  }, [proxyPref]);
+  const [patch, setPatch] = useState<string | null>(null);
+  useEffect(() => {
+    if (!inGame || patch) return;
+    fetchLatestPatch().then(setPatch).catch(() => {});
+  }, [inGame, patch]);
 
   if (!inGame || !snapshot) {
     // No active game → render NOTHING visible. The Tauri window itself
@@ -318,24 +334,27 @@ export function OverlayApp() {
           </div>
         )}
 
-        {/* Objective timers */}
-        {timers && (timers.nextDragonAt !== null || timers.nextBaronAt !== null) && (
-          <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
-            {timers.nextDragonAt !== null && (
-              <ObjectiveRow
-                icon={<Sparkles className="w-2.5 h-2.5 text-orange-300" />}
-                label={t("liveGame.dragon")}
-                etaSec={timers.nextDragonAt - gameTime}
-              />
-            )}
-            {timers.nextBaronAt !== null && (
-              <ObjectiveRow
-                icon={<Crown className="w-2.5 h-2.5 text-purple-300" />}
-                label={t("liveGame.baron")}
-                etaSec={timers.nextBaronAt - gameTime}
-              />
-            )}
-          </div>
+        {/* Objectives: countdowns + soul race, in one compact bar. */}
+        {timers && snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP && (
+          <ObjectivesBar
+            timers={timers}
+            gameTime={gameTime}
+            dragons={{
+              mine: control.dragonsByTeam[myTeam],
+              theirs: control.dragonsByTeam[enemyTeam],
+            }}
+          />
+        )}
+
+        {/* What to buy next: the build's next item, its parts, what the gold buys. */}
+        {snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP && (
+          <BuildPathCard
+            patch={patch}
+            championDdId={myRecord?.rawChampionName?.split("_").pop() ?? null}
+            position={myRecord?.position}
+            owned={(myRecord?.items ?? []).map((it) => it.itemID)}
+            gold={me?.currentGold ?? 0}
+          />
         )}
 
         {/* Teams at-a-glance: ally + enemy rows with champ + lvl + KDA */}
@@ -389,36 +408,6 @@ function Stat({
   );
 }
 
-function ObjectiveRow({
-  icon,
-  label,
-  etaSec,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  etaSec: number;
-}) {
-  const ready = etaSec <= 0;
-  return (
-    <div className="flex items-center justify-between text-[10px]">
-      <div className="flex items-center gap-1.5">
-        {icon}
-        <span className="text-white/65">{label}</span>
-      </div>
-      {ready ? (
-        <span className="text-accent-soft font-semibold uppercase text-[9px]">
-          spawn
-        </span>
-      ) : (
-        <span className="flex items-center gap-0.5 tabular-nums text-white/55">
-          <Timer className="w-2 h-2" />
-          {formatTime(etaSec)}
-        </span>
-      )}
-    </div>
-  );
-}
-
 /**
  * Single player row inside the team list. Compact: champion name +
  * level + KDA, color-coded by team. Sword glyph indicates the player
@@ -439,7 +428,7 @@ function PlayerLine({
         {isCarrying && (
           <Sword
             className={`w-2 h-2 shrink-0 ${
-              enemy ? "text-red-300" : "text-blue-300"
+              enemy ? "text-bad" : "text-good"
             }`}
           />
         )}

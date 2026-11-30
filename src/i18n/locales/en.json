@@ -1521,7 +1521,11 @@
     "yourTeam": "Your team",
     "enemyTeam": "Enemy team",
     "allies": "Allies",
-    "enemies": "Enemies"
+    "enemies": "Enemies",
+    "buyNow": "Buy now",
+    "toGo": "{{gold}} to go",
+    "canBuy": "You can buy it now",
+    "soulRace": "Drakes: your team {{mine}}, enemy {{theirs}}"
   },
   "tray": {
     "show": "Show",

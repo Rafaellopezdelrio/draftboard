@@ -15,6 +15,7 @@ interface DDragonItem {
   gold?: { total: number; purchasable?: boolean };
   maps?: Record<string, boolean>;
   into?: string[];
+  from?: string[];
   tags?: string[];
 }
 
@@ -36,6 +37,8 @@ export interface ItemMeta {
   /** Final item: builds into nothing (legendaries, boots, starters…). */
   finished: boolean;
   tags: string[];
+  /** Direct components (Data Dragon `from`), in recipe order. */
+  from: number[];
 }
 
 type DDragonLocale = "es_ES" | "en_US";
@@ -70,6 +73,7 @@ function toMeta(id: number, item: DDragonItem): ItemMeta {
     onRift: id < 10000 && item.gold?.purchasable === true && item.maps?.["11"] === true,
     finished: !item.into || item.into.length === 0,
     tags: item.tags ?? [],
+    from: (item.from ?? []).map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n)),
   };
 }
 

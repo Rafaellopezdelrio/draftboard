@@ -1521,7 +1521,11 @@
     "yourTeam": "Tu equipo",
     "enemyTeam": "Equipo enemigo",
     "allies": "Aliados",
-    "enemies": "Enemigos"
+    "enemies": "Enemigos",
+    "buyNow": "Comprar ya",
+    "toGo": "faltan {{gold}}",
+    "canBuy": "Ya puedes comprarlo",
+    "soulRace": "Dragones: tu equipo {{mine}}, rival {{theirs}}"
   },
   "tray": {
     "show": "Mostrar",

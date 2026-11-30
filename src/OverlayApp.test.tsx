@@ -222,7 +222,7 @@ describe("OverlayApp", () => {
     expect(screen.queryByText("Enemigos")).toBeNull();
   });
 
-  it("shows objective countdowns and flags a due Baron as spawn", () => {
+  it("shows objective countdowns and flags a due Baron as up", () => {
     setGame({
       gameTime: 1900,
       players: [mkPlayer({ summonerName: "Me#EUW" })],
@@ -233,15 +233,15 @@ describe("OverlayApp", () => {
     });
     render(<OverlayApp />);
     // Dragon 1700 + 300 = 2000 -> 100s left. Baron 1500 + 360 = 1860 <= 1900.
-    expect(within(rowOf("Dragón")).getByText("1:40")).toBeInTheDocument();
-    expect(within(rowOf("Barón")).getByText("spawn")).toBeInTheDocument();
+    expect(screen.getByTitle("Dragón")).toHaveTextContent("1:40");
+    expect(screen.getByTitle("Barón")).toHaveTextContent("¡Ya!");
   });
 
   it("keeps an alive dragon on screen and hides Baron before 17:00", () => {
     setGame({ gameTime: 725, players: [mkPlayer({ summonerName: "Me#EUW" })] });
     render(<OverlayApp />);
-    expect(screen.getByText("Dragón")).toBeInTheDocument();
-    expect(screen.queryByText("Barón")).toBeNull();
+    expect(screen.getByTitle("Dragón")).toBeInTheDocument();
+    expect(screen.queryByTitle("Barón")).toBeNull();
   });
 
   it("lists live coach prompts colored by severity", () => {
