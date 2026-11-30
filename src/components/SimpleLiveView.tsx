@@ -206,8 +206,18 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
   );
   const countdown = (at: number | null | undefined) =>
     at == null ? null : at - gameTime <= 0 ? t("simpleLive.timerNow") : formatTime(at - gameTime);
-  const dragon = countdown(timers?.nextDragonAt);
-  const baron = countdown(timers?.nextBaronAt);
+  // Same objectives as the full view's timer card, soonest first; null = taken,
+  // gone or not in this mode (Swiftplay has no grubs/herald).
+  const objectives = (
+    [
+      { key: timers?.nextDragonElder ? "elder" : "drake", at: timers?.nextDragonAt },
+      { key: "grubs", at: timers?.grubsAt },
+      { key: "herald", at: timers?.heraldAt },
+      { key: "baron", at: timers?.nextBaronAt },
+    ] as const
+  )
+    .filter((o): o is { key: typeof o.key; at: number } => o.at != null)
+    .sort((a, b) => a.at - b.at);
 
   return (
     <div className="space-y-4" data-testid="simple-live">
@@ -225,20 +235,20 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
             {headline ? say(headline) : t("simpleLive.calm")}
           </h2>
           {second && <p className="text-sm text-white/65">{say(second)}</p>}
-          {(dragon || baron) && (
-            <div className="flex gap-8 mt-auto pt-4">
-              {dragon && (
-                <div>
-                  <p className="text-xs text-white/50">{t("simpleLive.dragon")}</p>
-                  <p className="text-3xl font-bold text-accent tabular-nums">{dragon}</p>
+          {objectives.length > 0 && (
+            <div className="flex flex-wrap gap-x-8 gap-y-3 mt-auto pt-4" data-testid="simple-objectives">
+              {objectives.map((o, i) => (
+                <div key={o.key}>
+                  <p className="text-xs text-white/50">{t(`liveTimers.names.${o.key}`)}</p>
+                  <p
+                    className={`text-3xl font-bold tabular-nums ${
+                      i === 0 ? "text-accent" : "text-white/60"
+                    }`}
+                  >
+                    {countdown(o.at)}
+                  </p>
                 </div>
-              )}
-              {baron && (
-                <div>
-                  <p className="text-xs text-white/50">{t("simpleLive.baron")}</p>
-                  <p className="text-3xl font-bold text-white/60 tabular-nums">{baron}</p>
-                </div>
-              )}
+              ))}
             </div>
           )}
         </section>

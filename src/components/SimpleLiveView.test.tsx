@@ -9,6 +9,7 @@ import type { LiveGamePlayer, LiveGameSnapshot } from "../services/liveClient";
 import type { LiveGameState } from "../hooks/useLiveGame";
 import { coachLiveGame } from "../engine/liveCoachEngine";
 import { suggestInGameAdaptations } from "../engine/inGameAdapter";
+import { deriveTimers } from "../services/liveTimers";
 
 const live = vi.hoisted(() => ({ state: { inGame: false, snapshot: null, reason: "loading" } as unknown }));
 vi.mock("../hooks/useLiveGame", () => ({
@@ -154,6 +155,22 @@ describe("SimpleLiveView", () => {
     expect(within(now).getByText("0:45")).toBeInTheDocument();
     expect(within(now).getByText("7:20")).toBeInTheDocument();
     expect(within(now).getByText(/minuto 12:40/)).toBeInTheDocument();
+  });
+
+  it("shows every live objective with its name, soonest first, and names the Elder", () => {
+    vi.mocked(deriveTimers).mockReturnValueOnce({
+      nextDragonAt: 1500,
+      nextDragonElder: true,
+      nextBaronAt: 1200,
+      grubsAt: null,
+      heraldAt: 900,
+    });
+    render(<SimpleLiveView {...base} />);
+    const objectives = screen.getByTestId("simple-objectives");
+    const labels = Array.from(objectives.querySelectorAll("p.text-xs")).map((p) => p.textContent);
+    expect(labels).toEqual(["Heraldo", "Barón", "Dragón Ancestral"]);
+    expect(within(objectives).getByText("2:20")).toBeInTheDocument();
+    expect(within(objectives).queryByText("Larvas del Vacío")).toBeNull();
   });
 
   it("buy card: item counters, the plan against the real lane opponent, and the gold line", () => {
