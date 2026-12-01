@@ -1987,45 +1987,6 @@
       "all": "Todos los rangos"
     }
   },
-  "history": {
-    "title": "Historial",
-    "now": "ahora",
-    "filterByChampion": "Filtrar por campeón...",
-    "matches": "Partidas",
-    "winrate": "Winrate",
-    "avgKda": "KDA medio",
-    "csPerMin": "CS/min",
-    "winStreak": "Racha victorias",
-    "loseStreak": "Racha derrotas",
-    "streakSuffix": "consecutivas",
-    "emptyFilters": "Sin partidas con estos filtros",
-    "emptyFiltersDetail": "Cambia el rol, la cola o la búsqueda para ver más resultados.",
-    "emptyAll": "Sin partidas aún",
-    "emptyAllDetail": "Abre el cliente de LoL para detectarte automáticamente, o añade tu Riot ID en Configuración ⚙️.",
-    "queue": {
-      "ranked": "Ranked",
-      "soloq": "SoloQ",
-      "flex": "Flex",
-      "normal": "Normal",
-      "aram": "ARAM",
-      "arena": "Arena",
-      "rotation": "Rotación",
-      "all": "Todas"
-    },
-    "role": {
-      "all": "Todos los roles",
-      "top": "Top",
-      "jungle": "Jungla",
-      "mid": "Mid",
-      "adc": "ADC",
-      "sup": "Sup",
-      "filterLabel": "Filtrar por rol"
-    },
-    "champFiltered": "{{count}} partidas con los filtros actuales",
-    "winrateTrend": "Tendencia de winrate (ventana de {{count}} partidas)",
-    "winrateTrendAria": "Tendencia de winrate con {{name}}",
-    "lastPlayed": "Última partida: {{date}}"
-  },
   "viewBoundary": {
     "title": "Algo se rompió en esta vista",
     "subtitle": "{{view}} · el resto de la app sigue funcionando",
@@ -2896,6 +2857,11 @@
       "aheadOfLane": "Más oro que tu rival",
       "greatTeam": "Gran equipo",
       "goodTeam": "Buen equipo"
-    }
+    },
+    "trendTitle": "Victorias (de 10 en 10)",
+    "streakWin_one": "{{count}} victoria seguida",
+    "streakWin_other": "{{count}} victorias seguidas",
+    "streakLoss_one": "{{count}} derrota seguida",
+    "streakLoss_other": "{{count}} derrotas seguidas"
   }
 }

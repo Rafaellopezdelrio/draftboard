@@ -28,6 +28,8 @@ interface Props {
   baseline?: number;
   /** Accessible label for the chart. Defaults to a generic value. */
   ariaLabel?: string;
+  /** Extra classes on the svg, e.g. "w-full" to stretch it. */
+  className?: string;
 }
 
 /** Tiny SVG line chart. ~3KB raw / ~1KB gzipped — cheaper than ANY
@@ -39,6 +41,7 @@ export function SparkLine({
   height,
   baseline,
   ariaLabel = "Tendencia",
+  className,
 }: Props) {
   const h = height ?? Math.round(width / 3);
   const path = useMemo(() => buildPath(data, width, h, baseline), [
@@ -69,6 +72,7 @@ export function SparkLine({
       width={width}
       height={h}
       preserveAspectRatio="none"
+      className={className}
     >
       {/* Baseline reference (dashed) — only when set + in the data
        *  range so it actually shows. */}

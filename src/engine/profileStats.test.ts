@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { champTable, dayGroups, mainRole } from "./profileStats";
+import { champTable, currentStreak, dayGroups, mainRole, rollingWinRate } from "./profileStats";
 import type { MatchRow } from "../services/matchRepo";
 
 const row = (o: Partial<MatchRow>): MatchRow => ({
@@ -53,5 +53,22 @@ describe("mainRole", () => {
   it("is the role with most games, ignoring games without one", () => {
     expect(mainRole([row({ position: "JUNGLE" }), row({ position: "JUNGLE" }), row({ position: "TOP" }), row({ position: "" })])).toBe("JUNGLE");
     expect(mainRole([row({ position: "" })])).toBeNull();
+  });
+});
+
+describe("rollingWinRate / currentStreak", () => {
+  // Newest first, as the app keeps them.
+  const games = (results: string) =>
+    [...results].map((r, i) => row({ matchId: `m${i}`, win: r === "W", durationSec: r === "R" ? 200 : 1800 }));
+
+  it("win % of each run of games, oldest first, remakes skipped", () => {
+    expect(rollingWinRate(games("WWLRL"), 2)).toEqual([0, 50, 100]);
+    expect(rollingWinRate(games("WL"), 10)).toEqual([]);
+  });
+
+  it("streak from the newest game, remakes ignored, null under 2", () => {
+    expect(currentStreak(games("LRLLW"))).toEqual({ win: false, count: 3 });
+    expect(currentStreak(games("WL"))).toBeNull();
+    expect(currentStreak([])).toBeNull();
   });
 });

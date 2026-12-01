@@ -35,16 +35,17 @@ import { getCurrentSummoner } from "../services/lcuService";
 import type { RankState } from "../hooks/useLcuPersonalData";
 import { ladderValue, loadLpHistory, lpSummary, recordLp, type LpPoint, type LpQueue } from "../services/lpHistory";
 import { groupFriends, loadGameMates, type FriendsReport } from "../services/friends";
-import { champTable, dayGroups, mainRole, type ChampRow } from "../engine/profileStats";
+import { champTable, currentStreak, dayGroups, mainRole, rollingWinRate, type ChampRow } from "../engine/profileStats";
+import { SparkLine } from "./ui/SparkLine";
+import { queueName } from "./ui/queueName";
 import { Ring, Sparkline, byQueue, champLines, kdaTone, perfStats, type PerfStat, type QueueFilter } from "./SimpleHomeView";
-import { queueLabel } from "../data/queueNames";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { loadMyAccounts, rememberAccount, type MyAccount } from "../services/myAccounts";
 import { Tabs } from "./ui/Tabs";
 import { played, resultOf } from "../engine/remake";
 import { RESULT_BG, RESULT_KEY, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
-import { Check, ChevronDown, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react";
+import { Check, ChevronDown, Copy, Flame, List, RefreshCw, Snowflake, Swords, User, Users } from "lucide-react";
 
 interface Props {
   db: ChampionDb;
@@ -789,6 +790,10 @@ function GamesTab({
     return lp.length ? lp.reduce((s, v) => s + v, 0) : null;
   };
   const filtered = filters.role !== "all" || filters.champ !== 0;
+  // Trend and streak always read the games newest first, whatever the sort.
+  const byDate = [...shown].sort((x, y) => y.gameEndTimestampMs - x.gameEndTimestampMs);
+  const trend = rollingWinRate(byDate);
+  const streak = currentStreak(byDate);
 
   return (
     <div className="flex flex-col gap-3" data-testid="profile-games">
@@ -864,6 +869,27 @@ function GamesTab({
           ))}
         </ol>
       </div>
+      {(trend.length >= 2 || streak) && (
+        <div className="iv-panel px-4 py-2.5 flex items-center gap-4" data-testid="profile-trend">
+          {streak && (
+            <p className={`flex items-center gap-1.5 text-[12px] font-semibold shrink-0 ${streak.win ? "text-good" : "text-bad"}`}>
+              {streak.win ? <Flame className="w-4 h-4" aria-hidden="true" /> : <Snowflake className="w-4 h-4" aria-hidden="true" />}
+              {t(streak.win ? "profile.streakWin" : "profile.streakLoss", { count: streak.count })}
+            </p>
+          )}
+          {trend.length >= 2 && (
+            <>
+              <p className="text-[11px] text-white/45 shrink-0">{t("profile.trendTitle")}</p>
+              <div className="flex-1 min-w-0">
+                <SparkLine data={trend} width={600} height={32} color="var(--color-accent)" baseline={50} className="w-full" ariaLabel={t("profile.trendTitle")} />
+              </div>
+              <p className={`text-[13px] font-semibold iv-fig shrink-0 ${trend[trend.length - 1] >= 50 ? "text-good" : "text-bad"}`}>
+                {Math.round(trend[trend.length - 1])}%
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="iv-seg" role="group" aria-label={t("simpleHome.queueFilter")}>
           {QUEUE_FILTERS.map((q) => (
@@ -1006,7 +1032,7 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
         )}
       </span>
       <div className="min-w-0">
-        <p className="text-[13px] font-semibold text-white truncate">{queueLabel(m.queueId)}</p>
+        <p className="text-[13px] font-semibold text-white truncate">{queueName(t, m.queueId)}</p>
         <p className={`text-[11px] truncate ${RESULT_TEXT[result]}`}>
           {t(RESULT_KEY[result])} · {clock(m.durationSec)}
           {lpChange != null && (

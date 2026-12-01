@@ -43,9 +43,6 @@ import {
 const SettingsView = lazy(() =>
   import("./components/SettingsView").then((m) => ({ default: m.SettingsView }))
 );
-const HistoryView = lazy(() =>
-  import("./components/HistoryView").then((m) => ({ default: m.HistoryView }))
-);
 const CoachView = lazy(() =>
   import("./components/CoachView").then((m) => ({ default: m.CoachView }))
 );
@@ -253,7 +250,6 @@ function App() {
   const { db, error, usingStaleCache, retry: retryDbBoot, setDb } =
     useChampionDbBoot(prefsLoaded, pushToast);
   const [showSettings, setShowSettings] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [showCoach, setShowCoach] = useState(false);
   const [showTrends, setShowTrends] = useState(false);
   const [showChampions, setShowChampions] = useState(false);
@@ -268,6 +264,17 @@ function App() {
   const [showLessonPlan, setShowLessonPlan] = useState(false);
   const [showLiveGame, setShowLiveGame] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  // "Historial" is the profile's games tab: which menu item opened it, and a
+  // key so opening it again starts on that tab.
+  const [profileVia, setProfileVia] = useState<"profile" | "history">("profile");
+  const [profileKey, setProfileKey] = useState(0);
+  const setShowHistory = (open: boolean) => {
+    if (open) {
+      setProfileVia("history");
+      setProfileKey((k) => k + 1);
+    }
+    setShowProfile(open);
+  };
   const [showAbout, setShowAbout] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -415,7 +422,6 @@ function App() {
   // Extracted from a wall of 10 useEffects that all did the same
   // `trackNavigation(name, open?"open":"close")` thing.
   useViewBreadcrumb("SettingsView", showSettings);
-  useViewBreadcrumb("HistoryView", showHistory);
   useViewBreadcrumb("CoachView", showCoach);
   useViewBreadcrumb("ChampionStatsView", showChampions);
   useViewBreadcrumb("PreferencesView", showPrefs);
@@ -740,13 +746,14 @@ function App() {
   // Left navigation: one place open at a time. goTo() closes every page view
   // (and the champion guide) before opening the chosen one; no argument = Home.
   const pageSetters = [
-    setShowSettings, setShowHistory, setShowCoach, setShowTrends, setShowChampions,
+    setShowSettings, setShowCoach, setShowTrends, setShowChampions,
     setShowPrefs, setShowDiag, setShowChat, setShowPrivacy, setShowTierList,
     setShowLookup, setShowProPlayers, setShowLessonPlan, setShowLiveGame, setShowProfile,
   ];
   const goTo = (open?: (v: boolean) => void) => {
     pageSetters.forEach((s) => s(false));
     setGuideChampionKey(null);
+    setProfileVia("profile");
     open?.(true);
     // Pages render at the top; a scrolled window would show the new page off-screen.
     window.scrollTo(0, 0);
@@ -755,10 +762,9 @@ function App() {
     : showTierList ? "tier"
     : showLookup ? "search"
     : showLiveGame ? "live"
-    : showProfile ? "profile"
+    : showProfile ? profileVia
     : showCoach ? "coach"
     : showTrends ? "trends"
-    : showHistory ? "history"
     : showChampions ? "champions"
     : showLessonPlan ? "lesson"
     : showPrefs ? "prefs"
@@ -1192,11 +1198,6 @@ function App() {
             <SettingsView onClose={() => setShowSettings(false)} />
           </ViewBoundary>
         )}
-        {showHistory && (
-          <ViewBoundary viewName="HistoryView" onClose={() => setShowHistory(false)}>
-            <HistoryView db={db} onClose={() => setShowHistory(false)} />
-          </ViewBoundary>
-        )}
         {showCoach && (
           <ViewBoundary viewName="CoachView" onClose={() => setShowCoach(false)}>
             <CoachView db={db} onClose={() => setShowCoach(false)} />
@@ -1267,7 +1268,7 @@ function App() {
         )}
         {showProfile && (
           <ViewBoundary viewName="ProfileView" onClose={() => setShowProfile(false)}>
-            <ProfileView db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
+            <ProfileView key={profileKey} db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
           </ViewBoundary>
         )}
         {guideChampionKey && (

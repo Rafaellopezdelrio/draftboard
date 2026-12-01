@@ -11,7 +11,7 @@ import { cachedMatch } from "../../services/matchCache";
 import { gameTags, killShare, scoreAll } from "../../engine/matchDetail";
 import { bracketForTier } from "../../engine/rankBenchmarks";
 import { perfTargets } from "../../engine/perfScore";
-import { queueLabel } from "../../data/queueNames";
+import { queueName } from "../ui/queueName";
 import { ItemSlots, RuneImgs, SpellImg } from "../coach/PostGameParts";
 import { ScoreRing } from "../ui/ScoreRing";
 
@@ -88,7 +88,7 @@ export function LastGameCard({ game, champ, opponent, account, tier, patch, lpCh
             {t(game.win ? "simpleHome.wonWith" : "simpleHome.lostWith", { name: champ?.name ?? "—" })}
           </h2>
           <p className="text-[13px] text-white/55">
-            {queueLabel(game.queueId)} · {t("simpleHome.minutes", { n: Math.round(min) })} · {ago(game.gameEndTimestampMs)}
+            {queueName(t, game.queueId)} · {t("simpleHome.minutes", { n: Math.round(min) })} · {ago(game.gameEndTimestampMs)}
             {lpChange != null && (
               <span className={`ml-2 iv-fig rounded-[3px] px-1.5 ${lpChange >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
                 {t("simpleHome.lp", { lp: `${lpChange >= 0 ? "+" : "−"}${Math.abs(lpChange)}` })}

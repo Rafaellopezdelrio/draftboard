@@ -90,3 +90,29 @@ export function mainRole(matches: MatchRow[]): string | null {
   for (const [role, n] of by) if (!best || n > by.get(best)!) best = role;
   return best;
 }
+
+/** Win % over each run of `window` games, oldest first (input newest first).
+ *  Remakes are skipped; at most the last `points` values. */
+export function rollingWinRate(matches: MatchRow[], window = 10, points = 30): number[] {
+  const chrono = matches.filter((m) => !isRemake(m)).reverse();
+  const out: number[] = [];
+  for (let i = window - 1; i < chrono.length; i++) {
+    const wins = chrono.slice(i - window + 1, i + 1).filter((m) => m.win).length;
+    out.push((wins / window) * 100);
+  }
+  return out.slice(-points);
+}
+
+/** Wins or losses in a row from the newest game (input newest first);
+ *  null under 2. Remakes do not break or extend it. */
+export function currentStreak(matches: MatchRow[]): { win: boolean; count: number } | null {
+  const games = matches.filter((m) => !isRemake(m));
+  if (!games.length) return null;
+  const win = games[0].win;
+  let count = 0;
+  for (const m of games) {
+    if (m.win !== win) break;
+    count += 1;
+  }
+  return count >= 2 ? { win, count } : null;
+}

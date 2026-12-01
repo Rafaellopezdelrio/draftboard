@@ -24,7 +24,7 @@ import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 import type { RankState } from "../hooks/useLcuPersonalData";
 import type { Insight } from "../engine/coachEngine";
 import { loadMatchInsights, pickKeyPoints } from "../services/matchInsights";
-import { queueLabel } from "../data/queueNames";
+import { queueName } from "./ui/queueName";
 import { isRemake, played, resultOf } from "../engine/remake";
 import { RESULT_BG, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
 import { LastGameCard } from "./home/LastGameCard";
@@ -737,7 +737,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                             {champ?.name ?? "—"}
                           </p>
                           <p className="text-[11px] text-white/45 truncate">
-                            {queueLabel(m.queueId)} · {clock(m.durationSec)}
+                            {queueName(t, m.queueId)} · {clock(m.durationSec)}
                           </p>
                         </div>
                         <div className="w-24">
