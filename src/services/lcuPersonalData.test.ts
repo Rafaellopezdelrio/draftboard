@@ -10,7 +10,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 import {
   inferPosition,
+  lcuFlexRank,
   lcuMasteries,
+  lcuPreviousSeason,
   lcuRank,
   lcuRecentMatches,
 } from "./lcuPersonalData";
@@ -388,4 +390,29 @@ describe("lcuRank", () => {
     invokeMock.mockResolvedValue(null);
     expect(await lcuRank()).toBeNull();
   });
+
+  it("Flex rank, null when unranked there", async () => {
+    routeLcu({ [RANKED]: { queues: [queue("RANKED_FLEX_SR", "SILVER")] } });
+    expect(await lcuFlexRank()).toMatchObject({ tier: "SILVER", leaguePoints: 57 });
+    routeLcu({ [RANKED]: { queues: [queue("RANKED_FLEX_SR", "NONE")] } });
+    expect(await lcuFlexRank()).toBeNull();
+  });
+
+  it("last season's end and peak per queue; null where unranked then", async () => {
+    routeLcu({
+      [RANKED]: {
+        queues: [
+          { ...queue("RANKED_SOLO_5x5", "GOLD"), previousSeasonEndTier: "SILVER", previousSeasonEndDivision: "III", previousSeasonHighestTier: "GOLD", previousSeasonHighestDivision: "IV" },
+          { ...queue("RANKED_FLEX_SR", "GOLD"), previousSeasonEndTier: "NONE", previousSeasonEndDivision: "NA" },
+        ],
+      },
+    });
+    expect(await lcuPreviousSeason()).toEqual({
+      solo: { tier: "SILVER", division: "III", peakTier: "GOLD", peakDivision: "IV" },
+      flex: null,
+    });
+    invokeMock.mockRejectedValue(new Error("client closed"));
+    expect(await lcuPreviousSeason()).toEqual({ solo: null, flex: null });
+  });
 });
+

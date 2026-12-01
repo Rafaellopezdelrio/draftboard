@@ -252,19 +252,51 @@ export async function lcuFlexRank(): Promise<LcuRankInfo | null> {
   return r && r.tier && !["NONE", "UNRANKED"].includes(r.tier.toUpperCase()) ? r : null;
 }
 
+interface LcuQueueStats {
+  queueType: string;
+  tier: string;
+  division: string;
+  leaguePoints: number;
+  wins: number;
+  losses: number;
+  hotStreak: boolean;
+  previousSeasonEndTier?: string;
+  previousSeasonEndDivision?: string;
+  previousSeasonHighestTier?: string;
+  previousSeasonHighestDivision?: string;
+}
+
+const rankedQueues = () =>
+  lcuGet<{ queues: LcuQueueStats[] }>("/lol-ranked/v1/current-ranked-stats").then((d) => d?.queues ?? []);
+
+export interface LcuSeasonEnd {
+  tier: string;
+  division: string;
+  /** Highest rank reached that season. */
+  peakTier: string;
+  peakDivision: string;
+}
+
+/** Where the player ended last season in each queue; null where unranked then. */
+export async function lcuPreviousSeason(): Promise<{ solo: LcuSeasonEnd | null; flex: LcuSeasonEnd | null }> {
+  const queues = await rankedQueues();
+  const of = (type: string): LcuSeasonEnd | null => {
+    const q = queues.find((x) => x.queueType === type);
+    const tier = q?.previousSeasonEndTier ?? "";
+    if (!q || !tier || ["NONE", "UNRANKED"].includes(tier.toUpperCase())) return null;
+    const peak = q.previousSeasonHighestTier && q.previousSeasonHighestTier.toUpperCase() !== "NONE" ? q.previousSeasonHighestTier : tier;
+    return {
+      tier,
+      division: q.previousSeasonEndDivision ?? "",
+      peakTier: peak,
+      peakDivision: peak === q.previousSeasonHighestTier ? (q.previousSeasonHighestDivision ?? "") : (q.previousSeasonEndDivision ?? ""),
+    };
+  };
+  return { solo: of("RANKED_SOLO_5x5"), flex: of("RANKED_FLEX_SR") };
+}
+
 async function lcuQueueRank(queueType: string): Promise<LcuRankInfo | null> {
-  const data = await lcuGet<{
-    queues: Array<{
-      queueType: string;
-      tier: string;
-      division: string;
-      leaguePoints: number;
-      wins: number;
-      losses: number;
-      hotStreak: boolean;
-    }>;
-  }>("/lol-ranked/v1/current-ranked-stats");
-  const soloq = data?.queues.find((q) => q.queueType === queueType);
+  const soloq = (await rankedQueues()).find((q) => q.queueType === queueType);
   if (!soloq) return null;
   return {
     tier: soloq.tier,

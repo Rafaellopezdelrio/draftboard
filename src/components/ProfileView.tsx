@@ -3,10 +3,17 @@
 // Riot has no LP history), champions, the stored games grouped by day, and
 // the players you queue with (match-v5, official API).
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
+import { lcuPreviousSeason, type LcuSeasonEnd } from "../services/lcuPersonalData";
+import { cachedMatch, loadMatches } from "../services/matchCache";
+import { gameTags, killShare, lpChanges, scoreAll } from "../engine/matchDetail";
+import { bracketForTier } from "../engine/rankBenchmarks";
+import { perfTargets } from "../engine/perfScore";
+import { ItemSlots, RuneImgs, SpellImg } from "./coach/PostGameParts";
+import { ScoreRing } from "./ui/ScoreRing";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { ACCOUNT_CHANGED_EVENT, resolveAccount } from "../services/accountResolve";
 import { loadSettings } from "../services/settingsRepo";
@@ -16,6 +23,7 @@ import {
   getSummonerByPuuid,
   type ChampionMasteryDto,
   type LeagueEntryDto,
+  type Region,
 } from "../services/riotApi";
 import { getCurrentSummoner } from "../services/lcuService";
 import type { RankState } from "../hooks/useLcuPersonalData";
@@ -27,7 +35,7 @@ import { queueLabel } from "../data/queueNames";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { Tabs } from "./ui/Tabs";
-import { List, RefreshCw, Swords, User, Users } from "lucide-react";
+import { Check, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react";
 
 interface Props {
   db: ChampionDb;
@@ -45,7 +53,32 @@ const FETCH = 300;
 const PERF_GAMES = 20;
 const FRIEND_GAMES = 20;
 const PAGE = 40;
+/** Games whose full details (items, runes, score) are asked to Riot when the
+ *  games tab shows them; the rest show what is kept on this PC. */
+const DETAIL_GAMES = 20;
 const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "normal", "aram"];
+const ROLE_FILTERS = ["all", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
+const SORTS = ["recent", "kda", "csMin"] as const;
+type Account = { region: Region; puuid: string };
+
+export interface GameFilters {
+  role: (typeof ROLE_FILTERS)[number];
+  /** 0 = every champion. */
+  champ: number;
+  sort: (typeof SORTS)[number];
+}
+const NO_FILTERS: GameFilters = { role: "all", champ: 0, sort: "recent" };
+
+/** The games of a queue, role and champion, newest first or best first. */
+export function filterGames(matches: MatchRow[], queue: QueueFilter, f: GameFilters): MatchRow[] {
+  const out = byQueue(matches, queue).filter(
+    (m) => (f.role === "all" || m.position === f.role) && (f.champ === 0 || m.championId === f.champ)
+  );
+  const perMin = (m: MatchRow) => m.cs / Math.max(1, m.durationSec / 60);
+  if (f.sort === "kda") return [...out].sort((a, b) => kdaRatio(b.kills, b.deaths, b.assists) - kdaRatio(a.kills, a.deaths, a.assists));
+  if (f.sort === "csMin") return [...out].sort((a, b) => perMin(b) - perMin(a));
+  return out;
+}
 const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER"];
 const DIVS = ["IV", "III", "II", "I"];
 
@@ -70,6 +103,11 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
   const [champMode, setChampMode] = useState<"recent" | "mastery">("recent");
   const [shownRows, setShownRows] = useState(PAGE);
   const [friends, setFriends] = useState<FriendsReport | "loading" | "none" | null>(null);
+  const [filters, setFilters] = useState<GameFilters>(NO_FILTERS);
+  const [lastSeason, setLastSeason] = useState<{ solo: LcuSeasonEnd | null; flex: LcuSeasonEnd | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+  // Bumped when game details arrive from Riot, so the rows show them.
+  const [, setDetailsTick] = useState(0);
 
   // New games or another account (a smurf): read everything again.
   useEffect(() => {
@@ -86,6 +124,12 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
     let stale = false;
     setLoading(true);
     setFriends(null);
+    // Last season's rank: only the LoL client knows it.
+    lcuPreviousSeason()
+      .then((s) => {
+        if (!stale) setLastSeason(s);
+      })
+      .catch(() => {});
     void (async () => {
       const rows = await recentMatches(FETCH).catch(() => [] as MatchRow[]);
       if (stale) return;
@@ -145,6 +189,25 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
   }, [tab, matches, canRiot, cfg, friendIds]);
 
   const all = matches ?? [];
+  const shown = filterGames(all, queue, filters);
+  // Items, runes and the score need each game's details: the first rows the
+  // tab shows, asked once (then kept on this PC, shared with the friends tab).
+  const detailIds = shown.slice(0, DETAIL_GAMES).map((m) => m.matchId).join(",");
+  useEffect(() => {
+    if (tab !== "games" || !canRiot || !cfg || detailIds === "") return;
+    let stale = false;
+    void loadMatches(cfg, detailIds.split(",")).then(() => {
+      if (!stale) setDetailsTick((n) => n + 1);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [tab, canRiot, cfg, detailIds]);
+  const account: Account | null = cfg?.puuid ? { region: cfg.region, puuid: cfg.puuid } : null;
+  // LP won or lost per ranked game, from the points this PC kept.
+  const lpOf = (q: LpQueue, id: number) =>
+    account ? lpChanges(loadLpHistory(account.puuid, q), all.filter((m) => m.queueId === id)) : new Map<string, number>();
+  const lpByMatch = new Map([...lpOf("solo", 420), ...lpOf("flex", 440)]);
   const champById = (id: number): Champ | undefined => db.champions[String(id)];
   const top = champTable(all);
   const heroChamp = top[0] ? champById(top[0].championId) : undefined;
@@ -175,6 +238,16 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
   };
 
   const lpPoints = cfg?.puuid ? loadLpHistory(cfg.puuid, lpQueue) : [];
+  const copyId = () => {
+    if (!ident?.name || !ident.tag) return;
+    navigator.clipboard
+      ?.writeText(`${ident.name}#${ident.tag}`)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {});
+  };
 
   return (
     <div className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6" onClick={onClose}>
@@ -227,6 +300,18 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
             <p className="text-[24px] font-bold text-white leading-tight">
               {ident?.name || t("profile.noName")}
               {ident?.tag && <span className="ml-1 text-[16px] font-medium text-white/40">#{ident.tag}</span>}
+              {ident?.name && ident.tag && (
+                <button
+                  type="button"
+                  onClick={copyId}
+                  title={t("profile.copyId")}
+                  aria-label={t("profile.copyId")}
+                  className="ml-2 align-middle inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-white/45 hover:text-white hover:bg-white/[0.07]"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied && <span className="text-good">{t("profile.copied")}</span>}
+                </button>
+              )}
             </p>
             <div className="mt-1.5 flex items-center gap-1.5">
               <span className="text-[11px] font-semibold rounded-[3px] px-1.5 py-0.5 bg-accent/20 text-accent-soft">{t("profile.you")}</span>
@@ -279,6 +364,7 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
               onQueue={setLpQueue}
               rankText={rankText}
               tierColor={(tier) => TIER_COLOR[tier.toUpperCase()] ?? "#fff"}
+              lastSeason={lastSeason?.[lpQueue] ?? null}
             />
             <section className={PANEL} aria-label={t("profile.champsTitle")}>
               <div className="flex items-center justify-between">
@@ -350,15 +436,26 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
             ) : tab === "games" ? (
               <GamesTab
                 matches={all}
+                shown={shown}
                 queue={queue}
                 onQueue={(q) => {
                   setQueue(q);
+                  setFilters((f) => ({ ...f, champ: 0 }));
+                  setShownRows(PAGE);
+                }}
+                filters={filters}
+                onFilters={(f) => {
+                  setFilters(f);
                   setShownRows(PAGE);
                 }}
                 shownRows={shownRows}
                 onMore={() => setShownRows((n) => n + PAGE)}
                 champById={champById}
                 ago={ago}
+                account={account}
+                tier={solo?.tier ?? null}
+                patch={db.patch}
+                lpByMatch={lpByMatch}
               />
             ) : tab === "champions" ? (
               <ChampionsTab rows={top} total={all} champById={champById} hours={hours} />
@@ -379,12 +476,13 @@ function fromLadder(v: number): { tier: string; division: string } {
   return { tier: TIERS[i], division: DIVS[Math.min(3, Math.floor((v % 400) / 100))] };
 }
 
-function LpPanel({ points, queue, onQueue, rankText, tierColor }: {
+function LpPanel({ points, queue, onQueue, rankText, tierColor, lastSeason }: {
   points: LpPoint[];
   queue: LpQueue;
   onQueue: (q: LpQueue) => void;
   rankText: (r: { tier: string; division: string }) => string;
   tierColor: (tier: string) => string;
+  lastSeason: LcuSeasonEnd | null;
 }) {
   const { t, i18n } = useTranslation();
   const sum = lpSummary(points);
@@ -400,6 +498,16 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor }: {
   const borders: number[] = [];
   for (let v = Math.ceil(lo / 100) * 100; v <= hi && v < 2800; v += 100) borders.push(v);
   const yOf = (v: number) => H - 6 - ((v - lo) / span) * (H - 12);
+  const peakText = lastSeason ? rankText({ tier: lastSeason.peakTier, division: lastSeason.peakDivision }) : "";
+  const season = lastSeason && (
+    <div className="text-right" data-testid="lp-last-season">
+      <p className="text-white/40">{t("profile.lastSeason")}</p>
+      <p className="iv-fig" style={{ color: tierColor(lastSeason.tier) }}>
+        {rankText(lastSeason)}
+      </p>
+      {peakText !== rankText(lastSeason) && <p className="text-[11px] text-white/40">{t("profile.lastSeasonPeak", { rank: peakText })}</p>}
+    </div>
+  );
   return (
     <section className={PANEL} aria-label={t("profile.lpTitle")} data-testid="lp-history">
       <div className="flex items-center justify-between">
@@ -432,14 +540,19 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor }: {
               </linearGradient>
             </defs>
             {borders.length <= 5 &&
-              borders.map((v) => (
-                <g key={v}>
-                  <line x1="0" x2={W} y1={yOf(v)} y2={yOf(v)} stroke="rgb(255 255 255 / 0.08)" strokeDasharray="3 4" />
-                  <text x="2" y={yOf(v) - 3} fontSize="9" fill={tierColor(fromLadder(v).tier)} opacity="0.8">
-                    {rankText(fromLadder(v))}
-                  </text>
-                </g>
-              ))}
+              borders.map((v) => {
+                const r = fromLadder(v);
+                const emblem = rankEmblemUrl(r.tier);
+                return (
+                  <g key={v}>
+                    <line x1="0" x2={W} y1={yOf(v)} y2={yOf(v)} stroke="rgb(255 255 255 / 0.08)" strokeDasharray="3 4" />
+                    {emblem && <image href={emblem} x="0" y={yOf(v) - 14} width="13" height="13" />}
+                    <text x={emblem ? 15 : 2} y={yOf(v) - 4} fontSize="9" fill={tierColor(r.tier)} opacity="0.8">
+                      {rankText(r)}
+                    </text>
+                  </g>
+                );
+              })}
             <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#lp-fill)" />
             <path d={line} fill="none" stroke="var(--color-accent-soft)" strokeWidth="2" strokeLinejoin="round" />
             <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="3.5" fill="var(--color-accent-soft)" />
@@ -451,29 +564,59 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor }: {
                 {rankText(sum.peak)} <span className="text-white/70">{t("simpleHome.lp", { lp: sum.peak.lp })}</span>
               </p>
             </div>
+            {season}
           </div>
         </>
       ) : (
-        <p className="text-[13px] text-white/55 leading-snug">{t("profile.lpEmpty")}</p>
+        <>
+          <p className="text-[13px] text-white/55 leading-snug">{t("profile.lpEmpty")}</p>
+          {season && <div className="flex justify-end text-[12px]">{season}</div>}
+        </>
       )}
     </section>
   );
 }
 
-function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }: {
+function GamesTab({
+  matches,
+  shown,
+  queue,
+  onQueue,
+  filters,
+  onFilters,
+  shownRows,
+  onMore,
+  champById,
+  ago,
+  account,
+  tier,
+  patch,
+  lpByMatch,
+}: {
   matches: MatchRow[];
+  /** The games after the queue, role and champion filters, in the chosen order. */
+  shown: MatchRow[];
   queue: QueueFilter;
   onQueue: (q: QueueFilter) => void;
+  filters: GameFilters;
+  onFilters: (f: GameFilters) => void;
   shownRows: number;
   onMore: () => void;
   champById: (id: number) => Champ | undefined;
   ago: (ms: number) => string;
+  account: Account | null;
+  tier: string | null;
+  patch: string;
+  lpByMatch: Map<string, number>;
 }) {
   const { t, i18n } = useTranslation();
-  const shown = byQueue(matches, queue);
   const recent = shown.slice(0, PERF_GAMES);
   const recentWins = recent.filter((m) => m.win).length;
   const perf = perfStats(recent);
+  // The average player of the rank in this role: the target for each number.
+  const targets = perfTargets(bracketForTier(tier), filters.role !== "all" ? filters.role : mainRole(recent));
+  const targetOf = (key: PerfStat["key"]) =>
+    key === "csMin" ? (targets?.csMin ?? null) : key === "visionMin" ? (targets?.visionMin ?? null) : key === "kda" ? (targets?.kda ?? null) : null;
   const wins = shown.filter((m) => m.win).length;
   const k = shown.reduce((s, m) => s + m.kills, 0);
   const d = shown.reduce((s, m) => s + m.deaths, 0);
@@ -481,7 +624,6 @@ function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }
   const farmed = shown.filter((m) => m.position && m.position !== "UTILITY" && m.durationSec > 0);
   const csMin = farmed.length ? farmed.reduce((s, m) => s + m.cs, 0) / (farmed.reduce((s, m) => s + m.durationSec, 0) / 60) : null;
   const fmt = (key: PerfStat["key"], v: number) => (key === "goldMin" ? Math.round(v).toString() : v.toFixed(key === "visionMin" ? 2 : 1));
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const dayName = (day: number) =>
@@ -490,12 +632,16 @@ function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }
       : day === today.getTime() - 86_400_000
         ? t("profile.yesterday")
         : new Date(day).toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" });
-  const groups = dayGroups(shown.slice(0, shownRows));
+  const page = shown.slice(0, shownRows);
+  // By day when newest first; one plain list when sorted by a number.
+  const groups = filters.sort === "recent" ? dayGroups(page) : [{ day: 0, games: page, wins: page.filter((m) => m.win).length }];
+  const champOptions = champLines(byQueue(matches, queue), 200);
+  const filtered = filters.role !== "all" || filters.champ !== 0;
 
   return (
     <div className="flex flex-col gap-3" data-testid="profile-games">
       {recent.length > 0 && (
-        <section className="iv-panel p-4 flex items-center gap-6 flex-wrap" aria-label={t("profile.perfTitle")}>
+        <section className="iv-panel p-4 flex items-center gap-6 flex-wrap" aria-label={t("profile.perfTitle")} data-testid="profile-perf">
           <div className="flex items-center gap-3">
             <Ring value={recentWins} max={recent.length} label={`${pct(recentWins, recent.length)}%`} tone="var(--color-good)" size={60} />
             <div>
@@ -508,13 +654,26 @@ function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }
             </div>
           </div>
           <ul className="flex gap-5 flex-wrap">
-            {perf.map((s) => (
-              <li key={s.key} className="flex flex-col gap-1">
-                <p className="text-[11px] text-white/45">{t(`simpleHome.stats.${s.key}`)}</p>
-                <p className="text-[16px] iv-fig text-white">{fmt(s.key, s.avg)}</p>
-                <Sparkline values={s.series} />
-              </li>
-            ))}
+            {perf.map((s) => {
+              const target = targetOf(s.key);
+              const diff = target != null ? s.avg - target : null;
+              return (
+                <li key={s.key} className="flex flex-col gap-1">
+                  <p className="text-[11px] text-white/45">{t(`simpleHome.stats.${s.key}`)}</p>
+                  <p className="text-[16px] iv-fig text-white">
+                    {fmt(s.key, s.avg)}
+                    {diff != null && (
+                      <span className={`ml-1.5 text-[11px] ${diff >= 0 ? "text-good" : "text-bad"}`}>
+                        {diff >= 0 ? "+" : "−"}
+                        {fmt(s.key, Math.abs(diff))}
+                      </span>
+                    )}
+                  </p>
+                  <Sparkline values={s.series} />
+                  {target != null && <p className="text-[10px] text-white/35 iv-fig">{t("simpleHome.target", { v: fmt(s.key, target) })}</p>}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -534,70 +693,73 @@ function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }
           ))}
         </ol>
       </div>
-      <div className="iv-seg self-start" role="group" aria-label={t("simpleHome.queueFilter")}>
-        {QUEUE_FILTERS.map((q) => (
-          <button key={q} type="button" aria-pressed={queue === q} className="iv-seg-key" onClick={() => onQueue(q)}>
-            {t(`simpleHome.queues.${q}`)}
-            <span className="ml-1 text-white/35 iv-fig">{byQueue(matches, q).length}</span>
-          </button>
-        ))}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="iv-seg" role="group" aria-label={t("simpleHome.queueFilter")}>
+          {QUEUE_FILTERS.map((q) => (
+            <button key={q} type="button" aria-pressed={queue === q} className="iv-seg-key" onClick={() => onQueue(q)}>
+              {t(`simpleHome.queues.${q}`)}
+              <span className="ml-1 text-white/35 iv-fig">{byQueue(matches, q).length}</span>
+            </button>
+          ))}
+        </div>
+        <div className="iv-seg" role="group" aria-label={t("profile.filterRole")}>
+          {ROLE_FILTERS.map((r) => (
+            <button key={r} type="button" aria-pressed={filters.role === r} className="iv-seg-key" onClick={() => onFilters({ ...filters, role: r })}>
+              {t(`profile.roles.${r}`)}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label={t("profile.champFilter")}
+          value={filters.champ}
+          onChange={(e) => onFilters({ ...filters, champ: Number(e.target.value) })}
+          className="bg-bg text-white text-[12px] px-2 py-1 rounded border border-border-subtle"
+        >
+          <option value={0}>{t("profile.champAll")}</option>
+          {champOptions.map((c) => (
+            <option key={c.championId} value={c.championId}>
+              {champById(c.championId)?.name ?? c.championId} ({c.games})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={t("profile.sort")}
+          value={filters.sort}
+          onChange={(e) => onFilters({ ...filters, sort: e.target.value as GameFilters["sort"] })}
+          className="ml-auto bg-bg text-white text-[12px] px-2 py-1 rounded border border-border-subtle"
+        >
+          {SORTS.map((s) => (
+            <option key={s} value={s}>
+              {t(`profile.sorts.${s}`)}
+            </option>
+          ))}
+        </select>
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-sm text-white/55">{t("simpleHome.noQueueGames")}</p>
+        <p className="text-sm text-white/55">{filtered ? t("profile.noFilterGames") : t("simpleHome.noQueueGames")}</p>
       ) : (
         groups.map((g) => (
-          <section key={g.day} className="flex flex-col gap-1.5" aria-label={dayName(g.day)}>
-            <div className="flex items-center justify-between text-[12px] pt-1">
-              <span className="font-semibold text-white/70 first-letter:uppercase">{dayName(g.day)}</span>
-              <span className="text-white/45 iv-fig">{t("profile.record", { wins: g.wins, losses: g.games.length - g.wins })}</span>
-            </div>
+          <section key={g.day} className="flex flex-col gap-1.5" aria-label={g.day ? dayName(g.day) : t(`profile.sorts.${filters.sort}`)}>
+            {g.day > 0 && (
+              <div className="flex items-center justify-between text-[12px] pt-1">
+                <span className="font-semibold text-white/70 first-letter:uppercase">{dayName(g.day)}</span>
+                <span className="text-white/45 iv-fig">{t("profile.record", { wins: g.wins, losses: g.games.length - g.wins })}</span>
+              </div>
+            )}
             <ul className="flex flex-col gap-1.5">
-              {g.games.map((m) => {
-                const ch = champById(m.championId);
-                const opp = m.opponentChampionId ? champById(m.opponentChampionId) : undefined;
-                const ratio = kdaRatio(m.kills, m.deaths, m.assists);
-                const tone = m.win ? "76 155 255" : "255 93 110";
-                const min = m.durationSec / 60;
-                return (
-                  <li
-                    key={m.matchId}
-                    className="relative grid grid-cols-[40px_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto_auto] items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
-                    style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.14), rgb(${tone} / 0) 50%), var(--surface-1)` }}
-                  >
-                    <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
-                    {ch ? <img src={ch.iconUrl} alt={ch.name} className="w-10 h-10 rounded-lg" /> : <span />}
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-white truncate">{queueLabel(m.queueId)}</p>
-                      <p className={`text-[11px] truncate ${m.win ? "text-good" : "text-bad"}`}>
-                        {t(m.win ? "coach.victory" : "coach.defeat")} · {clock(m.durationSec)}
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[14px] iv-fig text-white">
-                        {m.kills} <span className="text-white/35">/</span> <span className="text-bad">{m.deaths}</span>{" "}
-                        <span className="text-white/35">/</span> {m.assists}
-                      </p>
-                      <p className="text-[11px] text-white/45 iv-fig">{t("profile.kdaValue", { n: ratio.toFixed(2) })}</p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[13px] iv-fig text-white/85">
-                        {m.cs} <span className="text-[11px] text-white/45">{min > 0 ? t("coach.perMin", { n: (m.cs / min).toFixed(1) }) : ""}</span>
-                      </p>
-                      <p className="text-[11px] text-white/40 whitespace-nowrap">{ago(m.gameEndTimestampMs)}</p>
-                    </div>
-                    <span className="flex items-center gap-1.5 text-[11px] text-white/35">
-                      {opp && (
-                        <>
-                          {t("profile.vs")}
-                          <img src={opp.iconUrl} alt={opp.name} title={opp.name} className="w-7 h-7 rounded-md opacity-90" />
-                        </>
-                      )}
-                    </span>
-                    <Ring value={ratio} max={5} label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)} tone={kdaTone(ratio)} size={42} />
-                  </li>
-                );
-              })}
+              {g.games.map((m) => (
+                <GameRow
+                  key={m.matchId}
+                  m={m}
+                  account={account}
+                  tier={tier}
+                  patch={patch}
+                  lpChange={lpByMatch.get(m.matchId) ?? null}
+                  champById={champById}
+                  ago={ago}
+                />
+              ))}
             </ul>
           </section>
         ))
@@ -608,6 +770,107 @@ function GamesTab({ matches, queue, onQueue, shownRows, onMore, champById, ago }
         </button>
       )}
     </div>
+  );
+}
+
+/** One game: what the stored summary has, plus items, spells, runes, kill
+ *  participation, damage, labels and our score when the details are kept. */
+function GameRow({ m, account, tier, patch, lpChange, champById, ago }: {
+  m: MatchRow;
+  account: Account | null;
+  tier: string | null;
+  patch: string;
+  lpChange: number | null;
+  champById: (id: number) => Champ | undefined;
+  ago: (ms: number) => string;
+}) {
+  const { t, i18n } = useTranslation();
+  const full = account ? cachedMatch(account, m.matchId) : null;
+  const me = (account && full?.participants.find((p) => p.puuid === account.puuid)) || null;
+  const scores = useMemo(() => (full && me ? scoreAll(full, tier) : null), [full, me, tier]);
+  const mine = me ? scores?.get(me.puuid) : undefined;
+  // The ring already says MVP.
+  const tags = full && me && scores ? gameTags(full, me, scores).filter((x) => x !== "mvp") : [];
+  const ch = champById(m.championId);
+  const opp = m.opponentChampionId ? champById(m.opponentChampionId) : undefined;
+  const ratio = kdaRatio(m.kills, m.deaths, m.assists);
+  const tone = m.win ? "76 155 255" : "255 93 110";
+  const min = m.durationSec / 60;
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+  const thousands = (n: number) => `${(n / 1000).toLocaleString(i18n.language, { maximumFractionDigits: 1 })}k`;
+  return (
+    <li
+      className="relative grid grid-cols-[92px_minmax(0,1fr)_minmax(0,1fr)_150px_minmax(0,0.9fr)_56px_48px] items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
+      style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.14), rgb(${tone} / 0) 50%), var(--surface-1)` }}
+      data-testid="profile-game"
+    >
+      <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+      <span className="flex items-center gap-1">
+        {ch ? <img src={ch.iconUrl} alt={ch.name} className="w-10 h-10 rounded-lg" /> : <span className="w-10 h-10" />}
+        {me && (
+          <>
+            <span className="flex flex-col gap-0.5">
+              <SpellImg id={me.summoner1Id} patch={patch} size={18} />
+              <SpellImg id={me.summoner2Id} patch={patch} size={18} />
+            </span>
+            <RuneImgs perks={me.perks} size={18} />
+          </>
+        )}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[13px] font-semibold text-white truncate">{queueLabel(m.queueId)}</p>
+        <p className={`text-[11px] truncate ${m.win ? "text-good" : "text-bad"}`}>
+          {t(m.win ? "coach.victory" : "coach.defeat")} · {clock(m.durationSec)}
+          {lpChange != null && (
+            <span className={`ml-1.5 iv-fig rounded-[3px] px-1 ${lpChange >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
+              {t("simpleHome.lp", { lp: `${lpChange >= 0 ? "+" : "−"}${Math.abs(lpChange)}` })}
+            </span>
+          )}
+        </p>
+        <p className="text-[11px] text-white/40 whitespace-nowrap">{ago(m.gameEndTimestampMs)}</p>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[14px] iv-fig text-white">
+          {m.kills} <span className="text-white/35">/</span> <span className="text-bad">{m.deaths}</span> <span className="text-white/35">/</span>{" "}
+          {m.assists}
+        </p>
+        <p className="text-[11px] text-white/45 iv-fig">
+          {t("profile.kdaValue", { n: ratio.toFixed(2) })}
+          {full && me && <> · {t("profile.kp", { n: Math.round(killShare(full, me) * 100) })}</>}
+        </p>
+      </div>
+      <div className="min-w-0 flex flex-col gap-1">
+        {me && <ItemSlots items={me.items ?? []} patch={patch} size={19} />}
+        {tags.length > 0 && (
+          <span className="flex gap-1 flex-wrap">
+            {tags.map((tag) => (
+              <span key={tag} className="text-[10px] font-semibold rounded-[3px] px-1 bg-accent/15 text-accent-soft whitespace-nowrap">
+                {t(`profile.tag.${tag}`)}
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="text-[13px] iv-fig text-white/85">
+          {m.cs} <span className="text-[11px] text-white/45">{min > 0 ? t("coach.perMin", { n: (m.cs / min).toFixed(1) }) : ""}</span>
+        </p>
+        {me && <p className="text-[11px] text-white/45 iv-fig">{t("profile.damage", { n: thousands(me.totalDamageDealtToChampions ?? 0) })}</p>}
+      </div>
+      <span className="flex items-center gap-1.5 text-[11px] text-white/35">
+        {opp && (
+          <>
+            {t("profile.vs")}
+            <img src={opp.iconUrl} alt={opp.name} title={opp.name} className="w-7 h-7 rounded-md opacity-90" />
+          </>
+        )}
+      </span>
+      {mine ? (
+        <ScoreRing score={mine.score} place={mine.place} size={40} />
+      ) : (
+        <Ring value={ratio} max={5} label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)} tone={kdaTone(ratio)} size={42} />
+      )}
+    </li>
   );
 }
 

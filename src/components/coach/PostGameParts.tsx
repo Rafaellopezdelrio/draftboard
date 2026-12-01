@@ -98,7 +98,7 @@ function PerkIconSized({ id, size }: { id: number; size: number }) {
   );
 }
 
-function ItemSlots({ items, patch, size = 22 }: { items: number[]; patch: string; size?: number }) {
+export function ItemSlots({ items, patch, size = 22 }: { items: number[]; patch: string; size?: number }) {
   const slots = [...items.slice(0, 7)];
   while (slots.length < 7) slots.push(0);
   return (

@@ -2821,6 +2821,38 @@
     "noFriends": "Nadie ha jugado contigo dos o más veces en estas partidas.",
     "unknownPlayer": "Jugador",
     "vsAlone": "{{n}} pts frente a solo",
-    "agoYesterday": "ayer"
+    "agoYesterday": "ayer",
+    "copyId": "Copiar Riot ID",
+    "copied": "Copiado",
+    "lastSeason": "Temporada pasada",
+    "lastSeasonPeak": "máx. {{rank}}",
+    "filterRole": "Rol",
+    "roles": {
+      "all": "Todos",
+      "TOP": "Top",
+      "JUNGLE": "Jungla",
+      "MIDDLE": "Mid",
+      "BOTTOM": "ADC",
+      "UTILITY": "Sup"
+    },
+    "champFilter": "Campeón",
+    "champAll": "Todos los campeones",
+    "sort": "Ordenar",
+    "sorts": {
+      "recent": "Más recientes",
+      "kda": "Mejor KDA",
+      "csMin": "Más súbditos/min"
+    },
+    "noFilterGames": "Ninguna partida con estos filtros.",
+    "kp": "{{n}}% KP",
+    "damage": "{{n}} de daño",
+    "tag": {
+      "mvp": "MVP",
+      "carried": "El mejor de tu equipo",
+      "mostDamage": "Más daño",
+      "aheadOfLane": "Más oro que tu rival",
+      "greatTeam": "Gran equipo",
+      "goodTeam": "Buen equipo"
+    }
   }
 }

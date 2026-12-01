@@ -3,12 +3,14 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
-import { ProfileView } from "./ProfileView";
+import { ProfileView, filterGames } from "./ProfileView";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
-import { getLeagueEntriesByPuuid, getSummonerByPuuid } from "../services/riotApi";
+import { getLeagueEntriesByPuuid, getMatchFull, getSummonerByPuuid, type MatchFull } from "../services/riotApi";
 import { loadGameMates } from "../services/friends";
 import { recordLp } from "../services/lpHistory";
+import { lcuPreviousSeason } from "../services/lcuPersonalData";
+import { __testOnly_resetMatchCache } from "../services/matchCache";
 
 // The test DOM has no localStorage here: a plain in-memory one.
 const store = new Map<string, string>();
@@ -30,6 +32,18 @@ vi.mock("../services/riotApi", () => ({
   getRiotProxyUrl: () => "https://proxy.example",
   getSummonerByPuuid: vi.fn(async () => ({ profileIconId: 29, summonerLevel: 412 })),
   getLeagueEntriesByPuuid: vi.fn(async () => []),
+  getMatchFull: vi.fn(async () => {
+    throw new Error("offline");
+  }),
+}));
+vi.mock("../services/lcuPersonalData", async (orig) => ({
+  ...(await orig<typeof import("../services/lcuPersonalData")>()),
+  lcuPreviousSeason: vi.fn(async () => ({ solo: null, flex: null })),
+}));
+// Our score: "me" is the best of the game.
+vi.mock("../engine/gpiEngine", async (orig) => ({
+  ...(await orig<typeof import("../engine/gpiEngine")>()),
+  computeGpi: vi.fn((_m: unknown, puuid: string) => ({ total: puuid === "me" ? 82 : 60 })),
 }));
 vi.mock("../services/friends", async (orig) => ({
   ...(await orig<typeof import("../services/friends")>()),
@@ -73,6 +87,9 @@ const props = {
 describe("ProfileView", () => {
   beforeEach(() => {
     localStorage.clear();
+    __testOnly_resetMatchCache();
+    vi.mocked(getMatchFull).mockReset().mockRejectedValue(new Error("offline"));
+    vi.mocked(lcuPreviousSeason).mockReset().mockResolvedValue({ solo: null, flex: null });
     vi.mocked(recentMatches).mockResolvedValue([]);
     vi.mocked(getLeagueEntriesByPuuid).mockResolvedValue([]);
     vi.mocked(loadGameMates).mockResolvedValue([]);
@@ -154,5 +171,99 @@ describe("ProfileView", () => {
     expect(tab).toHaveTextContent("Ana#EUW");
     expect(tab).toHaveTextContent("100%");
     expect(tab).toHaveTextContent("+100 pts frente a solo");
+  });
+
+  it("a game's row gets items, spells, kill participation, damage, labels and our score once its details arrive", async () => {
+    const row = match();
+    vi.mocked(recentMatches).mockResolvedValue([row]);
+    vi.mocked(getMatchFull).mockResolvedValue({
+      matchId: row.matchId,
+      durationSec: 1800,
+      endTsMs: 0,
+      queueId: 420,
+      teams: [],
+      participants: [
+        { puuid: "me", championId: 64, teamId: 100, position: "JUNGLE", kills: 7, deaths: 3, assists: 11, items: [3071, 0, 0, 0, 0, 0, 3364], summoner1Id: 11, summoner2Id: 4, perks: null, totalDamageDealtToChampions: 18200, goldEarned: 12000 },
+        { puuid: "ally", championId: 238, teamId: 100, position: "MIDDLE", kills: 13, deaths: 2, assists: 4, items: [], totalDamageDealtToChampions: 9000, goldEarned: 11000 },
+        { puuid: "opp", championId: 238, teamId: 200, position: "JUNGLE", kills: 2, deaths: 9, assists: 1, items: [], totalDamageDealtToChampions: 5000, goldEarned: 8000 },
+      ],
+    } as unknown as MatchFull);
+    render(<ProfileView {...props} />);
+    const game = await screen.findByTestId("profile-game");
+    expect(await within(game).findByText("Más daño")).toBeInTheDocument();
+    expect(game).toHaveTextContent("90% KP"); // (7 + 11) / 20 team kills
+    expect(game).toHaveTextContent("18,2k de daño");
+    expect(game).toHaveTextContent("82");
+    expect(game).toHaveTextContent("MVP");
+    expect(game.querySelector('img[src$="/item/3071.png"]')).not.toBeNull();
+    expect(getMatchFull).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the LP won in a ranked game, from the points kept around it", async () => {
+    const end = Date.now() - 20 * 60_000;
+    vi.mocked(recentMatches).mockResolvedValue([match({ gameEndTimestampMs: end })]);
+    recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 20 }, end - 10 * 60_000);
+    recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 41 }, end + 5 * 60_000);
+    render(<ProfileView {...props} />);
+    expect(await screen.findByText("+21 LP")).toBeInTheDocument();
+  });
+
+  it("last season's rank from the client, with its peak", async () => {
+    vi.mocked(lcuPreviousSeason).mockResolvedValue({
+      solo: { tier: "SILVER", division: "III", peakTier: "GOLD", peakDivision: "IV" },
+      flex: null,
+    });
+    render(<ProfileView {...props} />);
+    const season = await screen.findByTestId("lp-last-season");
+    expect(season).toHaveTextContent("Temporada pasada");
+    expect(season).toHaveTextContent("Plata III");
+    expect(season).toHaveTextContent("máx. Oro IV");
+    fireEvent.click(screen.getByRole("button", { name: "Flexible" }));
+    expect(screen.queryByTestId("lp-last-season")).toBeNull();
+  });
+
+  it("copies the Riot ID", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<ProfileView {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copiar Riot ID" }));
+    expect(writeText).toHaveBeenCalledWith("Rafa#EUW");
+    expect(await screen.findByText("Copiado")).toBeInTheDocument();
+  });
+
+  it("filters the games by role and champion, and shows the target under each number", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ championId: 238, position: "MIDDLE" }),
+      match(),
+      match({ win: false }),
+    ]);
+    render(<ProfileView {...props} />);
+    await screen.findByTestId("profile-games");
+    expect(screen.getAllByTestId("profile-game")).toHaveLength(3);
+    expect(screen.getByTestId("profile-perf")).toHaveTextContent("objetivo");
+    fireEvent.click(within(screen.getByRole("group", { name: "Rol" })).getByRole("button", { name: "Mid" }));
+    expect(screen.getAllByTestId("profile-game")).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole("group", { name: "Rol" })).getByRole("button", { name: "Todos" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Campeón" }), { target: { value: "64" } });
+    expect(screen.getAllByTestId("profile-game")).toHaveLength(2);
+    fireEvent.change(screen.getByRole("combobox", { name: "Campeón" }), { target: { value: "238" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Rol" })).getByRole("button", { name: "Top" }));
+    expect(screen.getByText("Ninguna partida con estos filtros.")).toBeInTheDocument();
+  });
+});
+
+describe("filterGames", () => {
+  const a = match({ kills: 2, deaths: 4, assists: 2, cs: 100 });
+  const b = match({ kills: 10, deaths: 1, assists: 5, cs: 300, position: "MIDDLE", championId: 238 });
+  const c = match({ kills: 5, deaths: 5, assists: 5, cs: 200, queueId: 450, position: "" });
+  const all = [a, b, c];
+  it("queue, role and champion together; newest first by default", () => {
+    expect(filterGames(all, "all", { role: "all", champ: 0, sort: "recent" })).toEqual([a, b, c]);
+    expect(filterGames(all, "solo", { role: "MIDDLE", champ: 0, sort: "recent" })).toEqual([b]);
+    expect(filterGames(all, "all", { role: "all", champ: 64, sort: "recent" })).toEqual([a, c]);
+  });
+  it("best KDA or most CS per minute first", () => {
+    expect(filterGames(all, "all", { role: "all", champ: 0, sort: "kda" })).toEqual([b, c, a]);
+    expect(filterGames(all, "all", { role: "all", champ: 0, sort: "csMin" })).toEqual([b, c, a]);
   });
 });
