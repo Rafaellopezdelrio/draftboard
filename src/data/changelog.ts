@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.18",
+    date: "2026-12-01",
+    highlights: [
+      "✨ Aspecto nuevo en toda la app: menú a la izquierda, paneles con luz y pantallas viejas puestas al día",
+      "🏠 Inicio y Perfil rehechos: tarjeta de rango con arte, historial de PL, partidas con nota de 0 a 10 y el Historial dentro de Perfil",
+      "📈 Tendencias, Plan de 7 días y Buscar jugador más claros: el plan va por días y puedes marcar los que hagas",
+      "🎮 Partida y post-partida: marcador completo, quién mató a quién, rango de cada jugador y barra de objetivos",
+      "⚡ Cuándo es fuerte cada campeón: los 173, y las barras vuelven a verse",
+    ],
+    highlightsEn: [
+      "✨ New look across the app: sidebar menu, lit panels and older screens brought up to date",
+      "🏠 Home and Profile redone: rank card with art, LP history, games graded 0 to 10 and the history inside Profile",
+      "📈 Trends, 7-day plan and player search clearer: the plan goes day by day and you can tick the days you do",
+      "🎮 In game and after the game: full scoreboard, who killed who, every player's rank and an objectives bar",
+      "⚡ When each champion is strong: all 173, and the bars show again",
+    ],
+  },
+  {
     version: "0.6.17",
     date: "2026-11-30",
     highlights: [

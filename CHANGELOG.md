@@ -6,6 +6,31 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.18] — 2026-12-01
+
+### Changed
+- New look across the app (Invade-style): violet light, lit panels, sidebar
+  navigation, hextech titles; older screens and dialogs moved to it, old
+  glass/gold CSS removed.
+- Home: rank card with season art, Flex rank, LP trend, bigger last game,
+  key points open their detail.
+- Profile: LP history, games by day, champions, friends, full game rows with
+  filters; Historial now lives in Perfil's games tab. Grade shown 0-10.
+- Post-game and live: full match header, scoreboard, who-killed-who, gold
+  graph, player cards with every player's rank.
+- Tendencias redone in clear blocks; 7-day plan by days (goal / drill / how
+  to check, today, ticks); Buscar jugador in words with Perfil's game rows.
+- Settings: one entry with Preferences, Riot and Diagnostics tabs; every
+  option in plain words (es + en).
+- Overlay: objectives bar with soul race and a "buy now" card; in-game
+  windows follow the brand colour.
+- Power spike profiles for all 173 champions; the bars draw again.
+
+### Fixed
+- Remakes shown grey and left out of stats; Ranked 5s queue option.
+- Players the game hides in champ select are never looked up.
+- Rank emblems load again; pages open at the top.
+
 ## [0.6.17] — 2026-11-30
 
 ### Fixed
