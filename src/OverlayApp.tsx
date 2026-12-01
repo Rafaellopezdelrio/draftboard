@@ -17,6 +17,7 @@ import { setRiotProxyUrl } from "./services/riotApi";
 import { validateProxyUrl } from "./services/inputValidation";
 import { usePrefsStore } from "./state/prefsStore";
 import { useLiveGame, useLiveGameTime } from "./hooks/useLiveGame";
+import { useSharedAccent } from "./hooks/useThemeAccent";
 import {
   assertOverlayTopmost,
   setOverlayClickthrough,
@@ -51,6 +52,8 @@ function ovCoachColor(sev: LiveCoachSeverity): string {
 
 export function OverlayApp() {
   const { t } = useTranslation();
+  // The brand colour picked in the main window, live.
+  useSharedAccent();
   const liveState = useLiveGame(true);
   const { inGame, snapshot } = liveState;
   // Smooth 1s interpolation of the 2s-poll gameTime — used by the

@@ -9,18 +9,37 @@
 
 import { useEffect } from "react";
 import { usePrefsStore } from "../state/prefsStore";
-import { accentVars, DEFAULT_ACCENT, parseAccent } from "../services/accentColor";
+import {
+  applyAccent,
+  DEFAULT_ACCENT,
+  parseAccent,
+  shareAccent,
+  sharedAccent,
+  SHARED_ACCENT_KEY,
+} from "../services/accentColor";
 
-/** Mirror `prefs.accentTheme` onto the root CSS variables. SSR-safe. */
+/** Main window: apply `prefs.accentTheme` and share it with the in-game windows. */
 export function useThemeAccent(): void {
   const accentTheme = usePrefsStore((s) => s.prefs.accentTheme);
+  const loaded = usePrefsStore((s) => s.loaded);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const root = document.documentElement;
     const hex = parseAccent(accentTheme) ?? DEFAULT_ACCENT;
-    for (const [name, value] of Object.entries(accentVars(hex))) {
-      if (hex === DEFAULT_ACCENT) root.style.removeProperty(name);
-      else root.style.setProperty(name, value);
-    }
-  }, [accentTheme]);
+    applyAccent(hex);
+    // Before the saved prefs load this is only the default: don't share it.
+    if (loaded) shareAccent(hex);
+  }, [accentTheme, loaded]);
+}
+
+/** In-game windows: follow the colour the main window shares, live. */
+export function useSharedAccent(): void {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    applyAccent(sharedAccent());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SHARED_ACCENT_KEY) applyAccent(sharedAccent());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 }

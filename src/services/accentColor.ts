@@ -29,6 +29,35 @@ function mix(c: Rgb, to: Rgb, t: number): string {
   return `#${c.map((x, i) => Math.round(x + (to[i] - x) * t).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Sets the brand colour on <html>; the default colour leaves App.css alone. */
+export function applyAccent(hex: string): void {
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(accentVars(hex))) {
+    if (hex === DEFAULT_ACCENT) root.style.removeProperty(name);
+    else root.style.setProperty(name, value);
+  }
+}
+
+// The in-game windows cannot read the preferences database: the main
+// window leaves the colour in the storage all windows share.
+export const SHARED_ACCENT_KEY = "draftboard:accent";
+
+export function shareAccent(hex: string): void {
+  try {
+    localStorage.setItem(SHARED_ACCENT_KEY, hex);
+  } catch {
+    // storage blocked: the in-game windows stay violet
+  }
+}
+
+export function sharedAccent(): string {
+  try {
+    return parseAccent(localStorage.getItem(SHARED_ACCENT_KEY)) ?? DEFAULT_ACCENT;
+  } catch {
+    return DEFAULT_ACCENT;
+  }
+}
+
 /** The CSS variables (App.css) that carry the brand colour, for `hex`. */
 export function accentVars(hex: string): Record<string, string> {
   const c = rgbOf(hex);
