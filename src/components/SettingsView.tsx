@@ -19,6 +19,7 @@ import { fetchLatestPatch } from "../services/dataDragon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type UiLocale } from "../i18n";
 import { HelpTip } from "./ui/HelpTip";
+import { UpdateChannelPicker } from "./prefs/UpdateChannelField";
 
 const REGIONS: { value: Region; label: string }[] = [
   { value: "euw1", label: "EU West" },
@@ -231,12 +232,12 @@ export function SettingsView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={SETTINGS_TITLE_ID}
-      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-16"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-6 w-[520px] space-y-3 max-h-[calc(100vh-80px)] overflow-y-auto"
+        className="animate-fade-in iv-panel p-6 w-[520px] space-y-3 max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={SETTINGS_TITLE_ID} className="text-[20px] font-semibold text-white">{t("settings.title")}</h2>
@@ -477,30 +478,6 @@ export function SettingsView({ onClose }: Props) {
         />
       )}
     </div>
-  );
-}
-
-/** Update channel picker. Stable (default) = vetted releases only.
- * Beta = opt-in to pre-release builds for early access (may have bugs).
- * appUpdater reads `prefs.updateChannel` on every check + selects the
- * matching manifest URL — flipping this triggers a new check on next
- * mount of useUpdateCheck. */
-function UpdateChannelPicker() {
-  const { t } = useTranslation();
-  const channel = usePrefsStore((s) => s.prefs.updateChannel);
-  const setPref = usePrefsStore((s) => s.set);
-  return (
-    <select
-      value={channel}
-      onChange={(e) =>
-        setPref("updateChannel", e.target.value as "stable" | "beta")
-      }
-      aria-label={t("settings.updateChannel")}
-      className="w-full bg-bg px-3 py-2 rounded border border-border-subtle text-white"
-    >
-      <option value="stable">{t("settings.stableOption")}</option>
-      <option value="beta">{t("settings.betaOption")}</option>
-    </select>
   );
 }
 

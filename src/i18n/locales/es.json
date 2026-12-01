@@ -1445,16 +1445,19 @@
   "preferences": {
     "title": "Preferencias",
     "resetAll": "Restablecer todo",
-    "searchPlaceholder": "Buscar preferencia... (ej: runas, ai, voz)",
+    "searchPlaceholder": "Buscar... (ej: runas, voz, IA)",
     "clearSearch": "Limpiar búsqueda",
-    "presetsLabel": "Presets · 1 click",
-    "disableAllTitle": "Apaga auto-aplicar runas, hechizos, item sets y on-hover. No toca nada de la UI ni de los datos.",
-    "disableAll": "Desactivar TODAS las auto-acciones LCU",
+    "presetsLabel": "Empieza rápido",
+    "disableAllTitle": "Deja de aplicar runas, hechizos y sets de objetos por su cuenta (también al pasar el ratón). No toca nada más.",
+    "disableAll": "Apagar todo",
     "noResults": "Sin resultados para \"{{query}}\".",
     "done": "Hecho",
     "confirmResetTitle": "¿Restablecer todas las preferencias?",
     "confirmResetMsg": "Esto borrará tus toggles, claves de API, prefs de meta y tema. Tu historial de partidas y datos personales NO se tocan. La acción no se puede deshacer.",
-    "confirmResetLabel": "Restablecer"
+    "confirmResetLabel": "Restablecer",
+    "subtitle": "Cómo se comporta Draftboard. Los cambios se guardan solos.",
+    "general": "General",
+    "sectionsNav": "Apartados"
   },
   "prefs": {
     "voice": {
@@ -1589,8 +1592,8 @@
       "draftPanels": "Paneles del draft",
       "scoring": "Cómo se calculan las sugerencias",
       "safetyUx": "Seguridad y experiencia",
-      "lcuAuto": "Acciones automáticas (LCU)",
-      "coachPostGame": "Coach (post-game)",
+      "lcuAuto": "Lo que la app hace sola en el cliente",
+      "coachPostGame": "Coach después de la partida",
       "realtime": "Tiempo real",
       "ui": "Interfaz",
       "privacy": "Privacidad",

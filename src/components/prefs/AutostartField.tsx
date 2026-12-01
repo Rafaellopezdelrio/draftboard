@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Toggle } from "./Toggle";
 import {
   disableAutostart,
   enableAutostart,
@@ -39,24 +40,20 @@ export function AutostartField() {
       <h3 className="text-xs uppercase tracking-wide text-white/50 mb-2">
         {t("prefs.autostart.title")}
       </h3>
-      <label className="flex items-center gap-3 cursor-pointer p-2 rounded hover:bg-white/5 transition">
-        <input
-          type="checkbox"
+      <div className="-mx-3">
+        <Toggle
+          label={
+            busy
+              ? `${t("prefs.autostart.toggle")} · ${t("prefs.autostart.applying")}`
+              : t("prefs.autostart.toggle")
+          }
+          detail={t("prefs.autostart.desc")}
           checked={!!enabled}
-          disabled={busy || enabled === null}
-          onChange={toggle}
-          className="w-4 h-4 accent-accent"
+          onChange={() => {
+            if (enabled !== null) void toggle();
+          }}
         />
-        <div className="flex-1">
-          <p className="text-sm text-white">
-            {t("prefs.autostart.toggle")}
-            {busy && <span className="ml-2 text-xs text-white/40">{t("prefs.autostart.applying")}</span>}
-          </p>
-          <p className="text-xs text-white/50 mt-0.5">
-            {t("prefs.autostart.desc")}
-          </p>
-        </div>
-      </label>
+      </div>
     </section>
   );
 }

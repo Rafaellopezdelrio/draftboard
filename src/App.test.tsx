@@ -378,19 +378,36 @@ describe("App — header", () => {
     expect(screen.queryByTestId(view)).not.toBeInTheDocument();
   });
 
-  it("one Configuración entry opens Preferencias, with tabs to Riot config and Diagnóstico", async () => {
+  it("players (not DEV) get no Riot config place", async () => {
+    vi.stubEnv("DEV", false);
+    try {
+      await renderApp();
+      fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+      expect(screen.getByRole("button", { name: "Preferencias" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Diagnóstico" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Configuración Riot" })).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("Configuración opens its places in the sidebar; each one opens its page", async () => {
     await renderApp();
+    expect(screen.queryByRole("button", { name: "Preferencias" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
-    expect(await screen.findByTestId("PreferencesView")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Configuración" })).toHaveAttribute("aria-current", "page");
-    fireEvent.click(screen.getByRole("tab", { name: "Configuración Riot" }));
-    expect(await screen.findByTestId("SettingsView")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configuración" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByTestId("PreferencesView")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Diagnóstico" }));
-    expect(await screen.findByTestId("DiagnosticsView")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("close-DiagnosticsView"));
-    expect(screen.queryByTestId("DiagnosticsView")).not.toBeInTheDocument();
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    for (const [label, view] of [
+      ["Preferencias", "PreferencesView"],
+      ["Configuración Riot", "SettingsView"], // DEV only; tests run as DEV
+      ["Diagnóstico", "DiagnosticsView"],
+    ]) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(await screen.findByTestId(view)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-current", "page");
+      fireEvent.click(screen.getByText(`close-${view}`));
+      expect(screen.queryByTestId(view)).not.toBeInTheDocument();
+    }
   });
 
   it("the sidebar keeps one page open at a time and marks it as current", async () => {

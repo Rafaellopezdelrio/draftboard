@@ -2,7 +2,8 @@
 // and what the app sees (League client, patch) at the foot. The active place
 // is a raised violet-tinted row with a short brand bar on its left edge.
 
-import { Wifi, WifiOff } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Wifi, WifiOff } from "lucide-react";
 import { Logo } from "./ui/Logo";
 
 export interface SideNavItem {
@@ -12,6 +13,8 @@ export interface SideNavItem {
   onClick: () => void;
   /** Small dot on the right (e.g. a live game is running). */
   dot?: boolean;
+  /** Sub-places: the row opens/closes them below itself instead of a page. */
+  children?: SideNavItem[];
 }
 
 interface Props {
@@ -24,14 +27,15 @@ interface Props {
   patchLabel: string;
 }
 
-function NavRow({ item, active }: { item: SideNavItem; active: boolean }) {
+function NavRow({ item, active, expanded, sub }: { item: SideNavItem; active: boolean; expanded?: boolean; sub?: boolean }) {
   return (
     <button
       type="button"
       onClick={item.onClick}
       aria-current={active ? "page" : undefined}
+      aria-expanded={item.children ? expanded : undefined}
       title={item.label}
-      className={`group relative w-full flex items-center gap-3 h-9 px-3 rounded-md text-[13px] font-medium transition-colors ${
+      className={`group relative w-full flex items-center gap-3 ${sub ? "h-8 lg:pl-9 text-[12.5px]" : "h-9 text-[13px]"} px-3 rounded-md font-medium transition-colors ${
         active ? "text-white" : "text-white/60 hover:text-white hover:bg-white/[0.035]"
       }`}
       style={
@@ -51,11 +55,22 @@ function NavRow({ item, active }: { item: SideNavItem; active: boolean }) {
       </span>
       <span className="truncate hidden lg:inline">{item.label}</span>
       {item.dot && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-accent hidden lg:block" />}
+      {item.children && (
+        <ChevronDown
+          aria-hidden="true"
+          className={`ml-auto w-3.5 h-3.5 text-white/35 transition-transform hidden lg:block ${expanded ? "rotate-180" : ""}`}
+        />
+      )}
     </button>
   );
 }
 
 export function SideNav({ groups, footer, active, connected, connectedLabel, waitingLabel, patchLabel }: Props) {
+  // Parent rows (Settings) open in place; they stay open while one of their
+  // pages is the current place.
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  const toggle = (key: string) =>
+    setOpenKeys((ks) => (ks.includes(key) ? ks.filter((k) => k !== key) : [...ks, key]));
   return (
     <nav
       aria-label="Draftboard"
@@ -75,9 +90,22 @@ export function SideNav({ groups, footer, active, connected, connectedLabel, wai
         ))}
       </div>
       <div className="pt-3 mt-3 border-t border-[var(--line)] space-y-0.5">
-        {footer.map((it) => (
-          <NavRow key={it.key} item={it} active={active === it.key} />
-        ))}
+        {footer.map((it) => {
+          if (!it.children) return <NavRow key={it.key} item={it} active={active === it.key} />;
+          const childActive = it.children.some((c) => c.key === active);
+          const expanded = childActive || openKeys.includes(it.key);
+          return (
+            <div key={it.key} className="space-y-0.5">
+              <NavRow
+                item={{ ...it, onClick: () => !childActive && toggle(it.key) }}
+                active={false}
+                expanded={expanded}
+              />
+              {expanded &&
+                it.children.map((c) => <NavRow key={c.key} item={c} active={active === c.key} sub />)}
+            </div>
+          );
+        })}
         <div
           className="flex items-center gap-2 px-3 pt-3 text-[12px] text-white/45"
           title={connected ? connectedLabel : waitingLabel}

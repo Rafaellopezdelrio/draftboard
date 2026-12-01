@@ -1,8 +1,7 @@
-// Preferences modal — the surface where the user controls every toggle,
-// preset, and provider key. Heavy lifting (data tables, individual
-// section fields) lives in src/components/prefs/* — this file owns
-// only the dialog shell, search box, preset row, and the SECTIONS map
-// loop. Keeps the file under 200 LOC instead of 850+.
+// Preferences page — every toggle, preset and provider key, laid out
+// like the other pages: header with search, quick-start presets, a
+// section index on the left and one card per section. Heavy lifting
+// (section fields, data tables) lives in src/components/prefs/*.
 
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,8 +24,10 @@ import { MetaSourceField } from "./prefs/MetaSourceField";
 import { ThemeAccentField } from "./prefs/ThemeAccentField";
 import { AnthropicKeyField } from "./prefs/AnthropicKeyField";
 import { VoicePickerField } from "./prefs/VoicePickerField";
+import { UpdateChannelField } from "./prefs/UpdateChannelField";
 
 const PREFS_TITLE_ID = "preferences-view-title";
+const GENERAL_ID = "prefs-general";
 
 interface Props {
   onClose: () => void;
@@ -51,7 +52,7 @@ export function PreferencesView({ onClose }: Props) {
 
   // Apply a preset: write each declared key, leave the rest alone. We
   // await each set() so the SQLite-backed persistence finishes before
-  // the user closes the modal.
+  // the user closes the page.
   const applyPreset = async (preset: Preset) => {
     for (const [key, value] of Object.entries(preset.values)) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,127 +73,153 @@ export function PreferencesView({ onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, true);
 
+  // Jump to a section card from the left index.
+  const jump = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const indexRow =
+    "w-full text-left min-h-8 px-3 rounded-md text-[13px] text-white/60 hover:text-white hover:bg-white/[0.035] leading-tight py-1.5 transition-colors";
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={PREFS_TITLE_ID}
-      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-16"
-      onClick={onClose}
+      className="fixed inset-0 z-50 iv-page overflow-y-auto"
     >
-      <div
-        ref={dialogRef}
-        className="animate-fade-in iv-panel p-4 w-[640px] max-h-[calc(100vh-80px)] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-baseline justify-between mb-3">
-          <h2 id={PREFS_TITLE_ID} className="text-[20px] font-semibold text-white">
-            {t("preferences.title")}
-          </h2>
-          <button
-            onClick={() => setConfirmReset(true)}
-            className="text-xs text-white/50 hover:text-bad"
-          >
-            {t("preferences.resetAll")}
-          </button>
-        </div>
-
-        {/* Search */}
-        <div className="relative mb-3">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("preferences.searchPlaceholder")}
-            className="w-full bg-bg-elev/60 pl-8 pr-8 py-1.5 text-sm rounded-md ring-1 ring-border-subtle focus:ring-accent text-white outline-none transition"
-          />
-          {query && (
+      <div ref={dialogRef} className="animate-fade-in max-w-[1040px] mx-auto px-6 py-6">
+        {/* Header: title, search, reset, done */}
+        <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
+          <div>
+            <h2 id={PREFS_TITLE_ID} className="text-[24px] font-semibold text-white leading-tight">
+              {t("preferences.title")}
+            </h2>
+            <p className="text-[13px] text-white/50 mt-1">{t("preferences.subtitle")}</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("preferences.searchPlaceholder")}
+                className="iv-btn h-9 w-[260px] pl-8 pr-8 text-[13px] text-white placeholder:text-white/40 outline-none focus:ring-1 focus:ring-accent"
+              />
+              {query && (
+                <button
+                  onClick={() => setQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70"
+                  aria-label={t("preferences.clearSearch")}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <button
-              onClick={() => setQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70"
-              aria-label={t("preferences.clearSearch")}
+              onClick={() => setConfirmReset(true)}
+              className="iv-btn h-9 px-3 text-[13px] text-white/60 hover:text-bad"
             >
-              <X className="w-3.5 h-3.5" />
+              {t("preferences.resetAll")}
             </button>
-          )}
+            <button onClick={onClose} className="iv-primary h-9 px-4 text-[13px] font-semibold">
+              {t("preferences.done")}
+            </button>
+          </div>
         </div>
 
-        {/* Presets row — hidden during search to keep results focused */}
+        {/* Presets — hidden during search to keep results focused */}
         {!query && (
-          <div className="mb-4 pb-3 border-b border-border-subtle/40">
-            <p className="text-[10px] uppercase tracking-widest text-white/40 mb-1.5">
+          <section className="mb-5">
+            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-2">
               {t("preferences.presetsLabel")}
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {PRESETS.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => applyPreset(p)}
-                  className="text-left p-2 rounded bg-bg-card/50 ring-1 ring-border-subtle hover:bg-bg-hover hover:ring-accent/40 transition"
+                  className="iv-panel text-left px-4 py-3 hover:brightness-125 transition"
                   title={t(p.description)}
                 >
-                  <p className="text-[11px] font-semibold text-white">{t(p.label)}</p>
-                  <p className="text-[9px] text-white/45 mt-0.5 leading-snug">
-                    {t(p.description)}
-                  </p>
+                  <p className="text-[14px] font-semibold text-white">{t(p.label)}</p>
+                  <p className="text-[12px] text-white/50 mt-0.5 leading-snug">{t(p.description)}</p>
                 </button>
               ))}
             </div>
-            <button
-              onClick={disableAllLcuAuto}
-              className="mt-2 w-full text-[10px] uppercase tracking-widest text-bad/80 hover:text-bad py-1.5 rounded ring-1 ring-bad/30 hover:bg-bad/5 transition"
-              title={t("preferences.disableAllTitle")}
-            >
-              ⛔ {t("preferences.disableAll")}
-            </button>
-          </div>
+          </section>
         )}
 
-        <div className="space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-5 items-start">
+          {/* Section index */}
           {!query && (
-            <>
-              <AutostartField />
-              {/* Only shown when the address was changed: normal users never need it. */}
-              {prefs.riotProxyUrl !== DEFAULT_PREFS.riotProxyUrl && <RiotProxyField />}
-              <MetaSourceField />
-              <ThemeAccentField />
-              <AnthropicKeyField />
-            </>
+            <nav aria-label={t("preferences.sectionsNav")} className="hidden md:block sticky top-6 space-y-0.5">
+              <button onClick={() => jump(GENERAL_ID)} className={indexRow}>
+                {t("preferences.general")}
+              </button>
+              {SECTIONS.map((sec) => (
+                <button key={sec.title} onClick={() => jump(sec.title)} className={indexRow}>
+                  {t(sec.title)}
+                </button>
+              ))}
+            </nav>
           )}
-          {visibleSections.map((sec) => (
-            <section key={sec.title}>
-              <h3 className="text-xs uppercase tracking-wide text-white/50 mb-2">
-                {t(sec.title)}
-              </h3>
-              <div className="space-y-1">
-                {sec.items.map((item) => (
-                  <Toggle
-                    key={item.key}
-                    label={t(item.label)}
-                    detail={item.detail ? t(item.detail) : undefined}
-                    danger={item.danger}
-                    checked={prefs[item.key] as boolean}
-                    onChange={(v) => set(item.key, v)}
-                  />
-                ))}
-                {sec.title === "prefsConfig.sections.voiceCoach" && <VoicePickerField />}
-              </div>
-            </section>
-          ))}
-          {visibleSections.length === 0 && (
-            <p className="text-sm text-white/40 italic text-center py-6">
-              {t("preferences.noResults", { query })}
-            </p>
-          )}
-        </div>
 
-        <div className="flex justify-end mt-4">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-accent text-white font-medium rounded"
-          >
-            {t("preferences.done")}
-          </button>
+          <div className={`space-y-4 min-w-0 ${query ? "md:col-span-2" : ""}`}>
+            {!query && (
+              <section id={GENERAL_ID} className="iv-panel p-4 space-y-5 scroll-mt-6">
+                <h3 className="text-[15px] font-semibold text-white">{t("preferences.general")}</h3>
+                <AutostartField />
+                <UpdateChannelField />
+                <ThemeAccentField />
+                <MetaSourceField />
+                {/* Only shown when the address was changed: normal users never need it. */}
+                {prefs.riotProxyUrl !== DEFAULT_PREFS.riotProxyUrl && <RiotProxyField />}
+              </section>
+            )}
+            {visibleSections.map((sec) => (
+              <section key={sec.title} id={sec.title} className="iv-panel p-2 scroll-mt-6">
+                <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-1">
+                  <h3 className="text-[15px] font-semibold text-white">{t(sec.title)}</h3>
+                  {sec.title === "prefsConfig.sections.lcuAuto" && !query && (
+                    <button
+                      onClick={disableAllLcuAuto}
+                      className="text-[12px] text-bad/80 hover:text-bad"
+                      title={t("preferences.disableAllTitle")}
+                    >
+                      {t("preferences.disableAll")}
+                    </button>
+                  )}
+                </div>
+                <div className="divide-y divide-[var(--line)]">
+                  {sec.items.map((item) => (
+                    <Toggle
+                      key={item.key}
+                      label={t(item.label)}
+                      detail={item.detail ? t(item.detail) : undefined}
+                      danger={item.danger}
+                      checked={prefs[item.key] as boolean}
+                      onChange={(v) => set(item.key, v)}
+                    />
+                  ))}
+                </div>
+                {sec.title === "prefsConfig.sections.voiceCoach" && (
+                  <div className="px-3 pb-2 pt-1">
+                    <VoicePickerField />
+                  </div>
+                )}
+                {sec.title === "prefsConfig.sections.aiCoach" && !query && (
+                  <div className="px-3 pb-2 pt-3">
+                    <AnthropicKeyField />
+                  </div>
+                )}
+              </section>
+            ))}
+            {visibleSections.length === 0 && (
+              <p className="text-sm text-white/40 italic text-center py-6">
+                {t("preferences.noResults", { query })}
+              </p>
+            )}
+          </div>
         </div>
       </div>
       {confirmReset && (

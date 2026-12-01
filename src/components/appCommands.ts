@@ -46,7 +46,10 @@ export function buildAppCommands(s: AppCommandSetters, t: CmdT): Command[] {
     { id: "prefs", label: t("commands.prefs"), action: () => s.setShowPrefs(true) },
     { id: "diag", label: t("commands.diag"), action: () => s.setShowDiag(true) },
     { id: "privacy", label: t("commands.privacy"), action: () => s.setShowPrivacy(true) },
-    { id: "settings", label: t("commands.settings"), action: () => s.setShowSettings(true) },
+    // Riot config is a developer page; players never see it.
+    ...(import.meta.env.DEV
+      ? [{ id: "settings", label: t("commands.settings"), action: () => s.setShowSettings(true) }]
+      : []),
     // Diagnostic: force the overlay window visible regardless of in-game
     // detection. Tells apart "overlay never opened" (Tauri config bug) from
     // "overlay open but hidden under fullscreen-exclusive game" (LoL

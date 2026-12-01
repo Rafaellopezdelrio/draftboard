@@ -8,7 +8,7 @@
 //     four LCU auto-actions and nothing else.
 //   - "Restablecer todo" goes through a ConfirmDialog; confirm resets to
 //     DEFAULT_PREFS, cancel leaves prefs alone.
-//   - Done button, backdrop click and Escape close the modal.
+//   - Done button and Escape close the page.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
@@ -66,7 +66,7 @@ describe("PreferencesView — toggles", () => {
     expect(screen.getByRole("heading", { name: "Paneles del draft" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "AI Coach" })).toBeInTheDocument();
     // One switch per SECTIONS item.
-    expect(screen.getAllByRole("switch")).toHaveLength(TOGGLE_COUNT);
+    expect(screen.getAllByRole("switch")).toHaveLength(TOGGLE_COUNT + 1); // + Iniciar con Windows
     expect(sw("Modo compacto")).toBeChecked();
     expect(sw("Top picks sugeridos")).not.toBeChecked();
     expect(sw("Probabilidad de ganar el draft")).toBeChecked();
@@ -93,10 +93,10 @@ describe("PreferencesView — toggles", () => {
 describe("PreferencesView — search", () => {
   it("filters items by resolved label text and hides presets + custom fields", async () => {
     await renderView();
-    expect(screen.getByText("Presets · 1 click")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox")).toBeInTheDocument(); // AutostartField
+    expect(screen.getByText("Empieza rápido")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /Iniciar con Windows/ })).toBeInTheDocument(); // AutostartField
 
-    fireEvent.change(screen.getByPlaceholderText(/Buscar preferencia/), {
+    fireEvent.change(screen.getByPlaceholderText(/Buscar\.\.\./), {
       target: { value: "  RUNAS " },
     });
 
@@ -107,15 +107,15 @@ describe("PreferencesView — search", () => {
       "Aplicar runas al hover (intent)",
     ]);
     expect(screen.getByRole("heading", { name: "Paneles del draft" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Acciones automáticas (LCU)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Lo que la app hace sola en el cliente" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Interfaz" })).toBeNull();
-    expect(screen.queryByText("Presets · 1 click")).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText("Empieza rápido")).toBeNull();
+    expect(screen.queryByRole("switch", { name: /Iniciar con Windows/ })).toBeNull();
   });
 
   it("matches on detail text too", async () => {
     await renderView();
-    fireEvent.change(screen.getByPlaceholderText(/Buscar preferencia/), {
+    fireEvent.change(screen.getByPlaceholderText(/Buscar\.\.\./), {
       target: { value: "número al azar" },
     });
     expect(switchNames()).toEqual(["Enviar avisos de errores y uso anónimo"]);
@@ -124,7 +124,7 @@ describe("PreferencesView — search", () => {
 
   it("shows the no-results line and the clear button restores everything", async () => {
     await renderView();
-    const input = screen.getByPlaceholderText(/Buscar preferencia/) as HTMLInputElement;
+    const input = screen.getByPlaceholderText(/Buscar\.\.\./) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "zzzz" } });
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
     expect(screen.getByText('Sin resultados para "zzzz".')).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("PreferencesView — search", () => {
       fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
     });
     expect(input.value).toBe("");
-    expect(screen.getAllByRole("switch")).toHaveLength(TOGGLE_COUNT);
+    expect(screen.getAllByRole("switch")).toHaveLength(TOGGLE_COUNT + 1); // + Iniciar con Windows
     expect(screen.queryByRole("button", { name: "Limpiar búsqueda" })).toBeNull();
   });
 });
@@ -171,7 +171,7 @@ describe("PreferencesView — presets", () => {
   it("disable-all turns off only the four LCU auto-actions", async () => {
     setPrefs({ autoApplyRunes: true, autoApplyOnHover: true, autoApplySpells: true, autoApplyItemSet: true });
     await renderView();
-    fireEvent.click(screen.getByRole("button", { name: /Desactivar TODAS las auto-acciones LCU/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Apagar todo" }));
     await waitFor(() => expect(prefs().autoApplyItemSet).toBe(false));
     expect(prefs()).toMatchObject({
       autoApplyRunes: false,
@@ -207,14 +207,13 @@ describe("PreferencesView — reset + close", () => {
     expect(sw("Modo compacto")).not.toBeChecked();
   });
 
-  it("Done button and backdrop click close; clicks inside the panel don't", async () => {
+  it("Done closes; clicks on the page don't (it is a full page, not a popup)", async () => {
     const { onClose } = await renderView();
     fireEvent.click(screen.getByRole("heading", { name: "Preferencias" }));
-    expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("dialog"));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Hecho" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("Escape closes the modal", async () => {

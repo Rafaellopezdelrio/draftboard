@@ -1445,16 +1445,19 @@
   "preferences": {
     "title": "Preferences",
     "resetAll": "Reset all",
-    "searchPlaceholder": "Search preference... (e.g. runes, ai, voice)",
+    "searchPlaceholder": "Search... (e.g. runes, voice, AI)",
     "clearSearch": "Clear search",
-    "presetsLabel": "Presets · 1 click",
-    "disableAllTitle": "Turns off auto-apply for runes, spells, item sets and on-hover. Doesn't touch the UI or any data.",
-    "disableAll": "Disable ALL LCU auto-actions",
+    "presetsLabel": "Quick start",
+    "disableAllTitle": "Stops applying runes, spells and item sets on its own (also on hover). Nothing else changes.",
+    "disableAll": "Turn all off",
     "noResults": "No results for \"{{query}}\".",
     "done": "Done",
     "confirmResetTitle": "Reset all preferences?",
     "confirmResetMsg": "This clears your toggles, API keys, meta prefs and theme. Your match history and personal data are NOT touched. This can't be undone.",
-    "confirmResetLabel": "Reset"
+    "confirmResetLabel": "Reset",
+    "subtitle": "How Draftboard behaves. Changes save on their own.",
+    "general": "General",
+    "sectionsNav": "Sections"
   },
   "prefs": {
     "voice": {
@@ -1589,8 +1592,8 @@
       "draftPanels": "Draft panels",
       "scoring": "How suggestions are scored",
       "safetyUx": "Safety & experience",
-      "lcuAuto": "Automatic actions (LCU)",
-      "coachPostGame": "Coach (post-game)",
+      "lcuAuto": "What the app does in the client",
+      "coachPostGame": "Coach after the game",
       "realtime": "Real-time",
       "ui": "Interface",
       "privacy": "Privacy",

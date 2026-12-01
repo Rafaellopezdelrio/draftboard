@@ -26,6 +26,9 @@ import {
   History,
   Swords,
   Cog,
+  Activity,
+  KeyRound,
+  SlidersHorizontal,
   Home,
   Search,
   Trophy,
@@ -166,7 +169,6 @@ import { buildAppCommands } from "./components/appCommands";
 import { SideNav } from "./components/SideNav";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useScheduledJobs } from "./state/scheduledJobs";
-import { SettingsTabs } from "./components/SettingsTabs";
 import { useGamePhase } from "./state/inGameDetection";
 import { useTeamMode } from "./hooks/useTeamMode";
 import { liveStyle, orderForTeam } from "./engine/teamStyle";
@@ -759,7 +761,9 @@ function App() {
     : showHistory ? "history"
     : showChampions ? "champions"
     : showLessonPlan ? "lesson"
-    : showPrefs || showSettings || showDiag ? "settings"
+    : showPrefs ? "prefs"
+    : showSettings ? "riot"
+    : showDiag ? "diag"
     : "home";
 
   return (
@@ -808,7 +812,20 @@ function App() {
           ],
         ]}
         footer={[
-          { key: "settings", label: t("nav.settings"), icon: <Cog />, onClick: () => goTo(setShowPrefs) },
+          {
+            key: "settings",
+            label: t("nav.settings"),
+            icon: <Cog />,
+            onClick: () => {},
+            children: [
+              { key: "prefs", label: t("nav.preferences"), icon: <SlidersHorizontal />, onClick: () => goTo(setShowPrefs) },
+              // Players get no Riot page: the app finds the account on its own.
+              ...(import.meta.env.DEV
+                ? [{ key: "riot", label: t("nav.riotConfig"), icon: <KeyRound />, onClick: () => goTo(setShowSettings) }]
+                : []),
+              { key: "diag", label: t("nav.diagnostics"), icon: <Activity />, onClick: () => goTo(setShowDiag) },
+            ],
+          },
           { key: "feedback", label: t("nav.feedback"), icon: <MessageSquare />, onClick: () => setShowFeedback(true) },
         ]}
       />
@@ -1170,12 +1187,6 @@ function App() {
           would otherwise blank the screen). ViewBoundary tags Sentry with
           the viewName and offers Reintentar + Cerrar to recover. */}
       <Suspense fallback={null}>
-        {(showPrefs || showSettings || showDiag) && (
-          <SettingsTabs
-            active={showSettings ? "riot" : showDiag ? "diag" : "prefs"}
-            onPick={(tab) => goTo(tab === "riot" ? setShowSettings : tab === "diag" ? setShowDiag : setShowPrefs)}
-          />
-        )}
         {showSettings && (
           <ViewBoundary viewName="SettingsView" onClose={() => setShowSettings(false)}>
             <SettingsView onClose={() => setShowSettings(false)} />
