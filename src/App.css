@@ -269,13 +269,17 @@ html, body {
 .rank-rays {
   animation: rank-rays-spin 40s linear infinite;
 }
+.rank-rays-rev {
+  animation: rank-rays-spin 70s linear infinite reverse;
+}
 @keyframes rank-rays-spin {
   to {
     transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rank-rays {
+  .rank-rays,
+  .rank-rays-rev {
     animation: none;
   }
 }

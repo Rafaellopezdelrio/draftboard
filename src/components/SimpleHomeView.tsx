@@ -447,7 +447,14 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
               <div className="relative flex items-center gap-x-6 gap-y-4 flex-wrap">
                 <div className="flex items-center gap-4 min-w-0">
                   {emblem && badEmblem !== emblem && (
-                    <GlowEmblem src={emblem} color={glow} onError={() => setBadEmblem(emblem)} testId="home-emblem" />
+                    <GlowEmblem
+                      src={emblem}
+                      color={glow}
+                      rays={0.36}
+                      className="ml-2.5 mt-2.5"
+                      onError={() => setBadEmblem(emblem)}
+                      testId="home-emblem"
+                    />
                   )}
                   <div className="min-w-0">
                     <p className={LABEL}>{t("simpleHome.soloLabel")}</p>
