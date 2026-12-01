@@ -675,9 +675,12 @@
     "matrix": {
       "title": "Who killed who",
       "cell": "{{killer}} killed {{victim}} {{k}} times · {{victim}} killed {{killer}} {{d}} times",
-      "kills": "Kills",
-      "deaths": "Deaths",
-      "lane": "Your lane opponent"
+      "lane": "Your lane opponent",
+      "ally": "Your team",
+      "enemy": "Enemies",
+      "how": "= your ally killed them twice and died to them once.",
+      "won": "Won the duel",
+      "lost": "Lost the duel"
     },
     "over": {
       "title": "Over the game",

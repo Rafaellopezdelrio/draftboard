@@ -672,9 +672,12 @@
     "matrix": {
       "title": "Quién mató a quién",
       "cell": "{{killer}} mató a {{victim}} {{k}} veces · {{victim}} mató a {{killer}} {{d}} veces",
-      "kills": "Asesinatos",
-      "deaths": "Muertes",
-      "lane": "Tu rival de línea"
+      "lane": "Tu rival de línea",
+      "ally": "Tu equipo",
+      "enemy": "Rivales",
+      "how": "= tu aliado lo mató 2 veces y murió contra él 1.",
+      "won": "Ganó el cruce",
+      "lost": "Perdió el cruce"
     },
     "over": {
       "title": "Durante la partida",

@@ -420,12 +420,15 @@ function KillMatrixPanel({ match, timeline, me, champs }: { match: MatchFull; ti
   if (!m) return null;
   const icon = (p: MatchParticipant) => {
     const c = champOf(champs, p.championId);
-    return c ? <img src={c.iconUrl} alt={c.name} title={nameOf(p, champs)} className="w-7 h-7 rounded-md" /> : <span className="w-7 h-7" />;
+    return c ? <img src={c.iconUrl} alt={c.name} title={nameOf(p, champs)} className="w-7 h-7 min-w-7 rounded-md shrink-0" /> : <span className="w-7 h-7 shrink-0" />;
   };
   return (
     <section className="iv-panel p-3 flex flex-col gap-2" data-testid="kill-matrix" aria-label={t("coach.matrix.title")}>
       <h3 className="text-[14px] font-semibold text-white">{t("coach.matrix.title")}</h3>
-      <table className="border-separate border-spacing-1">
+      <p className="text-[11px] text-white/45 -mt-1">
+        {t("coach.matrix.ally")} ↓ · {t("coach.matrix.enemy")} →
+      </p>
+      <table className="border-separate border-spacing-1 self-start">
         <thead>
           <tr>
             <th />
@@ -437,31 +440,52 @@ function KillMatrixPanel({ match, timeline, me, champs }: { match: MatchFull; ti
           </tr>
         </thead>
         <tbody>
-          {m.rows.map((r, ri) => (
-            <tr key={r.participantId}>
-              <th className="font-normal">{icon(r)}</th>
-              {m.cols.map((c, ci) => {
-                const k = m.kills[ri][ci];
-                const d = m.deaths[ri][ci];
-                const lane = r.puuid === me?.puuid && !!c.position && c.position === r.position;
-                return (
-                  <td
-                    key={c.participantId}
-                    className={`w-11 h-9 rounded-md text-center text-[12px] iv-fig ${lane ? "ring-1 ring-accent-soft bg-accent/10" : "bg-white/[0.04]"} ${k || d ? "" : "opacity-40"}`}
-                    title={t("coach.matrix.cell", { killer: nameOf(r, champs), victim: nameOf(c, champs), k, d })}
-                  >
-                    <span className="text-good">{k}</span> <span className="text-bad">{d}</span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {m.rows.map((r, ri) => {
+            const mine = r.puuid === me?.puuid;
+            return (
+              <tr key={r.participantId}>
+                <th className="font-normal">
+                  <span className={`flex items-center gap-1.5 ${mine ? "text-accent-soft" : "text-white/55"}`}>
+                    <span className={`inline-flex shrink-0 rounded-md ${mine ? "ring-2 ring-accent-soft" : ""}`}>{icon(r)}</span>
+                    {mine && <span className="text-[11px] font-semibold">{t("coach.you")}</span>}
+                  </span>
+                </th>
+                {m.cols.map((c, ci) => {
+                  const k = m.kills[ri][ci];
+                  const d = m.deaths[ri][ci];
+                  const lane = mine && !!c.position && c.position === r.position;
+                  // Who won this duel: blue when the ally killed more, red when they died more.
+                  const tone = !k && !d ? "bg-white/[0.02]" : k > d ? "bg-good/15" : d > k ? "bg-bad/15" : "bg-white/[0.06]";
+                  return (
+                    <td
+                      key={c.participantId}
+                      className={`w-14 h-10 rounded-md text-center text-[14px] iv-fig ${tone} ${lane ? "ring-2 ring-accent-soft" : ""} ${mine ? "font-semibold" : ""}`}
+                      title={t("coach.matrix.cell", { killer: nameOf(r, champs), victim: nameOf(c, champs), k, d })}
+                    >
+                      {k || d ? (
+                        <>
+                          <span className={k ? "text-good" : "text-white/30"}>{k}</span>
+                          <span className="text-white/30 mx-1">–</span>
+                          <span className={d ? "text-bad" : "text-white/30"}>{d}</span>
+                        </>
+                      ) : (
+                        <span className="text-white/20">·</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      <p className="flex gap-3 text-[11px] text-white/50">
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-good" />{t("coach.matrix.kills")}</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-bad" />{t("coach.matrix.deaths")}</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm ring-1 ring-accent-soft" />{t("coach.matrix.lane")}</span>
+      <p className="text-[12px] text-white/60">
+        <span className="iv-fig"><span className="text-good">2</span> – <span className="text-bad">1</span></span> {t("coach.matrix.how")}
+      </p>
+      <p className="flex gap-3 flex-wrap text-[11px] text-white/50">
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-good/40" />{t("coach.matrix.won")}</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-bad/40" />{t("coach.matrix.lost")}</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm ring-2 ring-accent-soft" />{t("coach.matrix.lane")}</span>
       </p>
     </section>
   );
