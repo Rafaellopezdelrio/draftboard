@@ -792,7 +792,8 @@
     "enemies": "Enemigos",
     "resetDraft": "Reiniciar draft",
     "rightClickGuide": "Click derecho: ver guía de {{name}}",
-    "pickSlot": "Pick {{n}}",
+    "pickSlotAlly": "Aliado {{n}} · por elegir",
+    "pickSlotEnemy": "Rival {{n}} · por elegir",
     "winProbability": "probabilidad de ganar"
   },
   "suggestions": {

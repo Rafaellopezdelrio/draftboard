@@ -260,8 +260,8 @@ function SideColumn({
                     </p>
                   </>
                 ) : (
-                  <p className="text-[10px] text-white/25 uppercase tracking-widest">
-                    {t("draft.pickSlot", { n: slot.index + 1 })}
+                  <p className="text-[11px] text-white/35">
+                    {t(isAlly ? "draft.pickSlotAlly" : "draft.pickSlotEnemy", { n: slot.index + 1 })}
                   </p>
                 )}
               </div>

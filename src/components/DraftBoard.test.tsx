@@ -49,10 +49,10 @@ describe("DraftBoard", () => {
 
   it("renders both columns with 5 empty ban and pick slots and no reset button", () => {
     render(<DraftBoard db={db} />);
-    for (const title of ["Tu equipo", "Enemigos"]) {
+    for (const [title, who] of [["Tu equipo", "Aliado"], ["Enemigos", "Rival"]]) {
       const col = within(column(title));
       for (let n = 1; n <= 5; n++) {
-        expect(col.getByRole("button", { name: `Pick ${n}` })).toBeInTheDocument();
+        expect(col.getByRole("button", { name: `${who} ${n} · por elegir` })).toBeInTheDocument();
         expect(col.getByTitle(`Ban ${n}`)).toBeInTheDocument();
       }
     }
@@ -64,7 +64,7 @@ describe("DraftBoard", () => {
     const user = userEvent.setup();
     render(<DraftBoard db={db} />);
 
-    await user.click(within(column("Tu equipo")).getByRole("button", { name: "Pick 2" }));
+    await user.click(within(column("Tu equipo")).getByRole("button", { name: "Aliado 2 · por elegir" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("option", { name: /Ahri/ }));
 
@@ -79,8 +79,8 @@ describe("DraftBoard", () => {
       "https://cdn.test/Ahri.png"
     );
     // Other ally slots stay empty.
-    expect(within(column("Tu equipo")).queryByRole("button", { name: "Pick 2" })).toBeNull();
-    expect(within(column("Tu equipo")).getByRole("button", { name: "Pick 1" })).toBeInTheDocument();
+    expect(within(column("Tu equipo")).queryByRole("button", { name: "Aliado 2 · por elegir" })).toBeNull();
+    expect(within(column("Tu equipo")).getByRole("button", { name: "Aliado 1 · por elegir" })).toBeInTheDocument();
   });
 
   it("banning from an enemy ban slot writes the ban index and renders the banned icon", async () => {
@@ -105,7 +105,7 @@ describe("DraftBoard", () => {
     useDraftStore.getState().setBan("enemy", 0, "103");
     render(<DraftBoard db={db} />);
 
-    await user.click(within(column("Enemigos")).getByRole("button", { name: "Pick 1" }));
+    await user.click(within(column("Enemigos")).getByRole("button", { name: "Rival 1 · por elegir" }));
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(1);
     expect(options[0]).toHaveTextContent("Jinx");
@@ -114,7 +114,7 @@ describe("DraftBoard", () => {
   it("Escape closes the picker without touching the store", async () => {
     const user = userEvent.setup();
     render(<DraftBoard db={db} />);
-    await user.click(within(column("Tu equipo")).getByRole("button", { name: "Pick 1" }));
+    await user.click(within(column("Tu equipo")).getByRole("button", { name: "Aliado 1 · por elegir" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -134,7 +134,7 @@ describe("DraftBoard", () => {
     expect(s.enemy[4].championKey).toBeNull();
     expect(s.bans).toEqual({ ally: [], enemy: [] });
     expect(screen.queryByRole("button", { name: /Reiniciar draft/ })).toBeNull();
-    expect(within(column("Enemigos")).getByRole("button", { name: "Pick 5" })).toBeInTheDocument();
+    expect(within(column("Enemigos")).getByRole("button", { name: "Rival 5 · por elegir" })).toBeInTheDocument();
   });
 
   it("a lone enemy ban enables reset, but it is hidden while the LCU drives the draft", () => {
@@ -158,7 +158,7 @@ describe("DraftBoard", () => {
       expect(listener).toHaveBeenCalledTimes(1);
       expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ championKey: "266" });
 
-      const empty = within(column("Tu equipo")).getByRole("button", { name: "Pick 1" });
+      const empty = within(column("Tu equipo")).getByRole("button", { name: "Aliado 1 · por elegir" });
       expect(fireEvent.contextMenu(empty)).toBe(true);
       expect(listener).toHaveBeenCalledTimes(1);
     } finally {
