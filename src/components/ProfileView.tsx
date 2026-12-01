@@ -980,8 +980,10 @@ function GamesTab({
 
 /** One game: what the stored summary has, plus items, spells, runes, kill
  *  participation, damage, labels and our score when the details are kept. */
-function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: {
+export function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago, full: given }: {
   m: MatchRow;
+  /** The game's details when the caller already has them (Buscar jugador). */
+  full?: MatchFull | null;
   champs: ChampionDb["champions"];
   account: Account | null;
   tier: string | null;
@@ -992,7 +994,7 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const full = account ? cachedMatch(account, m.matchId) : null;
+  const full = given !== undefined ? given : account ? cachedMatch(account, m.matchId) : null;
   const me = (account && full?.participants.find((p) => p.puuid === account.puuid)) || null;
   const scores = full && me ? scoresOf(full, tier) : null;
   const mine = me ? scores?.get(me.puuid) : undefined;

@@ -11,8 +11,10 @@ import {
   getRecentMatchIds,
   getMatchFull,
   getRiotProxyUrl,
+  summaryOf,
   RiotNotFoundError,
   type ChampionMasteryDto,
+  type MatchFull,
   type LeagueEntryDto,
   type Region,
 } from "../services/riotApi";
@@ -25,30 +27,27 @@ import { useRef } from "react";
 
 const SUMMONER_TITLE_ID = "summoner-lookup-title";
 import { Panel, PanelHeader } from "./ui/Panel";
-import { RankBadge } from "./ui/RankBadge";
-import { StatCard } from "./ui/StatCard";
-import { Search, User, Trophy, Star, Swords, Copy, Check, ExternalLink, TrendingUp, Flame } from "lucide-react";
+import { Search, User, Trophy, Star, Swords, ExternalLink, Flame, Snowflake } from "lucide-react";
 import { Skeleton, SkeletonRow } from "./ui/Skeleton";
-import { SparkLine } from "./ui/SparkLine";
-import { isRemake } from "../engine/remake";
+import { played, resultOf } from "../engine/remake";
+import { currentStreak } from "../engine/profileStats";
+import { NO_DIVISION } from "../data/rankStyle";
+import { queueName } from "./ui/queueName";
+import { GameRow } from "./ProfileView";
+import type { MatchRow } from "../services/matchRepo";
 
-/** Remakes count as neither win nor loss (shown grey). */
-const remade = (m: { duration: number }) => isRemake({ durationSec: m.duration });
+/** Small square per game: blue won, red lost, grey remake. */
+const RESULT_BG = { win: "bg-good", loss: "bg-bad", remake: "bg-white/25" } as const;
 
 interface Props {
   db: ChampionDb;
   onClose: () => void;
 }
 
+/** One of the player's games: the same row Perfil shows, plus its details. */
 interface RecentMatch {
-  championId: number;
-  win: boolean;
-  kills: number;
-  deaths: number;
-  assists: number;
-  cs: number;
-  duration: number;
-  queueId: number;
+  row: MatchRow;
+  full: MatchFull;
 }
 
 interface ScoutData {
@@ -74,15 +73,6 @@ function rankEmblem(tier: string | undefined): string | null {
   ];
   if (!valid.includes(t)) return null;
   return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${t}.png`;
-}
-
-/** KDA color thresholds: ≥5 elite, 3-5 good, 2-3 ok, <2 bad. */
-function kdaColor(k: number, d: number, a: number): string {
-  const kda = d === 0 ? k + a : (k + a) / d;
-  if (kda >= 5) return "text-accent";
-  if (kda >= 3) return "text-good";
-  if (kda >= 2) return "text-white/75";
-  return "text-bad";
 }
 
 const REGIONS: Array<{ value: string; label: string; region: Region }> = [
@@ -216,25 +206,16 @@ export function SummonerLookupView({ db, onClose }: Props) {
       const soloq =
         leagueEntries.find((e) => e.queueType === "RANKED_SOLO_5x5") ?? null;
 
-      // Fetch a few recent matches summary. We pull richer per-game
-      // detail (CS, separate K/D/A, queueId) so the UI can show form
-      // streak, color-code KDA per row, and label queue type.
+      // The last games in full, so each row looks like Perfil's: grade,
+      // items, spells, runes, opponent and the scoreboard when opened.
       const recents = await Promise.all(
-        matchIds.slice(0, 7).map(async (id) => {
+        matchIds.slice(0, 5).map(async (id) => {
           try {
             const full = await getMatchFull(cfg, id);
-            const me = full.participants.find((p) => p.puuid === account.puuid);
-            if (!me) return null;
-            return {
-              championId: me.championId,
-              win: me.win,
-              kills: me.kills,
-              deaths: me.deaths,
-              assists: me.assists,
-              cs: me.cs,
-              duration: full.durationSec,
-              queueId: full.queueId,
-            } satisfies RecentMatch;
+            const s = summaryOf(full, account.puuid);
+            if (!s) return null;
+            const row: MatchRow = { ...s, visionScore: s.visionScore ?? null, goldEarned: s.goldEarned ?? null };
+            return { row, full } satisfies RecentMatch;
           } catch {
             return null;
           }
@@ -261,40 +242,18 @@ export function SummonerLookupView({ db, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, true);
 
-  // Derived stats — computed only when we have data. Avg KDA across the
-  // visible matches gives the user an instant "form" snapshot, plus a
-  // streak count + a recent winrate value the sparkline can plot.
-  const matchStats = data
-    ? (() => {
-        const ms = data.recentMatches.filter((m) => !remade(m));
-        if (ms.length === 0) {
-          return { recentWR: 0, avgKda: 0, streakKind: null as "W" | "L" | null, streakLen: 0, csPerMin: 0 };
-        }
-        const wins = ms.filter((m) => m.win).length;
-        const recentWR = (wins / ms.length) * 100;
-        const totalK = ms.reduce((s, m) => s + m.kills, 0);
-        const totalD = ms.reduce((s, m) => s + m.deaths, 0);
-        const totalA = ms.reduce((s, m) => s + m.assists, 0);
-        const avgKda = totalD === 0 ? totalK + totalA : (totalK + totalA) / totalD;
-        // Streak: walk newest → older while win bool stays consistent.
-        const first = ms[0]?.win;
-        let streakLen = 0;
-        for (const m of ms) {
-          if (m.win !== first) break;
-          streakLen++;
-        }
-        const totalCs = ms.reduce((s, m) => s + (m.cs ?? 0), 0);
-        const totalMin = ms.reduce((s, m) => s + m.duration / 60, 0);
-        const csPerMin = totalMin > 0 ? totalCs / totalMin : 0;
-        return {
-          recentWR,
-          avgKda,
-          streakKind: (first ? "W" : "L") as "W" | "L",
-          streakLen,
-          csPerMin,
-        };
-      })()
-    : null;
+  const rows = data ? data.recentMatches.map((m) => m.row) : [];
+  const streak = currentStreak(rows);
+  const counted = played(rows);
+  const recentWins = counted.filter((m) => m.win).length;
+  const tierName = (tier: string) => t(`simpleHome.tiers.${tier.toUpperCase()}`, { defaultValue: tier });
+  const ago = (endMs: number) => {
+    const min = Math.max(1, Math.round((Date.now() - endMs) / 60_000));
+    if (min < 60) return t("simpleHome.agoMin", { n: min });
+    if (min < 60 * 24) return t("simpleHome.agoHours", { n: Math.round(min / 60) });
+    const days = Math.round(min / (60 * 24));
+    return days === 1 ? t("profile.agoYesterday") : t("simpleHome.agoDays", { count: days });
+  };
 
   return (
     <div
@@ -318,9 +277,6 @@ export function SummonerLookupView({ db, onClose }: Props) {
                 {t("summonerLookup.title")}
               </h2>
             </div>
-            <span className="text-[10px] uppercase tracking-widest text-white/30">
-              {t("summonerLookup.subtitle")}
-            </span>
           </div>
           <form
             onSubmit={(e) => {
@@ -482,42 +438,35 @@ export function SummonerLookupView({ db, onClose }: Props) {
                             #{data.tagLine}
                           </span>
                         </p>
-                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                          {data.rank ? (
-                            <RankBadge
-                              tier={data.rank.tier}
-                              division={data.rank.rank}
-                              lp={data.rank.leaguePoints}
-                            />
-                          ) : (
-                            <span className="text-xs uppercase tracking-widest text-white/45 bg-bg-card/60 px-2 py-0.5 rounded">
-                              {t("summonerLookup.unranked")}
-                            </span>
-                          )}
+                        <p className="flex items-center gap-2 mt-1.5 flex-wrap text-sm" data-testid="lookup-rank">
+                          <span className="font-semibold text-white">
+                            {data.rank
+                              ? `${NO_DIVISION.has(data.rank.tier.toUpperCase()) ? tierName(data.rank.tier) : `${tierName(data.rank.tier)} ${data.rank.rank}`} · ${t("summonerLookup.lp", { n: data.rank.leaguePoints })}`
+                              : t("summonerLookup.unranked")}
+                          </span>
                           {data.level !== null && (
-                            <span className="text-[10px] uppercase tracking-widest text-white/55 bg-bg-card/40 px-2 py-0.5 rounded">
-                              Lvl {data.level}
+                            <span className="text-white/50">· {t("summonerLookup.level", { n: data.level })}</span>
+                          )}
+                          {streak && streak.count >= 2 && (
+                            <span className={`inline-flex items-center gap-1 ${streak.win ? "text-good" : "text-bad"}`}>
+                              · {streak.win ? <Flame className="w-3.5 h-3.5" /> : <Snowflake className="w-3.5 h-3.5" />}
+                              {t(streak.win ? "profile.streakWin" : "profile.streakLoss", { count: streak.count })}
                             </span>
                           )}
-                          {/* Streak chip — flame if winning, frozen if losing */}
-                          {matchStats && matchStats.streakLen >= 2 && (
-                            <span
-                              className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-widest px-2 py-0.5 rounded font-semibold ${
-                                matchStats.streakKind === "W"
-                                  ? "bg-orange-400/20 text-orange-300 ring-1 ring-orange-300/40"
-                                  : "bg-blue-400/20 text-blue-300 ring-1 ring-blue-300/40"
-                              }`}
-                              title={matchStats.streakKind === "W" ? t("summonerLookup.winStreak") : t("summonerLookup.lossStreak")}
-                            >
-                              <Flame className="w-3 h-3" />
-                              {matchStats.streakLen}{matchStats.streakKind}
-                            </span>
-                          )}
-                        </div>
+                        </p>
+                        {data.rank && (
+                          // Ranked season in one line instead of four boxes.
+                          <p className="mt-1 text-[13px] text-white/70 iv-fig" data-testid="lookup-season">
+                            {queueName(t, 420)} ·{" "}
+                            <span className="text-good">{t("profile.winsShort", { n: data.rank.wins })}</span>{" "}
+                            <span className="text-bad">{t("profile.lossesShort", { n: data.rank.losses })}</span> ·{" "}
+                            {t("summonerLookup.winsPct", {
+                              n: Math.round((data.rank.wins / Math.max(1, data.rank.wins + data.rank.losses)) * 100),
+                            })}
+                          </p>
+                        )}
                       </div>
-                      {/* Action buttons — copy puuid, external op.gg */}
-                      <div className="shrink-0 flex flex-col gap-1.5">
-                        <CopyPuuidButton puuid={data.puuid} />
+                      <div className="shrink-0">
                         <a
                           href={(() => {
                             // op.gg URL needs the SERVER region (euw, na,
@@ -542,82 +491,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                 );
               })()}
 
-              {/* SEASON STATS — ranked W/L/WR with mint accent. Always
-                * rendered when ranked data exists; CountUp on stats. */}
-              {data.rank && (
-                <div className="grid grid-cols-4 gap-2">
-                  <StatCard value={data.rank.wins} label={t("summonerLookup.wins")} color="good" />
-                  <StatCard value={data.rank.losses} label={t("summonerLookup.losses")} color="bad" />
-                  <StatCard
-                    value={
-                      (data.rank.wins / Math.max(1, data.rank.wins + data.rank.losses)) * 100
-                    }
-                    label={t("summonerLookup.winrate")}
-                    color={
-                      data.rank.wins / (data.rank.wins + data.rank.losses) >= 0.55
-                        ? "good"
-                        : "default"
-                    }
-                  />
-                  <StatCard
-                    value={data.rank.wins + data.rank.losses}
-                    label={t("summonerLookup.total")}
-                  />
-                </div>
-              )}
-
-              {/* RECENT FORM — strip of W/L pills + avg KDA + sparkline */}
-              {data.recentMatches.length > 0 && matchStats && (
-                <Panel padding="sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[10px] uppercase tracking-widest text-accent font-semibold flex items-center gap-1.5">
-                      <TrendingUp className="w-3 h-3" />
-                      {t("summonerLookup.recentForm")} · {data.recentMatches.length}g
-                    </p>
-                    <p className="text-[10px] text-white/55 tabular-nums">
-                      <span className={matchStats.recentWR >= 55 ? "text-good" : matchStats.recentWR >= 45 ? "text-white/70" : "text-bad"}>
-                        {matchStats.recentWR.toFixed(0)}% WR
-                      </span>
-                      <span className="text-white/30 mx-1.5">·</span>
-                      <span className={kdaColor(matchStats.avgKda * 1, 0, 0)}>
-                        {matchStats.avgKda.toFixed(2)} KDA
-                      </span>
-                      <span className="text-white/30 mx-1.5">·</span>
-                      <span className="text-white/55">
-                        {matchStats.csPerMin.toFixed(1)} CS/min
-                      </span>
-                    </p>
-                  </div>
-                  {/* W/L pill strip — newest left */}
-                  <div className="flex items-center gap-1 mb-2">
-                    {data.recentMatches.map((m, i) => (
-                      <span
-                        key={i}
-                        className={`flex-1 text-center text-[10px] font-bold uppercase tracking-widest py-1 rounded ${
-                          remade(m) ? "bg-white/10 text-white/55 ring-1 ring-white/20" : m.win ? "bg-good/20 text-good ring-1 ring-good/40" : "bg-bad/20 text-bad ring-1 ring-bad/40"
-                        }`}
-                        title={`${remade(m) ? t("coach.remake") : m.win ? t("summonerLookup.win") : t("summonerLookup.loss")} · ${m.kills}/${m.deaths}/${m.assists}`}
-                      >
-                        {remade(m) ? t("coach.remakeShort") : m.win ? "W" : "L"}
-                      </span>
-                    ))}
-                  </div>
-                  {/* Mini KDA sparkline if 3+ matches */}
-                  {data.recentMatches.length >= 3 && (
-                    <SparkLine
-                      data={data.recentMatches
-                        .slice()
-                        .reverse()
-                        .map((m) => (m.deaths === 0 ? m.kills + m.assists : (m.kills + m.assists) / m.deaths))}
-                      width={680}
-                      height={20}
-                      color="var(--color-accent)"
-                    />
-                  )}
-                </Panel>
-              )}
-
-              {/* Top masteries — same grid but mint highlights */}
+              {/* Top masteries: name, mastery level and points in words. */}
               {data.masteries.length > 0 && (
                 <Panel padding="sm">
                   <PanelHeader
@@ -632,31 +506,13 @@ export function SummonerLookupView({ db, onClose }: Props) {
                         <div
                           key={m.championId}
                           className="flex flex-col items-center"
-                          title={`${c.name} · M${m.championLevel} · ${Math.round(m.championPoints / 1000)}k pts`}
+                          title={`${c.name} · ${t("summonerLookup.mastery", { n: m.championLevel })} · ${t("summonerLookup.points", { n: Math.round(m.championPoints / 1000) })}`}
                         >
-                          <div className="relative">
-                            <img
-                              src={c.iconUrl}
-                              alt={c.name}
-                              className="w-11 h-11 rounded ring-1 ring-border-subtle"
-                            />
-                            <span
-                              className={`absolute -top-1.5 -right-1.5 text-[9px] font-bold px-1 rounded ring-1 ${
-                                m.championLevel >= 10
-                                  ? "bg-accent text-white ring-accent"
-                                  : m.championLevel >= 7
-                                    ? "bg-accent/30 text-accent ring-accent/40"
-                                    : "bg-bg-elev text-white/55 ring-border-subtle"
-                              }`}
-                            >
-                              M{m.championLevel}
-                            </span>
-                          </div>
-                          <p className="text-[9px] text-white/55 mt-1 tabular-nums">
-                            {Math.round(m.championPoints / 1000)}k
-                          </p>
-                          <p className="text-[9px] text-white/40 truncate max-w-full">
-                            {c.name}
+                          <img src={c.iconUrl} alt={c.name} className="w-11 h-11 rounded ring-1 ring-border-subtle" />
+                          <p className="text-[11px] text-white/75 mt-1 truncate max-w-full">{c.name}</p>
+                          <p className="text-[10px] text-white/45 iv-fig">
+                            {t("summonerLookup.mastery", { n: m.championLevel })} ·{" "}
+                            {t("summonerLookup.points", { n: Math.round(m.championPoints / 1000) })}
                           </p>
                         </div>
                       );
@@ -665,72 +521,36 @@ export function SummonerLookupView({ db, onClose }: Props) {
                 </Panel>
               )}
 
-              {/* Recent matches — richer per-row layout */}
+              {/* Last games: Perfil's rows, with the run of results on top. */}
               {data.recentMatches.length > 0 && (
                 <Panel padding="sm">
-                  <PanelHeader
-                    icon={<Swords className="w-3 h-3" />}
-                    title={t("summonerLookup.recentMatches")}
-                  />
-                  <div className="space-y-1">
-                    {data.recentMatches.map((m, i) => {
-                      const c = db.champions[String(m.championId)];
-                      const kdaC = kdaColor(m.kills, m.deaths, m.assists);
-                      const csm = m.duration > 0 ? (m.cs / (m.duration / 60)).toFixed(1) : "—";
-                      const kdaVal = m.deaths === 0
-                        ? m.kills + m.assists
-                        : ((m.kills + m.assists) / m.deaths);
-                      return (
-                        <div
-                          key={i}
-                          className={`flex items-center gap-2.5 p-2 rounded ring-1 ${
-                            remade(m)
-                              ? "ring-white/15 bg-white/[0.03]"
-                              : m.win
-                                ? "ring-good/30 bg-good/5"
-                                : "ring-bad/30 bg-bad/5"
-                          }`}
-                        >
-                          <div className={`w-1 h-10 rounded-full ${remade(m) ? "bg-white/30" : m.win ? "bg-good" : "bg-bad"}`} />
-                          {c && (
-                            <img
-                              src={c.iconUrl}
-                              alt={c.name}
-                              className="w-9 h-9 rounded ring-1 ring-border-subtle"
-                            />
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-baseline gap-2">
-                              <p className="text-sm text-white font-medium truncate">
-                                {c?.name ?? `#${m.championId}`}
-                              </p>
-                              <span className="text-[9px] uppercase tracking-widest text-white/35">
-                                {Math.round(m.duration / 60)}min
-                              </span>
-                            </div>
-                            <div className="flex items-baseline gap-2 text-[11px]">
-                              <span className={`tabular-nums font-medium ${kdaC}`}>
-                                {m.kills}/{m.deaths}/{m.assists}
-                              </span>
-                              <span className="text-white/35 tabular-nums">
-                                {kdaVal.toFixed(2)} KDA
-                              </span>
-                              <span className="text-white/35 tabular-nums">
-                                {csm} CS/min
-                              </span>
-                            </div>
-                          </div>
-                          <span
-                            className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${
-                              remade(m) ? "bg-white/10 text-white/55 ring-1 ring-white/20" : m.win ? "bg-good/20 text-good ring-1 ring-good/40" : "bg-bad/20 text-bad ring-1 ring-bad/40"
-                            }`}
-                          >
-                            {remade(m) ? t("coach.remake") : m.win ? t("summonerLookup.win") : t("summonerLookup.loss")}
-                          </span>
-                        </div>
-                      );
-                    })}
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <PanelHeader icon={<Swords className="w-3 h-3" />} title={t("summonerLookup.recentMatches")} />
+                    <span className="flex items-center gap-2 text-[12px] text-white/60" data-testid="lookup-form">
+                      <ul className="flex gap-1" aria-hidden="true">
+                        {rows.map((m) => (
+                          <li key={m.matchId} className={`w-2.5 h-2.5 rounded-[2px] ${RESULT_BG[resultOf(m)]}`} />
+                        ))}
+                      </ul>
+                      {counted.length > 0 && t("summonerLookup.wonOf", { won: recentWins, count: counted.length })}
+                    </span>
                   </div>
+                  <ul className="flex flex-col gap-1.5">
+                    {data.recentMatches.map((m) => (
+                      <GameRow
+                        key={m.row.matchId}
+                        m={m.row}
+                        full={m.full}
+                        account={{ region: data.server, puuid: data.puuid }}
+                        tier={data.rank?.tier ?? null}
+                        patch={db.patch}
+                        lpChange={null}
+                        champById={(id) => db.champions[String(id)]}
+                        champs={db.champions}
+                        ago={ago}
+                      />
+                    ))}
+                  </ul>
                 </Panel>
               )}
 
@@ -749,44 +569,5 @@ export function SummonerLookupView({ db, onClose }: Props) {
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Copy-to-clipboard button for the player's PUUID. Useful when the user
- * wants to feed the ID into another tool (Porofessor, league of graphs,
- * Riot dev portal). Visual feedback flips to "Copiado!" for 1.5s after
- * click before reverting.
- */
-function CopyPuuidButton({ puuid }: { puuid: string }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const handle = async () => {
-    try {
-      await navigator.clipboard.writeText(puuid);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard refused — silent */
-    }
-  };
-  return (
-    <button
-      onClick={handle}
-      className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded ring-1 ring-border-subtle bg-bg-card/60 text-white/65 hover:text-accent hover:ring-accent/50 transition"
-      title={t("summonerLookup.copyPuuid")}
-    >
-      {copied ? (
-        <>
-          <Check className="w-3 h-3" />
-          OK
-        </>
-      ) : (
-        <>
-          <Copy className="w-3 h-3" />
-          PUUID
-        </>
-      )}
-    </button>
   );
 }

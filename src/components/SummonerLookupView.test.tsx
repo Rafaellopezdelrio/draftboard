@@ -3,10 +3,10 @@
 //     to an euw1 default when none are stored.
 //   - Secondary endpoints (summoner, masteries, match ids, league entries,
 //     individual matches) degrade to "no data" instead of failing the lookup.
-//   - Profile: SOLO queue entry wins over flex, rank emblem only for known
-//     tiers, streak chip from the newest games, recent-form aggregates,
-//     mastery tiles, per-match rows, op.gg link built from the tag.
-//   - Copy-PUUID button flips to "OK" for 1.5s.
+//   - Profile: SOLO queue entry wins over flex, rank in words, the ranked
+//     season in one line, rank emblem only for known tiers, streak from the
+//     newest games, mastery tiles in words, Perfil's game rows with the run
+//     of results on top, op.gg link built from the tag.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
@@ -19,7 +19,9 @@ import type {
   MatchParticipant,
 } from "../services/riotApi";
 
-vi.mock("../services/riotApi", () => ({
+vi.mock("../services/riotApi", async (importOriginal) => ({
+  // The real row builder: the view turns each game into Perfil's row.
+  summaryOf: (await importOriginal<typeof import("../services/riotApi")>()).summaryOf,
   getAccountByRiotId: vi.fn(),
   getSummonerByPuuid: vi.fn(),
   getLeagueEntriesByPuuid: vi.fn(),
@@ -258,17 +260,17 @@ describe("SummonerLookupView — search gating", () => {
     renderView();
     await search();
     expect(screen.getByText(/Riot API 404: Not Found/)).toBeInTheDocument();
-    expect(screen.queryByText("Datos vía Riot API · públicos")).not.toBeInTheDocument();
+    expect(screen.queryByText("Datos públicos de Riot")).not.toBeInTheDocument();
     await act(async () => {
       fireEvent.click(searchButton());
     });
     expect(screen.queryByText(/Riot API 404/)).not.toBeInTheDocument();
-    expect(screen.getByText("Datos vía Riot API · públicos")).toBeInTheDocument();
+    expect(screen.getByText("Datos públicos de Riot")).toBeInTheDocument();
   });
 });
 
 describe("SummonerLookupView — profile rendering", () => {
-  it("prefers the SOLO queue entry and renders rank, level, emblem and season stats", async () => {
+  it("prefers the SOLO queue entry and shows rank, level, emblem and the season in words", async () => {
     setup({
       leagues: [
         league({ queueType: "RANKED_FLEX_SR", tier: "PLATINUM", rank: "I", leaguePoints: 10 }),
@@ -278,46 +280,34 @@ describe("SummonerLookupView — profile rendering", () => {
     renderView();
     await search();
     expect(screen.getByText("#KR1")).toBeInTheDocument();
-    expect(screen.getByText("Lvl 512")).toBeInTheDocument();
-    expect(screen.getByTitle("GOLD II 45LP")).toBeInTheDocument();
-    expect(screen.queryByTitle(/PLATINUM/)).not.toBeInTheDocument();
+    const rank = screen.getByTestId("lookup-rank");
+    expect(rank).toHaveTextContent("Oro II · 45 PL");
+    expect(rank).toHaveTextContent("· nivel 512");
+    expect(rank).not.toHaveTextContent(/Platino/);
     const emblem = screen.getByRole("img", { name: "GOLD" }) as HTMLImageElement;
     expect(emblem.src).toMatch(/ranked-emblem\/emblem-gold\.png$/);
     // Broken emblem image hides itself instead of showing a broken icon.
     fireEvent.error(emblem);
     expect(emblem.style.display).toBe("none");
-    for (const label of ["Victorias", "Derrotas", "Winrate %", "Total"]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-    }
-    // 60% season winrate (>= 55%) is coloured good.
-    expect(screen.getByText("Winrate %").previousElementSibling).toHaveClass("text-good");
+    // One line instead of four boxes; no "Winrate %".
+    expect(screen.getByTestId("lookup-season")).toHaveTextContent("Solo/Dúo · 60V 40D · gana el 60 %");
+    expect(screen.queryByText(/Winrate/)).not.toBeInTheDocument();
     expect(screen.queryByText("Sin clasificar")).not.toBeInTheDocument();
   });
 
-  it("shows season wins/losses/winrate/total and keeps a sub-55% winrate neutral", async () => {
-    // CountUp animates via requestAnimationFrame; fake it to land on the final values.
-    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+  it("rounds the season win share", async () => {
     setup({ leagues: [league({ wins: 41, losses: 34 })] });
     renderView();
     await search();
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    const value = (label: string) => screen.getByText(label).previousElementSibling;
-    expect(value("Victorias")).toHaveTextContent(/^41$/);
-    expect(value("Derrotas")).toHaveTextContent(/^34$/);
-    // 41 / 75 = 54.67% → one decimal, neutral colour.
-    expect(value("Winrate %")).toHaveTextContent(/^54\.7$/);
-    expect(value("Total")).toHaveTextContent(/^75$/);
-    expect(value("Winrate %")).toHaveClass("text-white");
-    expect(value("Winrate %")).not.toHaveClass("text-good");
+    // 41 / 75 = 54.7%.
+    expect(screen.getByTestId("lookup-season")).toHaveTextContent("41V 34D · gana el 55 %");
   });
 
-  it("shows the rank badge but no emblem for an unknown tier", async () => {
+  it("shows an unknown tier by its name but no emblem", async () => {
     setup({ leagues: [league({ tier: "WOOD", rank: "IV", leaguePoints: 0 })] });
     renderView();
     await search();
-    expect(screen.getByTitle("WOOD IV 0LP")).toBeInTheDocument();
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("WOOD IV · 0 PL");
     expect(screen.queryByRole("img", { name: "WOOD" })).not.toBeInTheDocument();
   });
 
@@ -330,11 +320,11 @@ describe("SummonerLookupView — profile rendering", () => {
     await search();
     expect(screen.getByText("Hide on bush")).toBeInTheDocument();
     // Flex-only entry is not shown as the player's rank.
-    expect(screen.getByText("Sin clasificar")).toBeInTheDocument();
-    expect(screen.queryByText(/^Lvl /)).not.toBeInTheDocument();
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("Sin clasificar");
+    expect(screen.getByTestId("lookup-rank")).not.toHaveTextContent("nivel");
     expect(screen.getByText("Sin datos públicos disponibles para este jugador.")).toBeInTheDocument();
-    expect(screen.queryByText("Victorias")).not.toBeInTheDocument();
-    expect(screen.queryByText("Top maestrías")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("lookup-season")).not.toBeInTheDocument();
+    expect(screen.queryByText("Campeones con más maestría")).not.toBeInTheDocument();
     expect(screen.queryByText("Últimas partidas")).not.toBeInTheDocument();
     expect(getMatchFull).not.toHaveBeenCalled();
   });
@@ -344,35 +334,31 @@ describe("SummonerLookupView — profile rendering", () => {
     vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("403"));
     renderView();
     await search();
-    expect(screen.getByText("Sin clasificar")).toBeInTheDocument();
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("Sin clasificar");
   });
 
-  it("renders mastery tiles with level-tier badges and uses the top champion's splash", async () => {
+  it("shows mastery tiles in words and uses the top champion's splash", async () => {
     setup({
       masteries: [
         mastery(266, 12, 345_678),
         mastery(103, 7, 120_000),
-        mastery(64, 5, 8_000),
         mastery(9999, 9, 50_000), // not in db → skipped
       ],
     });
     const { container } = render(<SummonerLookupView db={db} onClose={vi.fn()} />);
     await search();
-    expect(screen.getByText("Top maestrías")).toBeInTheDocument();
-    const aatrox = screen.getByTitle("Aatrox · M12 · 346k pts");
-    const ahri = screen.getByTitle("Ahri · M7 · 120k pts");
-    const lee = screen.getByTitle("Lee Sin · M5 · 8k pts");
-    expect(within(aatrox).getByText("M12")).toHaveClass("bg-accent", "text-white");
-    expect(within(ahri).getByText("M7")).toHaveClass("bg-accent/30");
-    expect(within(lee).getByText("M5")).toHaveClass("bg-bg-elev");
-    expect(within(aatrox).getByText("346k")).toBeInTheDocument();
-    expect(screen.queryByTitle(/M9/)).not.toBeInTheDocument();
+    expect(screen.getByText("Campeones con más maestría")).toBeInTheDocument();
+    const aatrox = screen.getByTitle("Aatrox · Maestría 12 · 346k puntos");
+    expect(within(aatrox).getByText("Maestría 12 · 346k puntos")).toBeInTheDocument();
+    expect(screen.getByTitle("Ahri · Maestría 7 · 120k puntos")).toBeInTheDocument();
+    expect(screen.queryByText(/^M\d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/Maestría 9/)).not.toBeInTheDocument();
     const hero = container.querySelector<HTMLElement>('[style*="splash/266.jpg"]');
     expect(hero).not.toBeNull();
     expect(screen.queryByText("Sin datos públicos disponibles para este jugador.")).not.toBeInTheDocument();
   });
 
-  it("builds recent form, streak and per-match rows, skipping failed/foreign matches", async () => {
+  it("shows Perfil's game rows with the run of results, skipping failed/foreign matches", async () => {
     setup({
       matches: {
         m1: matchFull("m1", { championId: 103, win: true, kills: 10, deaths: 2, assists: 5, cs: 200 }, 1500),
@@ -386,44 +372,23 @@ describe("SummonerLookupView — profile rendering", () => {
     await search();
     expect(getMatchFull).toHaveBeenCalledTimes(5);
 
-    expect(screen.getByText("Forma reciente · 3g")).toBeInTheDocument();
-    // 2 of 3 won → 67%, good colour.
-    expect(screen.getByText("67% WR")).toHaveClass("text-good");
-    // (16 + 12) / 6 = 4.67 → "good" KDA band.
-    expect(screen.getByText("4.67 KDA")).toHaveClass("text-good");
-    // 480 cs over 75 minutes.
-    expect(screen.getByText("6.4 CS/min")).toBeInTheDocument();
-
-    // Streak chip: the two newest games were wins.
-    const streak = screen.getByTitle("Racha ganadora");
-    expect(streak).toHaveTextContent("2W");
-
-    // W/L pill strip, newest first.
-    expect(screen.getByTitle("Victoria · 10/2/5")).toHaveTextContent("W");
-    expect(screen.getByTitle("Victoria · 5/0/5")).toHaveTextContent("W");
-    expect(screen.getByTitle("Derrota · 1/4/2")).toHaveTextContent("L");
-
-    // Sparkline renders for 3+ games.
-    expect(screen.getByRole("img", { name: "Tendencia" })).toBeInTheDocument();
-
-    // Match rows.
     expect(screen.getByText("Últimas partidas")).toBeInTheDocument();
-    expect(screen.getByText("10/2/5")).toHaveClass("text-accent");
-    expect(screen.getByText("7.50 KDA")).toBeInTheDocument();
-    expect(screen.getByText("8.0 CS/min")).toBeInTheDocument();
-    expect(screen.getByText("25min")).toBeInTheDocument();
-    // Deathless game: KDA = kills + assists.
-    expect(screen.getByText("5/0/5")).toHaveClass("text-accent");
-    expect(screen.getByText("10.00 KDA")).toBeInTheDocument();
-    // Champion missing from db falls back to its numeric id.
-    expect(screen.getByText("#999")).toBeInTheDocument();
-    expect(screen.getByText("1/4/2")).toHaveClass("text-bad");
-    expect(screen.getByText("0.75 KDA")).toBeInTheDocument();
-    expect(screen.getByText("3.3 CS/min")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Ahri" })).toHaveAttribute("src", "https://cdn.test/icon/103.png");
+    const form = screen.getByTestId("lookup-form");
+    expect(form).toHaveTextContent("ganó 2 de las últimas 3");
+    const squares = form.querySelectorAll("li");
+    expect([...squares].map((li) => li.className.match(/bg-(good|bad)/)?.[1])).toEqual(["good", "good", "bad"]);
+    // The two newest games were wins.
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("2 victorias seguidas");
+
+    const rows = screen.getAllByTestId("profile-game");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByRole("img", { name: "Ahri" })).toHaveAttribute("src", "https://cdn.test/icon/103.png");
+    expect(rows[0]).toHaveTextContent("Solo/Dúo");
+    expect(rows[0]).toHaveTextContent("7.50 KDA");
+    expect(rows[2]).toHaveTextContent("Derrota");
   });
 
-  it("shows a loss streak, a red winrate and no sparkline for fewer than 3 games", async () => {
+  it("shows a losing run", async () => {
     setup({
       matches: {
         m1: matchFull("m1", { championId: 266, win: false, kills: 2, deaths: 5, assists: 3, cs: 150 }),
@@ -432,32 +397,23 @@ describe("SummonerLookupView — profile rendering", () => {
     });
     renderView();
     await search();
-    expect(screen.getByTitle("Racha perdedora")).toHaveTextContent("2L");
-    expect(screen.getByText("0% WR")).toHaveClass("text-bad");
-    // 13 / 9 = 1.44 → bad KDA band.
-    expect(screen.getByText("1.44 KDA")).toHaveClass("text-bad");
-    expect(screen.queryByRole("img", { name: "Tendencia" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("2 derrotas seguidas");
+    expect(screen.getByTestId("lookup-form")).toHaveTextContent("ganó 0 de las últimas 2");
   });
 
-  it("omits the streak chip for a 1-game streak and colours 50% WR neutral", async () => {
+  it("no streak for a single game, and remakes count for nothing", async () => {
     setup({
       matches: {
-        m1: matchFull("m1", { championId: 266, win: true, kills: 3, deaths: 2, assists: 3, cs: 0 }, 0),
-        m2: matchFull("m2", { championId: 266, win: false, kills: 2, deaths: 3, assists: 2, cs: 0 }, 0),
+        m1: matchFull("m1", { championId: 266, win: true, kills: 3, deaths: 2, assists: 3, cs: 0 }),
+        m2: matchFull("m2", { championId: 266, win: false, kills: 2, deaths: 3, assists: 2, cs: 0 }),
+        m3: matchFull("m3", { championId: 266, win: false, kills: 0, deaths: 0, assists: 0, cs: 0 }, 200),
       },
     });
     renderView();
     await search();
-    expect(screen.queryByTitle("Racha ganadora")).not.toBeInTheDocument();
-    expect(screen.queryByTitle("Racha perdedora")).not.toBeInTheDocument();
-    expect(screen.getByText("50% WR")).toHaveClass("text-white/70");
-    // (5 + 5) / 5 = 2.00 → "ok" band; per-row 3.00 is "good", 1.33 "bad".
-    expect(screen.getByText("2.00 KDA")).toHaveClass("text-white/75");
-    expect(screen.getByText("3/2/3")).toHaveClass("text-good");
-    expect(screen.getByText("2/3/2")).toHaveClass("text-bad");
-    // Zero-length games: no CS/min division.
-    expect(screen.getByText("0.0 CS/min")).toBeInTheDocument();
-    expect(screen.getAllByText("— CS/min")).toHaveLength(2);
+    expect(screen.getByTestId("lookup-rank")).not.toHaveTextContent("seguida");
+    expect(screen.getByTestId("lookup-form")).toHaveTextContent("ganó 1 de las últimas 2");
+    expect(screen.getByTestId("lookup-form").querySelectorAll("li")[2]).toHaveClass("bg-white/25");
   });
 });
 
@@ -495,46 +451,6 @@ describe("SummonerLookupView — op.gg link", () => {
     renderView();
     await search("Doublelift", tag);
     expect(opggHref()).toMatch(new RegExp(`^https://www\\.op\\.gg/summoners/${slug}/`));
-  });
-});
-
-describe("SummonerLookupView — copy PUUID", () => {
-  it("copies the resolved account's puuid and reverts the label after 1.5s", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    setup();
-    renderView();
-    await search();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const btn = screen.getByTitle("Copia el PUUID al portapapeles");
-    expect(btn).toHaveTextContent("PUUID");
-    await act(async () => {
-      fireEvent.click(btn);
-    });
-    expect(writeText).toHaveBeenCalledWith(PUUID);
-    expect(btn).toHaveTextContent("OK");
-    act(() => {
-      vi.advanceTimersByTime(1499);
-    });
-    expect(btn).toHaveTextContent("OK");
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(btn).toHaveTextContent("PUUID");
-  });
-
-  it("stays on PUUID when the clipboard refuses the write", async () => {
-    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    setup();
-    renderView();
-    await search();
-    const btn = screen.getByTitle("Copia el PUUID al portapapeles");
-    await act(async () => {
-      fireEvent.click(btn);
-    });
-    expect(writeText).toHaveBeenCalled();
-    expect(btn).toHaveTextContent("PUUID");
   });
 });
 
