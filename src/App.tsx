@@ -747,6 +747,8 @@ function App() {
     pageSetters.forEach((s) => s(false));
     setGuideChampionKey(null);
     open?.(true);
+    // Pages render at the top; a scrolled window would show the new page off-screen.
+    window.scrollTo(0, 0);
   };
   const activeNav = showChat ? "ai"
     : showTierList ? "tier"
