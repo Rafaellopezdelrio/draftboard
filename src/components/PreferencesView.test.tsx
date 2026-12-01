@@ -68,16 +68,16 @@ describe("PreferencesView — toggles", () => {
     // One switch per SECTIONS item.
     expect(screen.getAllByRole("switch")).toHaveLength(TOGGLE_COUNT + 1); // + Iniciar con Windows
     expect(sw("Modo compacto")).toBeChecked();
-    expect(sw("Top picks sugeridos")).not.toBeChecked();
-    expect(sw("Probabilidad de ganar el draft")).toBeChecked();
+    expect(sw("Mejores campeones para elegir")).not.toBeChecked();
+    expect(sw("Probabilidad de ganar con estos equipos")).toBeChecked();
   });
 
   it("marks danger items as advanced and wires the detail as description", async () => {
     await renderView();
-    const runes = sw("Aplicar runas al confirmar campeón");
+    const runes = sw("Poner las runas solas al confirmar campeón");
     expect(runes.closest("label")).toHaveTextContent("avanzado");
     expect(runes).toHaveAccessibleDescription(
-      "Aplica automáticamente las runas recomendadas al cerrar tu pick"
+      "Al confirmar tu campeón, la app pone las runas recomendadas."
     );
     expect(sw("Modo compacto").closest("label")).not.toHaveTextContent("avanzado");
   });
@@ -101,10 +101,10 @@ describe("PreferencesView — search", () => {
     });
 
     expect(switchNames()).toEqual([
-      "Panel de build (items, runas, skills)",
-      "Mostrar botón 'Aplicar runas al cliente'",
-      "Aplicar runas al confirmar campeón (lock-in)",
-      "Aplicar runas al hover (intent)",
+      "Objetos, runas y habilidades recomendados",
+      "Mostrar el botón para poner las runas",
+      "Poner las runas solas al confirmar campeón",
+      "Poner las runas ya al marcar campeón",
     ]);
     expect(screen.getByRole("heading", { name: "Paneles del draft" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Lo que la app hace sola en el cliente" })).toBeInTheDocument();

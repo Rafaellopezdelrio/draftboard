@@ -1602,91 +1602,84 @@
     },
     "items": {
       "showSuggestions": {
-        "label": "Top picks sugeridos"
+        "label": "Mejores campeones para elegir"
       },
       "showDraftWinrate": {
-        "label": "Probabilidad de ganar el draft"
+        "label": "Probabilidad de ganar con estos equipos"
       },
       "showCompAnalysis": {
-        "label": "Análisis de composición"
+        "label": "Cómo encajan los dos equipos"
       },
       "showBuildPanel": {
-        "label": "Panel de build (items, runas, skills)"
+        "label": "Objetos, runas y habilidades recomendados"
       },
       "showEnemyScout": {
-        "label": "Scout de enemigos"
+        "label": "Ficha de cada rival"
       },
       "usePersonalStats": {
-        "label": "Mi winrate personal por campeón",
-        "detail": "Usa tus partidas reales para puntuar campeones que dominas"
+        "label": "Tener en cuenta cómo te va con cada campeón",
+        "detail": "Suben los campeones con los que más ganas en tus partidas."
       },
       "useMastery": {
-        "label": "Mis maestrías",
-        "detail": "Sube los campeones con maestría 5+ en el ranking"
-      },
-      "useMetaTier": {
-        "label": "Tier list del meta global",
-        "detail": "Datos de partidas Master+ (sincroniza en ⚙ > Sincronizar meta)"
+        "label": "Tener en cuenta tu maestría",
+        "detail": "Suben los campeones en los que tienes maestría 5 o más."
       },
       "safeMode": {
-        "label": "Modo seguro (desactiva todas las acciones automáticas)",
-        "detail": "Solo lectura. Tú haces todos los clicks. La opción más conservadora frente al ToS de Riot."
+        "label": "Modo seguro: la app no toca nada",
+        "detail": "Solo te aconseja; todos los clics los haces tú. Lo más prudente con las normas de Riot."
       },
       "beginnerMode": {
         "label": "Modo principiante",
-        "detail": "Más explicaciones, tooltips y razones detrás de cada sugerencia."
+        "detail": "Más explicaciones y el porqué de cada consejo."
       },
       "showRuneImportButton": {
-        "label": "Mostrar botón 'Aplicar runas al cliente'"
+        "label": "Mostrar el botón para poner las runas"
       },
       "autoApplyRunes": {
-        "label": "Aplicar runas al confirmar campeón (lock-in)",
-        "detail": "Aplica automáticamente las runas recomendadas al cerrar tu pick"
+        "label": "Poner las runas solas al confirmar campeón",
+        "detail": "Al confirmar tu campeón, la app pone las runas recomendadas."
       },
       "autoApplyOnHover": {
-        "label": "Aplicar runas al hover (intent)",
-        "detail": "Aplica las runas en cuanto pones intent, antes del lock"
+        "label": "Poner las runas ya al marcar campeón",
+        "detail": "Las pone en cuanto marcas el campeón, antes de confirmarlo."
       },
       "showSpellImportButton": {
-        "label": "Mostrar botón 'Aplicar hechizos al cliente'"
+        "label": "Mostrar el botón para poner los hechizos"
       },
       "autoApplySpells": {
-        "label": "Aplicar hechizos al confirmar campeón (lock-in)",
-        "detail": "Sobrescribe los summoner spells con los recomendados al lockear"
+        "label": "Poner los hechizos solos al confirmar campeón",
+        "detail": "Al confirmar tu campeón, cambia tus hechizos de invocador por los recomendados."
       },
       "autoApplyItemSet": {
-        "label": "Generar item set al cliente (visible en tienda in-game)",
-        "detail": "Añade un item set 'Draftboard' a tu cuenta con starter/boots/core/situational al lockear. No borra tus otros sets."
+        "label": "Crear tu lista de compra en la tienda del juego",
+        "detail": "Al confirmar campeón añade una lista 'Draftboard' (inicio, botas, objetos clave y según la partida). Tus otras listas se quedan."
       },
       "notifyOnEnemyHotStreak": {
-        "label": "Avisar si un enemigo está en racha"
+        "label": "Avisar si un rival lleva muchas victorias seguidas"
       },
       "coachAfterMatch": {
-        "label": "Abrir coach automáticamente al acabar partida"
-      },
-      "coachShowGpi": {
-        "label": "Mostrar GPI score y radar"
+        "label": "Abrir el coach al acabar la partida"
       },
       "liveTimer": {
-        "label": "Mostrar timer del champ select en cabecera"
+        "label": "Mostrar arriba el tiempo que queda en la selección"
       },
       "liveScoutRefresh": {
-        "label": "Refrescar scout enemigos cada 60s"
+        "label": "Actualizar las fichas de los rivales cada minuto"
       },
       "showInGameOverlay": {
-        "label": "Overlay transparente in-game (experimental)",
-        "detail": "Ventana always-on-top con coach en vivo (alma/barón/muertes/HP), scores, objetivos y timers. Aparece solo durante partidas reales. Experimental: posición y click-through aún en ajuste — actívalo para probarlo en partida."
+        "label": "Ventana encima del juego (en pruebas)",
+        "detail": "Una ventana transparente sobre la partida con consejos en vivo (dragón, barón, muertes, vida), marcador, objetivos y tiempos. Solo sale en partidas reales. Aún en pruebas: la posición y los clics se siguen ajustando."
       },
       "compactMode": {
-        "label": "Modo compacto (paneles más densos)"
+        "label": "Modo compacto: todo más junto"
       },
       "telemetryEnabled": {
         "label": "Enviar avisos de errores y uso anónimo",
         "detail": "Fallos de la app, qué pantallas usas cada día y qué funciones se usaron o fallaron (voz, IA, datos), con un número al azar que no está unido a tu cuenta. Sin nombres, sin chat, sin partidas. Solo al servidor de Draftboard."
       },
       "voiceCoachEnabled": {
-        "label": "Anuncios de voz en draft",
-        "detail": "TTS del navegador anuncia bans recomendados, picks fuertes y enemigos en racha."
+        "label": "Anuncios de voz en la selección",
+        "detail": "Una voz te dice qué banear, qué campeones son fuertes y qué rivales van en racha."
       },
       "aiCoachEnabled": {
         "label": "Análisis con IA",
@@ -1696,15 +1689,15 @@
     "presets": {
       "beginner": {
         "label": "Principiante",
-        "description": "Toda la ayuda visible, auto-acciones moderadas"
+        "description": "Toda la ayuda a la vista; la app hace algunas cosas sola"
       },
       "competitive": {
         "label": "Competitivo",
-        "description": "Panel limpio, automatización plena, sin distracciones"
+        "description": "Pantalla limpia; la app hace sola todo lo que puede"
       },
       "silent": {
         "label": "Silencioso",
-        "description": "Solo lecturas. La app NO toca tu cliente de LoL."
+        "description": "Solo consejos. La app NO toca tu cliente de LoL."
       }
     }
   },

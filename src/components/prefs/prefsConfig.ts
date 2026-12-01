@@ -67,11 +67,6 @@ export const SECTIONS: Section[] = [
         label: "prefsConfig.items.useMastery.label",
         detail: "prefsConfig.items.useMastery.detail",
       },
-      {
-        key: "useMetaTier",
-        label: "prefsConfig.items.useMetaTier.label",
-        detail: "prefsConfig.items.useMetaTier.detail",
-      },
     ],
   },
   {
@@ -133,7 +128,6 @@ export const SECTIONS: Section[] = [
     title: "prefsConfig.sections.coachPostGame",
     items: [
       { key: "coachAfterMatch", label: "prefsConfig.items.coachAfterMatch.label" },
-      { key: "coachShowGpi", label: "prefsConfig.items.coachShowGpi.label" },
     ],
   },
   {

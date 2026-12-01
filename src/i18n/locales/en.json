@@ -1602,91 +1602,84 @@
     },
     "items": {
       "showSuggestions": {
-        "label": "Suggested top picks"
+        "label": "Best champions to pick"
       },
       "showDraftWinrate": {
-        "label": "Draft win probability"
+        "label": "Chance to win with these teams"
       },
       "showCompAnalysis": {
-        "label": "Composition analysis"
+        "label": "How both teams fit together"
       },
       "showBuildPanel": {
-        "label": "Build panel (items, runes, skills)"
+        "label": "Recommended items, runes and abilities"
       },
       "showEnemyScout": {
-        "label": "Enemy scout"
+        "label": "A card for each rival"
       },
       "usePersonalStats": {
-        "label": "My personal winrate per champion",
-        "detail": "Uses your real games to score champions you're good at"
+        "label": "Count how you do on each champion",
+        "detail": "Champions you win more with in your games go up."
       },
       "useMastery": {
-        "label": "My masteries",
-        "detail": "Bumps champions with mastery 5+ up the ranking"
-      },
-      "useMetaTier": {
-        "label": "Global meta tier list",
-        "detail": "Master+ match data (sync in ⚙ > Sync meta)"
+        "label": "Count your mastery",
+        "detail": "Champions where you have mastery 5 or more go up."
       },
       "safeMode": {
-        "label": "Safe mode (disables all automatic actions)",
-        "detail": "Read-only. You make every click. The most conservative option re: Riot's ToS."
+        "label": "Safe mode: the app touches nothing",
+        "detail": "It only advises; you make every click. The most careful choice with Riot's rules."
       },
       "beginnerMode": {
         "label": "Beginner mode",
-        "detail": "More explanations, tooltips and the reasons behind each suggestion."
+        "detail": "More explanations and the reason behind each tip."
       },
       "showRuneImportButton": {
-        "label": "Show the 'Apply runes to client' button"
+        "label": "Show the button that sets your runes"
       },
       "autoApplyRunes": {
-        "label": "Apply runes on lock-in",
-        "detail": "Automatically applies the recommended runes when you lock your pick"
+        "label": "Set runes on their own when you lock in",
+        "detail": "When you confirm your champion, the app sets the recommended runes."
       },
       "autoApplyOnHover": {
-        "label": "Apply runes on hover (intent)",
-        "detail": "Applies runes as soon as you set intent, before lock"
+        "label": "Set runes as soon as you mark a champion",
+        "detail": "Sets them as soon as you mark the champion, before you confirm it."
       },
       "showSpellImportButton": {
-        "label": "Show the 'Apply spells to client' button"
+        "label": "Show the button that sets your spells"
       },
       "autoApplySpells": {
-        "label": "Apply spells on lock-in",
-        "detail": "Overwrites your summoner spells with the recommended ones on lock"
+        "label": "Set spells on their own when you lock in",
+        "detail": "When you confirm your champion, swaps your summoner spells for the recommended ones."
       },
       "autoApplyItemSet": {
-        "label": "Push item set to client (visible in the in-game shop)",
-        "detail": "Adds a 'Draftboard' item set to your account with starter/boots/core/situational on lock. Doesn't delete your other sets."
+        "label": "Add a shopping list to the in-game shop",
+        "detail": "When you confirm your champion, adds a 'Draftboard' list (start, boots, core and situational). Your other lists stay."
       },
       "notifyOnEnemyHotStreak": {
-        "label": "Warn when an enemy is on a hot streak"
+        "label": "Warn when a rival is on a win streak"
       },
       "coachAfterMatch": {
-        "label": "Open the coach automatically after a match"
-      },
-      "coachShowGpi": {
-        "label": "Show GPI score and radar"
+        "label": "Open the coach when the game ends"
       },
       "liveTimer": {
-        "label": "Show the champ-select timer in the header"
+        "label": "Show the champ select time left at the top"
       },
       "liveScoutRefresh": {
-        "label": "Refresh enemy scout every 60s"
+        "label": "Refresh the rival cards every minute"
       },
       "showInGameOverlay": {
-        "label": "Transparent in-game overlay (experimental)",
-        "detail": "Always-on-top window with a live coach (soul/baron/deaths/HP), scores, objectives and timers. Only appears during real games. Experimental: position and click-through are still being tuned — enable it to try it in a game."
+        "label": "Window over the game (in testing)",
+        "detail": "A see-through window over the game with live tips (dragon, baron, deaths, health), score, objectives and timers. Only shows in real games. Still in testing: position and clicks are being tuned."
       },
       "compactMode": {
-        "label": "Compact mode (denser panels)"
+        "label": "Compact mode: everything closer together"
       },
       "telemetryEnabled": {
         "label": "Send error reports and anonymous usage",
         "detail": "App errors, which screens you use each day and which features ran or failed (voice, AI, data), with a random number not linked to your account. No names, no chat, no matches. Only to the Draftboard server."
       },
       "voiceCoachEnabled": {
-        "label": "Voice announcements in draft",
-        "detail": "The browser's TTS announces recommended bans, strong picks and enemies on a streak."
+        "label": "Voice announcements in champ select",
+        "detail": "A voice tells you what to ban, which champions are strong and which rivals are on a streak."
       },
       "aiCoachEnabled": {
         "label": "AI analysis",
@@ -1696,15 +1689,15 @@
     "presets": {
       "beginner": {
         "label": "Beginner",
-        "description": "All help visible, moderate auto-actions"
+        "description": "All help in view; the app does a few things on its own"
       },
       "competitive": {
         "label": "Competitive",
-        "description": "Clean panel, full automation, no distractions"
+        "description": "Clean screen; the app does everything it can on its own"
       },
       "silent": {
         "label": "Silent",
-        "description": "Reads only. The app does NOT touch your LoL client."
+        "description": "Advice only. The app does NOT touch your LoL client."
       }
     }
   },
