@@ -611,7 +611,8 @@
       "summary": "Resumen",
       "scoreboard": "Marcador",
       "fights": "Peleas",
-      "gold": "Oro"
+      "build": "Build y runas",
+      "all": "Todas las estadísticas"
     },
     "victory": "Victoria",
     "defeat": "Derrota",
@@ -622,13 +623,17 @@
       "kp": "Participación",
       "damage": "Daño a campeones",
       "gold": "Oro",
-      "vision": "Visión"
+      "vision": "Visión",
+      "csMin": "Súbditos por min"
     },
     "objectives": {
-      "title": "Objetivos: tu equipo – rival",
       "tower": "Torres",
       "dragon": "Dragones",
-      "baron": "Barones"
+      "baron": "Barones",
+      "label": "Objetivos",
+      "inhibitor": "Inhibidores",
+      "horde": "Larvas del Vacío",
+      "riftHerald": "Heraldo"
     },
     "myTeam": "Tu equipo",
     "enemyTeam": "Equipo rival",
@@ -639,15 +644,85 @@
       "damage": "Daño",
       "gold": "Oro",
       "vision": "Visión",
-      "items": "Objetos"
+      "items": "Objetos",
+      "score": "Nota"
     },
     "fightsWon_one": "Peleas ganadas: {{won}} de {{count}}",
     "fightsWon_other": "Peleas ganadas: {{won}} de {{count}}",
     "structure": "Torre o súbditos",
     "noFights": "No hubo muertes en esta partida.",
     "noTimeline": "La línea de tiempo de esta partida no está disponible.",
-    "goldTeam": "Oro de tu equipo contra el rival",
-    "goldLane": "Tu oro contra tu rival de línea"
+    "scoreHelp": "Nota de la partida (0-100) y puesto entre los 10 jugadores",
+    "mvp": "MVP",
+    "place_ordinal_other": "{{count}}º",
+    "csCount": "{{n}} CS",
+    "teamShare": "{{n}}% del equipo",
+    "perMinLong": "{{n}} por min",
+    "blueSide": "Lado azul",
+    "redSide": "Lado rojo",
+    "bans": "Baneos",
+    "goldTotal": "{{n}} de oro",
+    "you": "Tú",
+    "friend": "Amigo",
+    "kdaKp": "{{kda}} KDA · {{kp}}% KP",
+    "fightsList": "Peleas una a una",
+    "matrix": {
+      "title": "Quién mató a quién",
+      "cell": "{{killer}} mató a {{victim}} {{k}} veces · {{victim}} mató a {{killer}} {{d}} veces",
+      "kills": "Asesinatos",
+      "deaths": "Muertes",
+      "lane": "Tu rival de línea"
+    },
+    "over": {
+      "title": "Durante la partida",
+      "metric": {
+        "gold": "Oro",
+        "xp": "Experiencia",
+        "cs": "Súbditos"
+      },
+      "end": "Al final",
+      "lead": "Ventaja de tu equipo",
+      "pinHint": "Pulsa un jugador para verlo junto a su rival de línea."
+    },
+    "monster": {
+      "dragon": "Dragón",
+      "elder": "Dragón ancestral",
+      "baron": "Barón",
+      "herald": "Heraldo",
+      "grubs": "Larvas del Vacío",
+      "atakhan": "Atakhan"
+    },
+    "build": {
+      "purchases": "Compras",
+      "skills": "Orden de habilidades",
+      "runes": "Runas y hechizos"
+    },
+    "allStats": {
+      "level": "Nivel",
+      "damageChamps": "Daño a campeones",
+      "damageTotal": "Daño total",
+      "damageTaken": "Daño recibido",
+      "mitigated": "Daño mitigado",
+      "heal": "Curación",
+      "healAllies": "Curación a aliados",
+      "shieldAllies": "Escudos a aliados",
+      "buildings": "Daño a estructuras",
+      "objectives": "Daño a objetivos",
+      "turrets": "Torres destruidas",
+      "gold": "Oro ganado",
+      "goldSpent": "Oro gastado",
+      "cs": "Súbditos",
+      "vision": "Puntuación de visión",
+      "wardsPlaced": "Guardianes puestos",
+      "wardsKilled": "Guardianes quitados",
+      "controlWards": "Guardianes de control",
+      "cc": "Tiempo de control",
+      "spree": "Racha de asesinatos",
+      "multikill": "Mayor multiasesinato"
+    },
+    "place_ordinal_one": "{{count}}º",
+    "place_ordinal_two": "{{count}}º",
+    "place_ordinal_few": "{{count}}º"
   },
   "lobby": {
     "title": "Lobby scout",

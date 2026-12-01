@@ -12,7 +12,8 @@ vi.stubGlobal("localStorage", {
 });
 
 import { getMatchFull } from "./riotApi";
-import { groupFriends, loadGameMates, __testOnly_resetMates, type GameMates } from "./friends";
+import { groupFriends, loadGameMates, type GameMates } from "./friends";
+import { __testOnly_resetMatchCache } from "./matchCache";
 
 const mate = (puuid: string, championId = 1) => ({ puuid, riotId: `${puuid}#EUW`, championId });
 
@@ -36,7 +37,7 @@ describe("groupFriends", () => {
 describe("loadGameMates", () => {
   beforeEach(() => {
     localStorage.clear();
-    __testOnly_resetMates();
+    __testOnly_resetMatchCache();
     vi.mocked(getMatchFull).mockReset();
   });
 
@@ -44,6 +45,7 @@ describe("loadGameMates", () => {
 
   it("reads my team from match-v5 once per game, LCU ids turned into Riot ids", async () => {
     vi.mocked(getMatchFull).mockResolvedValue({
+      matchId: "EUW1_42",
       endTsMs: 999,
       participants: [
         { puuid: "me", teamId: 100, win: true, championId: 1 },
@@ -55,7 +57,7 @@ describe("loadGameMates", () => {
     const again = await loadGameMates(cfg, "me", ["LCU_42"]);
     expect(getMatchFull).toHaveBeenCalledTimes(1);
     expect(vi.mocked(getMatchFull).mock.calls[0][1]).toBe("EUW1_42");
-    expect(first).toEqual([{ matchId: "LCU_42", win: true, endTs: 999, mates: [{ puuid: "ana", riotId: "Ana#EUW", profileIcon: 7, championId: 2 }] }]);
+    expect(first).toEqual([{ matchId: "EUW1_42", win: true, endTs: 999, mates: [{ puuid: "ana", riotId: "Ana#EUW", profileIcon: 7, championId: 2 }] }]);
     expect(again).toEqual(first);
   });
 

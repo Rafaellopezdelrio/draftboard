@@ -7,8 +7,10 @@
 //     the insight cards (or a "clean game" note).
 //   - AI Coach sends the match, my/opponent champion names and rank to
 //     aiCoachAnalysis and renders the reply or the error.
-//   - Header: result, KDA and key numbers of my player; tabs Scoreboard,
-//     Fights (kills grouped from the timeline) and Gold (team gap graph).
+//   - Header: result, rank, KDA and key numbers of my player; tabs Scoreboard
+//     (objectives, bans, score and place of all 10), Fights (who killed who,
+//     gold/XP/CS of every player over the game, fights one by one), Build and
+//     runes, and All stats.
 //
 // Engines that need a full Riot payload (analyzeMatch, computeGpi) are mocked
 // so each test pins the insights/GPI it needs; deriveTopInsight + GpiRadar run
@@ -46,6 +48,8 @@ import { lcuRank } from "../services/lcuPersonalData";
 import { aiCoachAnalysis } from "../services/aiCoach";
 import { analyzeMatch } from "../engine/coachEngine";
 import { computeGpi } from "../engine/gpiEngine";
+import { __testOnly_resetMatchCache } from "../services/matchCache";
+import { shopTrips, skillOrder } from "./coach/PostGameParts";
 
 const db = {
   patch: "16.10.1",
@@ -146,6 +150,8 @@ async function renderView(onClose = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Game details are kept between views; each test starts from Riot.
+  __testOnly_resetMatchCache();
   setPrefs();
   vi.mocked(recentMatches).mockResolvedValue(ROWS);
   vi.mocked(loadSettings).mockResolvedValue(CFG as never);
@@ -175,7 +181,7 @@ describe("CoachView — match list + loading", () => {
 
     expect(getMatchFull).toHaveBeenCalledWith(CFG, "EUW1_1");
     expect(getMatchTimeline).toHaveBeenCalledWith(CFG, "EUW1_1");
-    expect(screen.getByText(/30min ·\s*SoloQ/)).toBeInTheDocument();
+    expect(screen.getByText(/SoloQ, 30:00/)).toBeInTheDocument();
   });
 
   it("does not fetch anything when there are no stored matches", async () => {
@@ -234,7 +240,7 @@ describe("CoachView — match list + loading", () => {
     });
     expect(getMatchFull).toHaveBeenLastCalledWith(CFG, "EUW1_2");
     expect(screen.getByTitle("#9999 · Flex · 25min").className).toContain("bg-accent/20");
-    expect(screen.getByText(/25min ·\s*Flex/)).toBeInTheDocument();
+    expect(screen.getByText(/Flex, 25:00/)).toBeInTheDocument();
   });
 });
 
@@ -509,7 +515,7 @@ describe("CoachView — non-Rift games", () => {
     await renderView();
     expect(screen.queryByText("Sin observaciones — partida limpia.")).toBeNull();
     expect(screen.queryByText("CS bajo")).toBeNull();
-    expect(screen.getByText(/30min ·\s*ARAM/)).toBeInTheDocument();
+    expect(screen.getByText(/ARAM, 30:00/)).toBeInTheDocument();
   });
 
   it("AI coach gets no lane opponent when positions are empty", async () => {
@@ -574,42 +580,88 @@ describe("CoachView — header and post-game tabs", () => {
     vi.mocked(getMatchTimeline).mockResolvedValue(TL);
   });
 
-  it("header: result, KDA, kill participation and objectives of my side", async () => {
+  it("header: result, rank, KDA, kill participation and CS of my player", async () => {
     await renderView();
     const hero = screen.getByTestId("match-hero");
     expect(hero).toHaveTextContent("Victoria");
+    expect(hero).toHaveTextContent("Rafa#EUW");
+    expect(hero).toHaveTextContent("Oro II, 42 LP");
     expect(hero).toHaveTextContent("7 / 2 / 5");
-    expect(hero).toHaveTextContent("6.00 KDA");
+    expect(hero).toHaveTextContent("6.00"); // (7+5) / 2
     expect(hero).toHaveTextContent("100%"); // (7+5) / 12 team kills
-    expect(hero).toHaveTextContent("8.0/min"); // 240 CS in 30 min
-    expect(screen.getByLabelText("Objetivos: tu equipo – rival")).toHaveTextContent("8 – 2");
+    expect(hero).toHaveTextContent("8.0"); // 240 CS in 30 min
+    expect(hero).toHaveTextContent("240 CS");
+    expect(hero).toHaveTextContent("100% del equipo"); // all of my team's damage
   });
 
-  it("scoreboard lists both teams with names, mine first", async () => {
+  it("scoreboard: both teams with result, side, objectives, mine first", async () => {
     await renderView();
     fireEvent.click(screen.getByRole("tab", { name: "Marcador" }));
     const board = screen.getByTestId("scoreboard");
-    expect(board).toHaveTextContent("Tu equipo");
-    expect(board).toHaveTextContent("Equipo rival");
+    expect(board).toHaveTextContent("Lado azul");
+    expect(board).toHaveTextContent("Lado rojo");
+    expect(board).toHaveTextContent("Tú");
     expect(board.textContent!.indexOf("Rafa")).toBeLessThan(board.textContent!.indexOf("Enemy"));
+    const [mine, theirs] = screen.getAllByLabelText("Objetivos");
+    expect(mine).toHaveTextContent("8"); // towers
+    expect(theirs).toHaveTextContent("2");
     expect(screen.queryByText("CS bajo")).toBeNull();
   });
 
-  it("fights: kills grouped with who won each, from my side", async () => {
+  it("fights: who killed who, every player's gold over the game, fights one by one", async () => {
     await renderView();
     fireEvent.click(screen.getByRole("tab", { name: "Peleas" }));
     const fights = screen.getByTestId("fights");
+    expect(screen.getByTestId("kill-matrix")).toHaveTextContent("Quién mató a quién");
+    // (1600 + 1100) - 900 = +1.8k for my team at the end
+    expect(screen.getByTestId("over-game")).toHaveTextContent("+1.8k");
+    expect(screen.getByTestId("over-game")).toHaveTextContent("1.6k");
     expect(fights).toHaveTextContent("Peleas ganadas: 1 de 2");
     expect(fights).toHaveTextContent("0:45");
     expect(fights).toHaveTextContent("1:40");
   });
 
-  it("gold: team and lane gap at the end", async () => {
+  it("all stats: one column per player, best value marked", async () => {
     await renderView();
-    fireEvent.click(screen.getByRole("tab", { name: "Oro" }));
-    const graph = screen.getByTestId("gold-graph");
-    // (1600 + 1100) - 900 = +1.8k team; 1600 - 900 = +700 lane
-    expect(graph).toHaveTextContent("+1.8k");
-    expect(graph).toHaveTextContent("+700");
+    fireEvent.click(screen.getByRole("tab", { name: "Todas las estadísticas" }));
+    const table = screen.getByTestId("all-stats");
+    expect(table).toHaveTextContent("Daño a campeones");
+    expect(table).toHaveTextContent("20.0k");
+  });
+});
+
+describe("build helpers", () => {
+  const tl = (events: unknown[]) => ({ frames: [{ timestamp: 0, events, participantFrames: {} }] }) as unknown as MatchTimeline;
+
+  it("groups purchases into shop trips and drops undone buys", () => {
+    const trips = shopTrips(
+      tl([
+        { type: "ITEM_PURCHASED", timestamp: 1000, participantId: 1, itemId: 1055 },
+        { type: "ITEM_PURCHASED", timestamp: 2000, participantId: 1, itemId: 2003 },
+        { type: "ITEM_PURCHASED", timestamp: 2500, participantId: 2, itemId: 1054 },
+        { type: "ITEM_PURCHASED", timestamp: 400_000, participantId: 1, itemId: 1036 },
+        { type: "ITEM_PURCHASED", timestamp: 401_000, participantId: 1, itemId: 1037 },
+        { type: "ITEM_UNDO", timestamp: 402_000, participantId: 1, beforeId: 1037, afterId: 0 },
+      ]),
+      1
+    );
+    expect(trips).toEqual([
+      { at: 1000, items: [1055, 2003] },
+      { at: 400_000, items: [1036] },
+    ]);
+    expect(shopTrips(null, 1)).toEqual([]);
+  });
+
+  it("reads the skill order, leaving out evolves", () => {
+    const order = skillOrder(
+      tl([
+        { type: "SKILL_LEVEL_UP", timestamp: 1, participantId: 1, skillSlot: 1, levelUpType: "NORMAL" },
+        { type: "SKILL_LEVEL_UP", timestamp: 2, participantId: 1, skillSlot: 3, levelUpType: "NORMAL" },
+        { type: "SKILL_LEVEL_UP", timestamp: 3, participantId: 2, skillSlot: 2, levelUpType: "NORMAL" },
+        { type: "SKILL_LEVEL_UP", timestamp: 4, participantId: 1, skillSlot: 1, levelUpType: "EVOLVE" },
+      ]),
+      1
+    );
+    expect(order).toEqual([1, 3]);
   });
 });

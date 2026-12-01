@@ -419,6 +419,19 @@ export interface MatchParticipant {
   summoner1Id: number;
   summoner2Id: number;
   perks: unknown;
+  /** Extra end-of-game numbers (the "all stats" table); missing on old cached games. */
+  totalHeal?: number;
+  totalHealsOnTeammates?: number;
+  totalDamageShieldedOnTeammates?: number;
+  damageSelfMitigated?: number;
+  timeCCingOthers?: number;
+  totalDamageDealt?: number;
+  damageDealtToBuildings?: number;
+  turretKills?: number;
+  largestMultiKill?: number;
+  largestKillingSpree?: number;
+  goldSpent?: number;
+  firstBloodKill?: boolean;
 }
 
 export interface MatchTeam {
@@ -430,7 +443,11 @@ export interface MatchTeam {
     tower: { kills: number };
     riftHerald: { kills: number };
     inhibitor: { kills: number };
+    horde?: { kills: number };
+    atakhan?: { kills: number };
+    champion?: { kills: number };
   };
+  bans?: Array<{ championId: number; pickTurn: number }>;
 }
 
 interface MatchDto {
@@ -471,6 +488,18 @@ interface MatchDto {
       item3: number; item4: number; item5: number; item6: number;
       summoner1Id: number; summoner2Id: number;
       perks: unknown;
+      totalHeal?: number;
+      totalHealsOnTeammates?: number;
+      totalDamageShieldedOnTeammates?: number;
+      damageSelfMitigated?: number;
+      timeCCingOthers?: number;
+      totalDamageDealt?: number;
+      damageDealtToBuildings?: number;
+      turretKills?: number;
+      largestMultiKill?: number;
+      largestKillingSpree?: number;
+      goldSpent?: number;
+      firstBloodKill?: boolean;
     }>;
   };
 }
@@ -596,6 +625,18 @@ export async function getMatchFull(
       summoner1Id: p.summoner1Id,
       summoner2Id: p.summoner2Id,
       perks: p.perks,
+      totalHeal: p.totalHeal,
+      totalHealsOnTeammates: p.totalHealsOnTeammates,
+      totalDamageShieldedOnTeammates: p.totalDamageShieldedOnTeammates,
+      damageSelfMitigated: p.damageSelfMitigated,
+      timeCCingOthers: p.timeCCingOthers,
+      totalDamageDealt: p.totalDamageDealt,
+      damageDealtToBuildings: p.damageDealtToBuildings,
+      turretKills: p.turretKills,
+      largestMultiKill: p.largestMultiKill,
+      largestKillingSpree: p.largestKillingSpree,
+      goldSpent: p.goldSpent,
+      firstBloodKill: p.firstBloodKill,
     })),
   };
   // One of each role per team: settle what the per-player check doubled up.

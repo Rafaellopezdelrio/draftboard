@@ -611,7 +611,8 @@
       "summary": "Summary",
       "scoreboard": "Scoreboard",
       "fights": "Fights",
-      "gold": "Gold"
+      "build": "Build and runes",
+      "all": "All stats"
     },
     "victory": "Victory",
     "defeat": "Defeat",
@@ -622,13 +623,17 @@
       "kp": "Kill participation",
       "damage": "Damage to champions",
       "gold": "Gold",
-      "vision": "Vision"
+      "vision": "Vision",
+      "csMin": "CS per min"
     },
     "objectives": {
-      "title": "Objectives: your team – enemy",
       "tower": "Towers",
       "dragon": "Dragons",
-      "baron": "Barons"
+      "baron": "Barons",
+      "label": "Objectives",
+      "inhibitor": "Inhibitors",
+      "horde": "Voidgrubs",
+      "riftHerald": "Rift Herald"
     },
     "myTeam": "Your team",
     "enemyTeam": "Enemy team",
@@ -639,15 +644,85 @@
       "damage": "Damage",
       "gold": "Gold",
       "vision": "Vision",
-      "items": "Items"
+      "items": "Items",
+      "score": "Score"
     },
     "fightsWon_one": "Fights won: {{won}} of {{count}}",
     "fightsWon_other": "Fights won: {{won}} of {{count}}",
     "structure": "Tower or minions",
     "noFights": "Nobody died this game.",
     "noTimeline": "This game's timeline isn't available.",
-    "goldTeam": "Your team's gold vs the enemy",
-    "goldLane": "Your gold vs your lane opponent"
+    "scoreHelp": "Game score (0-100) and place among the 10 players",
+    "mvp": "MVP",
+    "place_ordinal_one": "{{count}}st",
+    "place_ordinal_two": "{{count}}nd",
+    "place_ordinal_few": "{{count}}rd",
+    "place_ordinal_other": "{{count}}th",
+    "csCount": "{{n}} CS",
+    "teamShare": "{{n}}% of team",
+    "perMinLong": "{{n}} per min",
+    "blueSide": "Blue side",
+    "redSide": "Red side",
+    "bans": "Bans",
+    "goldTotal": "{{n}} gold",
+    "you": "You",
+    "friend": "Friend",
+    "kdaKp": "{{kda}} KDA · {{kp}}% KP",
+    "fightsList": "Fights one by one",
+    "matrix": {
+      "title": "Who killed who",
+      "cell": "{{killer}} killed {{victim}} {{k}} times · {{victim}} killed {{killer}} {{d}} times",
+      "kills": "Kills",
+      "deaths": "Deaths",
+      "lane": "Your lane opponent"
+    },
+    "over": {
+      "title": "Over the game",
+      "metric": {
+        "gold": "Gold",
+        "xp": "XP",
+        "cs": "CS"
+      },
+      "end": "End of game",
+      "lead": "Your team's lead",
+      "pinHint": "Click a player to see them next to their lane opponent."
+    },
+    "monster": {
+      "dragon": "Dragon",
+      "elder": "Elder Dragon",
+      "baron": "Baron",
+      "herald": "Rift Herald",
+      "grubs": "Voidgrubs",
+      "atakhan": "Atakhan"
+    },
+    "build": {
+      "purchases": "Purchases",
+      "skills": "Skill order",
+      "runes": "Runes and spells"
+    },
+    "allStats": {
+      "level": "Level",
+      "damageChamps": "Damage to champions",
+      "damageTotal": "Total damage",
+      "damageTaken": "Damage taken",
+      "mitigated": "Damage mitigated",
+      "heal": "Healing",
+      "healAllies": "Healing on allies",
+      "shieldAllies": "Shields on allies",
+      "buildings": "Damage to buildings",
+      "objectives": "Damage to objectives",
+      "turrets": "Turrets destroyed",
+      "gold": "Gold earned",
+      "goldSpent": "Gold spent",
+      "cs": "CS",
+      "vision": "Vision score",
+      "wardsPlaced": "Wards placed",
+      "wardsKilled": "Wards killed",
+      "controlWards": "Control wards",
+      "cc": "Time CCing others",
+      "spree": "Killing spree",
+      "multikill": "Largest multikill"
+    }
   },
   "lobby": {
     "title": "Lobby scout",

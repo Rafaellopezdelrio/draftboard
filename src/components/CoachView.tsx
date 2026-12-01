@@ -1,5 +1,5 @@
 import { aiReady } from "../services/aiProvider";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Markdown } from "./ui/Markdown";
 import type { Insight } from "../engine/coachEngine";
@@ -7,7 +7,7 @@ import { trackFeature } from "../services/reports";
 import { computeGpi, type GpiScore } from "../engine/gpiEngine";
 import { deriveTopInsight } from "../engine/topInsight";
 import type { MatchFull, MatchTimeline } from "../services/riotApi";
-import { recentMatches } from "../services/matchRepo";
+import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { loadMatchInsights } from "../services/matchInsights";
 import { loadSettings } from "../services/settingsRepo";
 import type { ChampionDb } from "../types/champion";
@@ -22,9 +22,14 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useRef } from "react";
 import { Skeleton, SkeletonRow } from "./ui/Skeleton";
 import { Tabs } from "./ui/Tabs";
-import { FightsTab, GoldTab, MatchHero, Scoreboard } from "./coach/PostGameParts";
+import { AllStatsTab, BuildTab, FightsTab, MatchHero, Scoreboard, type HeroRank } from "./coach/PostGameParts";
+import { lpChanges, scoreAll, type PlayerScore } from "../engine/matchDetail";
+import { loadLpHistory } from "../services/lpHistory";
+import { cachedMatch } from "../services/matchCache";
+import { groupFriends, matesIn, type GameMates } from "../services/friends";
 
-type PostGameTab = "summary" | "scoreboard" | "fights" | "gold";
+type PostGameTab = "summary" | "scoreboard" | "fights" | "build" | "all";
+const UNRANKED = new Set(["", "NONE", "UNRANKED"]);
 
 const COACH_TITLE_ID = "coach-view-title";
 
@@ -43,6 +48,10 @@ export function CoachView({ db, onClose }: Props) {
   const [gpi, setGpi] = useState<GpiScore | null>(null);
   const [myPuuid, setMyPuuid] = useState<string | null>(null);
   const [tab, setTab] = useState<PostGameTab>("summary");
+  const [rows, setRows] = useState<MatchRow[]>([]);
+  const [heroRank, setHeroRank] = useState<HeroRank | null>(null);
+  const [scores, setScores] = useState<Map<string, PlayerScore>>(() => new Map());
+  const [friends, setFriends] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [matchOptions, setMatchOptions] = useState<
@@ -79,6 +88,7 @@ export function CoachView({ db, onClose }: Props) {
 
   useEffect(() => {
     recentMatches(20).then((rows) => {
+      setRows(rows);
       setMatchOptions(
         rows.map((r) => {
           const c = db.champions[String(r.championId)];
@@ -115,6 +125,12 @@ export function CoachView({ db, onClose }: Props) {
         setInsights(insights);
         trackFeature("postgame-coach");
         setGpi(computeGpi(full, puuid, rank?.tier ?? null, timeline));
+        setScores(scoreAll(full, rank?.tier ?? null, timeline));
+        setHeroRank(
+          rank && !UNRANKED.has(rank.tier.toUpperCase())
+            ? { tier: rank.tier, division: rank.division, lp: rank.leaguePoints }
+            : null
+        );
       } catch (e) {
         setErr(String(e));
       } finally {
@@ -122,6 +138,35 @@ export function CoachView({ db, onClose }: Props) {
       }
     })();
   }, [matchId, db]);
+
+  // Players who were on my team in two or more of these games, read only
+  // from the games already kept on this PC (no extra calls to Riot).
+  useEffect(() => {
+    if (!myPuuid || rows.length === 0) return;
+    let alive = true;
+    loadSettings()
+      .then((cfg) => {
+        if (!alive || !cfg?.region) return;
+        const games = rows
+          .map((r) => cachedMatch(cfg, r.matchId))
+          .map((m) => (m ? matesIn(m, myPuuid) : null))
+          .filter((g): g is GameMates => g !== null);
+        setFriends(new Set(groupFriends(games).friends.map((f) => f.puuid)));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [rows, myPuuid]);
+
+  // LP won or lost in this game, from the LP points the app has recorded.
+  const lpDelta = useMemo(() => {
+    if (!matchFull || !myPuuid || !matchId) return null;
+    const queue = matchFull.queueId === 420 ? "solo" : matchFull.queueId === 440 ? "flex" : null;
+    if (!queue) return null;
+    const games = rows.filter((r) => r.queueId === matchFull.queueId);
+    return lpChanges(loadLpHistory(myPuuid, queue), games).get(matchId) ?? null;
+  }, [rows, matchId, matchFull, myPuuid]);
 
   async function runAi() {
     if (!matchFull || !matchTimeline) return;
@@ -236,7 +281,15 @@ export function CoachView({ db, onClose }: Props) {
 
         {!loading && !err && matchFull && me && (
           <div className="overflow-y-auto space-y-3 min-h-0">
-            <MatchHero match={matchFull} me={mine} champs={db.champions} />
+            <MatchHero
+              match={matchFull}
+              me={mine}
+              champs={db.champions}
+              patch={db.patch}
+              scores={scores}
+              rank={heroRank}
+              lpChange={lpDelta}
+            />
             <Tabs
               ariaLabel={t("coach.tabs.label")}
               active={tab}
@@ -245,12 +298,24 @@ export function CoachView({ db, onClose }: Props) {
                 { value: "summary", label: t("coach.tabs.summary") },
                 { value: "scoreboard", label: t("coach.tabs.scoreboard") },
                 { value: "fights", label: t("coach.tabs.fights") },
-                { value: "gold", label: t("coach.tabs.gold") },
+                { value: "build", label: t("coach.tabs.build") },
+                { value: "all", label: t("coach.tabs.all") },
               ]}
             />
-            {tab === "scoreboard" && <Scoreboard match={matchFull} me={mine} champs={db.champions} patch={db.patch} />}
+            {tab === "scoreboard" && (
+              <Scoreboard
+                match={matchFull}
+                me={mine}
+                champs={db.champions}
+                patch={db.patch}
+                scores={scores}
+                friends={friends}
+                rank={heroRank}
+              />
+            )}
             {tab === "fights" && <FightsTab match={matchFull} timeline={matchTimeline} me={mine} champs={db.champions} />}
-            {tab === "gold" && <GoldTab match={matchFull} timeline={matchTimeline} me={mine} />}
+            {tab === "build" && <BuildTab match={matchFull} timeline={matchTimeline} me={mine} patch={db.patch} />}
+            {tab === "all" && <AllStatsTab match={matchFull} me={mine} champs={db.champions} />}
             {tab === "summary" && (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-3 items-start">
             <div className="space-y-3 min-w-0">

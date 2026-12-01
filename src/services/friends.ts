@@ -1,8 +1,9 @@
 // Players who queue with you: teammates seen in two or more of your recent
-// games. Read from match-v5 (official API), one call per game, kept on this
-// PC so each game is only asked for once.
+// games. Read from match-v5 (official API) through matchCache, so each game
+// is only asked for once.
 
-import { getMatchFull, type RiotConfig } from "./riotApi";
+import type { MatchFull, RiotConfig } from "./riotApi";
+import { loadMatches } from "./matchCache";
 
 export interface Mate {
   puuid: string;
@@ -60,63 +61,22 @@ export function groupFriends(games: GameMates[], minGames = 2): FriendsReport {
   return { friends, withFriends, alone };
 }
 
-const memo = new Map<string, GameMates | null>();
-// Per account: the same game has different teammates for a smurf in it.
-const storeKey = (puuid: string, matchId: string) => `draftboard:mates:${puuid}:${matchId}`;
-
-function readStored(puuid: string, matchId: string): GameMates | undefined {
-  try {
-    const raw = localStorage.getItem(storeKey(puuid, matchId));
-    return raw ? (JSON.parse(raw) as GameMates) : undefined;
-  } catch {
-    return undefined;
-  }
+/** My teammates in one game; null when I am not in it. */
+export function matesIn(full: MatchFull, puuid: string): GameMates | null {
+  const me = full.participants.find((p) => p.puuid === puuid);
+  if (!me) return null;
+  return {
+    matchId: full.matchId,
+    win: me.win,
+    endTs: full.endTsMs,
+    mates: full.participants
+      .filter((p) => p.teamId === me.teamId && p.puuid !== puuid && p.puuid)
+      .map((p) => ({ puuid: p.puuid, riotId: p.riotId, profileIcon: p.profileIcon, championId: p.championId })),
+  };
 }
 
-async function gameMates(cfg: RiotConfig, puuid: string, matchId: string): Promise<GameMates | null> {
-  const memoKey = storeKey(puuid, matchId);
-  const cached = memo.get(memoKey) ?? readStored(puuid, matchId);
-  if (cached !== undefined) return cached;
-  // Games saved from the LoL client are "LCU_<id>"; Riot wants "<PLATFORM>_<id>".
-  const riotId = matchId.startsWith("LCU_") ? `${cfg.region.toUpperCase()}_${matchId.slice(4)}` : matchId;
-  try {
-    const full = await getMatchFull(cfg, riotId);
-    const me = full.participants.find((p) => p.puuid === puuid);
-    if (!me) {
-      memo.set(memoKey, null);
-      return null;
-    }
-    const g: GameMates = {
-      matchId,
-      win: me.win,
-      endTs: full.endTsMs,
-      mates: full.participants
-        .filter((p) => p.teamId === me.teamId && p.puuid !== puuid && p.puuid)
-        .map((p) => ({ puuid: p.puuid, riotId: p.riotId, profileIcon: p.profileIcon, championId: p.championId })),
-    };
-    memo.set(memoKey, g);
-    try {
-      localStorage.setItem(storeKey(puuid, matchId), JSON.stringify(g));
-    } catch {
-      // storage full: asked again next time
-    }
-    return g;
-  } catch {
-    // Network or rate limit: not remembered, so a later open retries.
-    return null;
-  }
-}
-
-/** Teammates of each game, a few calls at a time to stay inside Riot's limits. */
-export async function loadGameMates(cfg: RiotConfig, puuid: string, matchIds: string[], batch = 4): Promise<GameMates[]> {
-  const out: GameMates[] = [];
-  for (let i = 0; i < matchIds.length; i += batch) {
-    const part = await Promise.all(matchIds.slice(i, i + batch).map((id) => gameMates(cfg, puuid, id)));
-    for (const g of part) if (g) out.push(g);
-  }
-  return out;
-}
-
-export function __testOnly_resetMates() {
-  memo.clear();
+/** Teammates of each game (details kept on this PC by matchCache). */
+export async function loadGameMates(cfg: RiotConfig, puuid: string, matchIds: string[]): Promise<GameMates[]> {
+  const games = await loadMatches(cfg, matchIds);
+  return games.map((g) => matesIn(g, puuid)).filter((g): g is GameMates => g !== null);
 }

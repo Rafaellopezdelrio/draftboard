@@ -3,7 +3,8 @@
 
 import { analyzeMatch, type Insight } from "../engine/coachEngine";
 import { getItemMeta, loadItemMeta } from "./itemMeta";
-import { getMatchFull, getMatchTimeline, type MatchFull, type MatchTimeline } from "./riotApi";
+import { getMatchTimeline, type MatchFull, type MatchTimeline } from "./riotApi";
+import { getMatchFullCached, riotMatchId } from "./matchCache";
 import { loadSettings } from "./settingsRepo";
 import { resolveAccount } from "./accountResolve";
 import type { ChampionDb } from "../types/champion";
@@ -21,10 +22,9 @@ export async function loadMatchInsights(matchId: string, db: ChampionDb): Promis
   // Clean install: nothing saved yet, so read the account from the LoL client.
   if (!cfg?.puuid) cfg = await resolveAccount().catch(() => null);
   if (!cfg || !cfg.puuid) throw new Error(i18n.t("coach.needRiotId"));
-  // Games saved from the LoL client are "LCU_<id>"; Riot wants "<PLATFORM>_<id>".
-  const riotId = matchId.startsWith("LCU_") ? `${cfg.region.toUpperCase()}_${matchId.slice(4)}` : matchId;
+  const riotId = riotMatchId(cfg, matchId);
   const [full, timeline] = await Promise.all([
-    getMatchFull(cfg, riotId),
+    getMatchFullCached(cfg, riotId),
     getMatchTimeline(cfg, riotId),
     loadItemMeta(db.patch),
   ]);
