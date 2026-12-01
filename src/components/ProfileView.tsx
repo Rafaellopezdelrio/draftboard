@@ -42,6 +42,8 @@ import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { loadMyAccounts, rememberAccount, type MyAccount } from "../services/myAccounts";
 import { Tabs } from "./ui/Tabs";
+import { played, resultOf } from "../engine/remake";
+import { RESULT_BG, RESULT_KEY, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
 import { Check, ChevronDown, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react";
 
 interface Props {
@@ -748,7 +750,7 @@ function GamesTab({
   lpByMatch: Map<string, number>;
 }) {
   const { t, i18n } = useTranslation();
-  const recent = shown.slice(0, PERF_GAMES);
+  const recent = played(shown).slice(0, PERF_GAMES);
   const recentWins = recent.filter((m) => m.win).length;
   const perf = perfStats(recent);
   const role = filters.role !== "all" ? filters.role : mainRole(recent);
@@ -759,11 +761,13 @@ function GamesTab({
   const targets = perfTargets(bracketForTier(tier), role);
   const targetOf = (key: PerfStat["key"]) =>
     key === "csMin" ? (targets?.csMin ?? null) : key === "visionMin" ? (targets?.visionMin ?? null) : key === "kda" ? (targets?.kda ?? null) : null;
-  const wins = shown.filter((m) => m.win).length;
-  const k = shown.reduce((s, m) => s + m.kills, 0);
-  const d = shown.reduce((s, m) => s + m.deaths, 0);
-  const a = shown.reduce((s, m) => s + m.assists, 0);
-  const farmed = shown.filter((m) => m.position && m.position !== "UTILITY" && m.durationSec > 0);
+  // Remakes stay in the list (grey) but count as neither win nor loss.
+  const counted = played(shown);
+  const wins = counted.filter((m) => m.win).length;
+  const k = counted.reduce((s, m) => s + m.kills, 0);
+  const d = counted.reduce((s, m) => s + m.deaths, 0);
+  const a = counted.reduce((s, m) => s + m.assists, 0);
+  const farmed = counted.filter((m) => m.position && m.position !== "UTILITY" && m.durationSec > 0);
   const csMin = farmed.length ? farmed.reduce((s, m) => s + m.cs, 0) / (farmed.reduce((s, m) => s + m.durationSec, 0) / 60) : null;
   const fmt = (key: PerfStat["key"], v: number) => (key === "goldMin" ? Math.round(v).toString() : v.toFixed(key === "visionMin" ? 2 : 1));
   const today = new Date();
@@ -777,7 +781,7 @@ function GamesTab({
   const page = shown.slice(0, shownRows);
   const pageAvgScore = mean(page.map((m) => scoreIn(account, m, tier)?.score).filter((s): s is number => s != null));
   // By day when newest first; one plain list when sorted by a number.
-  const groups = filters.sort === "recent" ? dayGroups(page) : [{ day: 0, games: page, wins: page.filter((m) => m.win).length }];
+  const groups = filters.sort === "recent" ? dayGroups(page) : [{ day: 0, games: page, wins: played(page).filter((m) => m.win).length, losses: played(page).filter((m) => !m.win).length }];
   const champOptions = champLines(byQueue(matches, queue), 200);
   /** LP won or lost over a day's ranked games, when the app kept the points. */
   const dayLp = (games: MatchRow[]) => {
@@ -849,14 +853,14 @@ function GamesTab({
         <p className="text-[12px] text-white/50 iv-fig">
           {t("profile.games", { count: shown.length })} ·{" "}
           <span className="text-good">{t("profile.winsShort", { n: wins })}</span>{" "}
-          <span className="text-bad">{t("profile.lossesShort", { n: shown.length - wins })}</span> {pct(wins, shown.length)}% ·{" "}
+          <span className="text-bad">{t("profile.lossesShort", { n: counted.length - wins })}</span> {pct(wins, counted.length)}% ·{" "}
           {t("profile.kdaValue", { n: kdaRatio(k, d, a).toFixed(2) })}
           {csMin != null && <> · {t("profile.csMin", { n: csMin.toFixed(1) })}</>}
           {pageAvgScore != null && <> · {t("profile.avgScore", { n: pageAvgScore })}</>}
         </p>
         <ol className="ml-auto flex gap-0.5" aria-hidden="true">
           {shown.slice(0, 15).map((m) => (
-            <li key={m.matchId} className={`w-2 h-2 rounded-[2px] ${m.win ? "bg-good" : "bg-bad"}`} />
+            <li key={m.matchId} className={`w-2 h-2 rounded-[2px] ${RESULT_BG[resultOf(m)]}`} />
           ))}
         </ol>
       </div>
@@ -912,7 +916,7 @@ function GamesTab({
               <div className="flex items-center justify-between text-[12px] pt-1">
                 <span className="font-semibold text-white/70 first-letter:uppercase">{dayName(g.day)}</span>
                 <span className="text-white/45 iv-fig">
-                  {t("profile.record", { wins: g.wins, losses: g.games.length - g.wins })}
+                  {t("profile.record", { wins: g.wins, losses: g.losses })}
                   {dayLp(g.games) != null && (
                     <span className={`ml-1.5 ${dayLp(g.games)! >= 0 ? "text-good" : "text-bad"}`}>
                       {t("simpleHome.lp", { lp: `${dayLp(g.games)! >= 0 ? "+" : "−"}${Math.abs(dayLp(g.games)!)}` })}
@@ -971,7 +975,8 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
   const ch = champById(m.championId);
   const opp = m.opponentChampionId ? champById(m.opponentChampionId) : undefined;
   const ratio = kdaRatio(m.kills, m.deaths, m.assists);
-  const tone = m.win ? "76 155 255" : "255 93 110";
+  const result = resultOf(m);
+  const tone = RESULT_TONE[result];
   const min = m.durationSec / 60;
   const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
   const thousands = (n: number) => `${(n / 1000).toLocaleString(i18n.language, { maximumFractionDigits: 1 })}k`;
@@ -982,7 +987,7 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
       style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.14), rgb(${tone} / 0) 50%), var(--surface-1)` }}
       data-testid="profile-game"
     >
-      <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+      <span className={`absolute left-0 inset-y-0 w-[3px] ${RESULT_BG[result]}`} aria-hidden="true" />
       <span className="flex items-center gap-1">
         <span className="relative shrink-0">
           {ch ? <img src={ch.iconUrl} alt={ch.name} className="w-10 h-10 rounded-lg" /> : <span className="block w-10 h-10" />}
@@ -1002,8 +1007,8 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
       </span>
       <div className="min-w-0">
         <p className="text-[13px] font-semibold text-white truncate">{queueLabel(m.queueId)}</p>
-        <p className={`text-[11px] truncate ${m.win ? "text-good" : "text-bad"}`}>
-          {t(m.win ? "coach.victory" : "coach.defeat")} · {clock(m.durationSec)}
+        <p className={`text-[11px] truncate ${RESULT_TEXT[result]}`}>
+          {t(RESULT_KEY[result])} · {clock(m.durationSec)}
           {lpChange != null && (
             <span className={`ml-1.5 iv-fig rounded-[3px] px-1 ${lpChange >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
               {t("simpleHome.lp", { lp: `${lpChange >= 0 ? "+" : "−"}${Math.abs(lpChange)}` })}
@@ -1084,7 +1089,8 @@ function ChampionsTab({ rows, total, champById, hours }: {
   hours: (sec: number) => string;
 }) {
   const { t } = useTranslation();
-  const wins = total.filter((m) => m.win).length;
+  const counted = played(total);
+  const wins = counted.filter((m) => m.win).length;
   const time = total.reduce((s, m) => s + m.durationSec, 0);
   const statCell = (label: string, value: string, sub?: string) => (
     <div className="min-w-0">
@@ -1097,7 +1103,7 @@ function ChampionsTab({ rows, total, champById, hours }: {
     <div className="flex flex-col gap-3" data-testid="profile-champions">
       <p className="text-[13px] text-white/55 iv-fig">
         <span className="text-[15px] font-semibold text-white mr-2">{t("profile.tabs.champions")}</span>
-        {t("profile.games", { count: total.length })} · {t("profile.winRate", { n: pct(wins, total.length) })} ·{" "}
+        {t("profile.games", { count: total.length })} · {t("profile.winRate", { n: pct(wins, counted.length) })} ·{" "}
         {t("profile.timePlayed", { time: hours(time) })}
       </p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

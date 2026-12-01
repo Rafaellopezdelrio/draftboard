@@ -27,6 +27,8 @@ import { AllStatsTab, BuildTab, FightsTab, MatchHero, Scoreboard, type HeroRank 
 import { lpChanges, scoreAll, type PlayerScore } from "../engine/matchDetail";
 import { loadLpHistory } from "../services/lpHistory";
 import { cachedMatch } from "../services/matchCache";
+import { isRemake, resultOf } from "../engine/remake";
+import { RESULT_BG, RESULT_TEXT } from "./ui/gameResult";
 import { groupFriends, matesIn, type GameMates } from "../services/friends";
 
 type PostGameTab = "summary" | "scoreboard" | "fights" | "build" | "all";
@@ -105,7 +107,8 @@ export function CoachView({ db, onClose }: Props) {
           };
         })
       );
-      if (rows[0]) setMatchId(rows[0].matchId);
+      const first = rows.find((r) => !isRemake(r)) ?? rows[0];
+      if (first) setMatchId(first.matchId);
     });
   }, [db]);
 
@@ -257,6 +260,7 @@ export function CoachView({ db, onClose }: Props) {
         <div className="flex gap-1.5 overflow-x-auto pb-1 shrink-0">
           {matchOptions.map((m) => {
             const selected = m.id === matchId;
+            const result = resultOf(m);
             return (
               <button
                 key={m.id}
@@ -266,12 +270,12 @@ export function CoachView({ db, onClose }: Props) {
                 }`}
                 title={`${m.champion} · ${queueLabel(m.queueId)} · ${Math.round(m.durationSec / 60)}min`}
               >
-                <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+                <span className={`absolute left-0 inset-y-0 w-[3px] ${RESULT_BG[result]}`} aria-hidden="true" />
                 {m.iconUrl && <img src={m.iconUrl} alt={m.champion} className="w-7 h-7 rounded-md" />}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-white">{m.champion}</p>
-                  <p className={`truncate ${m.win ? "text-good" : "text-bad"}`}>
-                    {m.win ? "W" : "L"} · {queueLabel(m.queueId)}
+                  <p className={`truncate ${RESULT_TEXT[result]}`}>
+                    {result === "remake" ? t("coach.remakeShort") : m.win ? "W" : "L"} · {queueLabel(m.queueId)}
                   </p>
                 </div>
               </button>

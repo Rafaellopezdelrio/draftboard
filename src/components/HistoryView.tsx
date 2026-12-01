@@ -12,6 +12,7 @@ import { Flame, Snowflake, Search, Inbox, Filter } from "lucide-react";
 import { EmptyState } from "./ui/EmptyState";
 import { ChampionStatsPanel } from "./ChampionStatsPanel";
 import { SparkLine } from "./ui/SparkLine";
+import { played, resultOf } from "../engine/remake";
 
 const TITLE_ID = "history-view-title";
 
@@ -104,19 +105,21 @@ export function HistoryView({ db, onClose }: Props) {
     isRelevantQueue(m.queueId) && m.durationSec >= 5 * 60 && m.gameEndTimestampMs >= ninetyDaysAgo
   ).length;
 
-  const wins = filtered.filter((m) => m.win).length;
-  const winRate = filtered.length > 0 ? (wins / filtered.length) * 100 : 0;
-  const avgKda = filtered.length > 0
-    ? filtered.reduce(
+  // Remakes (shown grey when noise is on) count as neither win nor loss.
+  const counted = played(filtered);
+  const wins = counted.filter((m) => m.win).length;
+  const winRate = counted.length > 0 ? (wins / counted.length) * 100 : 0;
+  const avgKda = counted.length > 0
+    ? counted.reduce(
         (acc, m) => acc + (m.kills + m.assists) / Math.max(1, m.deaths),
         0
-      ) / filtered.length
+      ) / counted.length
     : 0;
-  const avgCs = filtered.length > 0
-    ? filtered.reduce((acc, m) => acc + m.cs / (m.durationSec / 60), 0) /
-      filtered.length
+  const avgCs = counted.length > 0
+    ? counted.reduce((acc, m) => acc + m.cs / (m.durationSec / 60), 0) /
+      counted.length
     : 0;
-  const streakInfo = computeStreak(filtered);
+  const streakInfo = computeStreak(counted);
   // Detect "single champion in results" — only show the
   // ChampionStatsPanel when EVERY match in the filtered list is the
   // same champion. Avoids noise when filter is empty / generic.
@@ -225,7 +228,7 @@ export function HistoryView({ db, onClose }: Props) {
             </span>
             <div className="flex-1">
               <SparkLine
-                data={rollingWinRate(filtered)}
+                data={rollingWinRate(counted)}
                 width={280}
                 height={28}
                 color="var(--color-accent)"
@@ -316,12 +319,19 @@ const MatchRowCard = memo(function MatchRowCard({ db, m }: { db: ChampionDb; m: 
   const date = new Date(m.gameEndTimestampMs);
   const ago = formatTimeAgo(date, t);
 
+  const result = resultOf(m);
+  const look = {
+    win: { row: "ring-good/30 bg-good/5 hover:bg-good/10", bar: "bg-good", tag: "bg-good/15 text-good ring-1 ring-good/40" },
+    loss: { row: "ring-bad/30 bg-bad/5 hover:bg-bad/10", bar: "bg-bad", tag: "bg-bad/15 text-bad ring-1 ring-bad/40" },
+    remake: { row: "ring-white/15 bg-white/[0.03] hover:bg-white/[0.06]", bar: "bg-white/30", tag: "bg-white/10 text-white/55 ring-1 ring-white/20" },
+  }[result];
+
   return (
     <div
-      className={`flex items-center gap-3 p-2 rounded-md ring-1 ${m.win ? "ring-good/30 bg-good/5 hover:bg-good/10" : "ring-bad/30 bg-bad/5 hover:bg-bad/10"} transition`}
+      className={`flex items-center gap-3 p-2 rounded-md ring-1 ${look.row} transition`}
     >
       <div
-        className={`w-1 h-12 rounded-full ${m.win ? "bg-good" : "bg-bad"}`}
+        className={`w-1 h-12 rounded-full ${look.bar}`}
         aria-hidden
       />
       {champ && (
@@ -354,13 +364,9 @@ const MatchRowCard = memo(function MatchRowCard({ db, m }: { db: ChampionDb; m: 
         </p>
       </div>
       <span
-        className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ml-1 ${
-          m.win
-            ? "bg-good/15 text-good ring-1 ring-good/40"
-            : "bg-bad/15 text-bad ring-1 ring-bad/40"
-        }`}
+        className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded ml-1 ${look.tag}`}
       >
-        {m.win ? "Win" : "Loss"}
+        {result === "remake" ? t("coach.remake") : m.win ? "Win" : "Loss"}
       </span>
     </div>
   );

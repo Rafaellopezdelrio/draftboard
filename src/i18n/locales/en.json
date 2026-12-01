@@ -616,6 +616,8 @@
     },
     "victory": "Victory",
     "defeat": "Defeat",
+    "remake": "Remake",
+    "remakeShort": "R",
     "kdaRatio": "{{n}} KDA",
     "perMin": "{{n}}/min",
     "stats": {

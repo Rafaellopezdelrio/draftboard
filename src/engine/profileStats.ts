@@ -2,6 +2,7 @@
 // lines, games grouped by day, and the role played most.
 
 import type { MatchRow } from "../services/matchRepo";
+import { isRemake } from "./remake";
 
 export interface ChampRow {
   championId: number;
@@ -22,6 +23,7 @@ export interface ChampRow {
 export function champTable(matches: MatchRow[]): ChampRow[] {
   const by = new Map<number, { games: number; wins: number; k: number; d: number; a: number; cs: number; csSec: number; sec: number }>();
   for (const m of matches) {
+    if (isRemake(m)) continue; // neither won nor lost
     const s = by.get(m.championId) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, cs: 0, csSec: 0, sec: 0 };
     s.games += 1;
     if (m.win) s.wins += 1;
@@ -56,6 +58,8 @@ export interface DayGroup {
   day: number;
   games: MatchRow[];
   wins: number;
+  /** Remakes are in games but count as neither. */
+  losses: number;
 }
 
 /** Games split by local day, newest day first (input newest first). */
@@ -67,11 +71,13 @@ export function dayGroups(matches: MatchRow[]): DayGroup[] {
     const day = d.getTime();
     let g = out[out.length - 1];
     if (!g || g.day !== day) {
-      g = { day, games: [], wins: 0 };
+      g = { day, games: [], wins: 0, losses: 0 };
       out.push(g);
     }
     g.games.push(m);
+    if (isRemake(m)) continue;
     if (m.win) g.wins += 1;
+    else g.losses += 1;
   }
   return out;
 }

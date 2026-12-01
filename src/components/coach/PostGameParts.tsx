@@ -30,6 +30,8 @@ import { SUMMONER_SPELL_META } from "../../services/opggBuilds";
 import { getPerkName, subscribeToPerkIcons } from "../../services/perkIcons";
 import { PerkIcon, summonerSpellName } from "../build/icons";
 import { ScoreRing } from "../ui/ScoreRing";
+import { isRemake } from "../../engine/remake";
+import { RESULT_KEY, RESULT_TEXT, RESULT_TONE } from "../ui/gameResult";
 
 type Champs = ChampionDb["champions"];
 export interface HeroRank {
@@ -134,7 +136,8 @@ export function MatchHero({ match, me, champs, patch, scores, rank, lpChange }: 
   const champ = me ? champOf(champs, me.championId) : undefined;
   const mine = me ? scores.get(me.puuid) : undefined;
   const [name, tag] = (me?.riotId ?? "").split("#");
-  const tone = me ? (me.win ? "76 155 255" : "255 93 110") : "255 255 255";
+  const result = me ? (isRemake(match) ? "remake" : me.win ? "win" : "loss") : null;
+  const tone = result ? RESULT_TONE[result] : "255 255 255";
   const emblem = rank ? rankEmblemUrl(rank.tier) : null;
   const clock = `${Math.floor(match.durationSec / 60)}:${String(match.durationSec % 60).padStart(2, "0")}`;
   const stats: Array<[string, React.ReactNode, string | null]> = me
@@ -198,9 +201,9 @@ export function MatchHero({ match, me, champs, patch, scores, rank, lpChange }: 
           )}
         </div>
         {mine && <ScoreRing score={mine.score} place={mine.place} size={58} />}
-        {me && (
+        {me && result && (
           <div className="text-right">
-            <p className={`text-[26px] font-bold leading-tight ${me.win ? "text-good" : "text-bad"}`}>{t(me.win ? "coach.victory" : "coach.defeat")}</p>
+            <p className={`text-[26px] font-bold leading-tight ${RESULT_TEXT[result]}`}>{t(RESULT_KEY[result])}</p>
             {lpChange != null && (
               <p className={`text-[14px] iv-fig ${lpChange >= 0 ? "text-good" : "text-bad"}`}>
                 {lpChange >= 0 ? "+" : "−"}
@@ -279,7 +282,8 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank, ra
     <div className="flex flex-col gap-3" data-testid="scoreboard">
       {[myTeam, myTeam === 100 ? 200 : 100].map((teamId) => {
         const players = byLane(match.participants.filter((p) => p.teamId === teamId));
-        const won = players[0]?.win;
+        // A remake: neither side won.
+        const won = isRemake(match) ? undefined : players[0]?.win;
         const bans = match.teams?.find((tm) => tm.teamId === teamId)?.bans ?? [];
         const k = players.reduce((s, p) => s + n(p.kills), 0);
         const d = players.reduce((s, p) => s + n(p.deaths), 0);
@@ -287,7 +291,7 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank, ra
         return (
           <section key={teamId} className="iv-panel p-3">
             <div className="flex items-center gap-3 px-2 pb-2.5 flex-wrap">
-              <h3 className={`text-[14px] font-semibold ${won ? "text-good" : "text-bad"}`}>
+              <h3 className={`text-[14px] font-semibold ${won === undefined ? "text-white" : won ? "text-good" : "text-bad"}`}>
                 {won !== undefined ? t(won ? "coach.victory" : "coach.defeat") : t(teamId === myTeam ? "coach.myTeam" : "coach.enemyTeam")}
               </h3>
               <span className="text-[12px] text-white/45">{t(teamId === 100 ? "coach.blueSide" : "coach.redSide")}</span>

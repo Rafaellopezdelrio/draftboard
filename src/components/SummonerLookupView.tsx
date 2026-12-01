@@ -30,6 +30,10 @@ import { StatCard } from "./ui/StatCard";
 import { Search, User, Trophy, Star, Swords, Copy, Check, ExternalLink, TrendingUp, Flame } from "lucide-react";
 import { Skeleton, SkeletonRow } from "./ui/Skeleton";
 import { SparkLine } from "./ui/SparkLine";
+import { isRemake } from "../engine/remake";
+
+/** Remakes count as neither win nor loss (shown grey). */
+const remade = (m: { duration: number }) => isRemake({ durationSec: m.duration });
 
 interface Props {
   db: ChampionDb;
@@ -262,7 +266,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
   // streak count + a recent winrate value the sparkline can plot.
   const matchStats = data
     ? (() => {
-        const ms = data.recentMatches;
+        const ms = data.recentMatches.filter((m) => !remade(m));
         if (ms.length === 0) {
           return { recentWR: 0, avgKda: 0, streakKind: null as "W" | "L" | null, streakLen: 0, csPerMin: 0 };
         }
@@ -590,13 +594,11 @@ export function SummonerLookupView({ db, onClose }: Props) {
                       <span
                         key={i}
                         className={`flex-1 text-center text-[10px] font-bold uppercase tracking-widest py-1 rounded ${
-                          m.win
-                            ? "bg-good/20 text-good ring-1 ring-good/40"
-                            : "bg-bad/20 text-bad ring-1 ring-bad/40"
+                          remade(m) ? "bg-white/10 text-white/55 ring-1 ring-white/20" : m.win ? "bg-good/20 text-good ring-1 ring-good/40" : "bg-bad/20 text-bad ring-1 ring-bad/40"
                         }`}
-                        title={`${m.win ? t("summonerLookup.win") : t("summonerLookup.loss")} · ${m.kills}/${m.deaths}/${m.assists}`}
+                        title={`${remade(m) ? t("coach.remake") : m.win ? t("summonerLookup.win") : t("summonerLookup.loss")} · ${m.kills}/${m.deaths}/${m.assists}`}
                       >
-                        {m.win ? "W" : "L"}
+                        {remade(m) ? t("coach.remakeShort") : m.win ? "W" : "L"}
                       </span>
                     ))}
                   </div>
@@ -682,12 +684,14 @@ export function SummonerLookupView({ db, onClose }: Props) {
                         <div
                           key={i}
                           className={`flex items-center gap-2.5 p-2 rounded ring-1 ${
-                            m.win
-                              ? "ring-good/30 bg-good/5"
-                              : "ring-bad/30 bg-bad/5"
+                            remade(m)
+                              ? "ring-white/15 bg-white/[0.03]"
+                              : m.win
+                                ? "ring-good/30 bg-good/5"
+                                : "ring-bad/30 bg-bad/5"
                           }`}
                         >
-                          <div className={`w-1 h-10 rounded-full ${m.win ? "bg-good" : "bg-bad"}`} />
+                          <div className={`w-1 h-10 rounded-full ${remade(m) ? "bg-white/30" : m.win ? "bg-good" : "bg-bad"}`} />
                           {c && (
                             <img
                               src={c.iconUrl}
@@ -718,12 +722,10 @@ export function SummonerLookupView({ db, onClose }: Props) {
                           </div>
                           <span
                             className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${
-                              m.win
-                                ? "bg-good/20 text-good ring-1 ring-good/40"
-                                : "bg-bad/20 text-bad ring-1 ring-bad/40"
+                              remade(m) ? "bg-white/10 text-white/55 ring-1 ring-white/20" : m.win ? "bg-good/20 text-good ring-1 ring-good/40" : "bg-bad/20 text-bad ring-1 ring-bad/40"
                             }`}
                           >
-                            {m.win ? t("summonerLookup.win") : t("summonerLookup.loss")}
+                            {remade(m) ? t("coach.remake") : m.win ? t("summonerLookup.win") : t("summonerLookup.loss")}
                           </span>
                         </div>
                       );

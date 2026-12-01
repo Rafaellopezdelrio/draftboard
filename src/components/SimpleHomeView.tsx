@@ -25,6 +25,8 @@ import type { RankState } from "../hooks/useLcuPersonalData";
 import type { Insight } from "../engine/coachEngine";
 import { loadMatchInsights, pickKeyPoints } from "../services/matchInsights";
 import { queueLabel } from "../data/queueNames";
+import { isRemake, played, resultOf } from "../engine/remake";
+import { RESULT_BG, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 
 interface Props {
@@ -126,6 +128,7 @@ export interface ChampLine {
 export function champLines(matches: MatchRow[], limit = 5): ChampLine[] {
   const by = new Map<number, { games: number; wins: number; k: number; d: number; a: number }>();
   for (const m of matches) {
+    if (isRemake(m)) continue;
     const s = by.get(m.championId) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
     s.games += 1;
     if (m.win) s.wins += 1;
@@ -275,7 +278,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
     };
   }, [refreshKey, syncTick]);
 
-  const last = matches?.[0];
+  const last = matches?.find((m) => !isRemake(m));
   const lastChamp = last ? db.champions[String(last.championId)] : undefined;
   // The record goes with the rank: Ranked Solo/Duo only. Filtering by queue,
   // not position: games read from the client carry a position even in Arena.
@@ -300,7 +303,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   // Today's games, or the last day played when there are none yet today.
   const sessionDay = ranked.length ? startOfDay(ranked[0].gameEndTimestampMs) : null;
   const session = sessionDay == null ? [] : ranked.filter((m) => startOfDay(m.gameEndTimestampMs) === sessionDay);
-  const sessionWins = session.filter((m) => m.win).length;
+  const sessionPlayed = played(session);
+  const sessionWins = sessionPlayed.filter((m) => m.win).length;
   const sessionSec = session.reduce((s, m) => s + m.durationSec, 0);
   const sessionLabel =
     sessionDay === dayStart
@@ -347,13 +351,14 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   const sessionLp = dayBase && dayEnd && sessionDay != null && dayEnd.t >= sessionDay ? ladderValue(dayEnd) - ladderValue(dayBase) : null;
   const signedLp = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d)}`;
   // Until the PC has kept LP for a while: the win/loss balance of the last games.
-  const form = ranked.slice(0, 20).reverse();
+  const form = played(ranked).slice(0, 20).reverse();
   const formLine = form.reduce<number[]>((acc, m) => [...acc, acc[acc.length - 1] + (m.win ? 1 : -1)], [0]);
   const formWins = form.filter((m) => m.win).length;
 
   const shown = useMemo(() => byQueue(matches ?? [], queue), [matches, queue]);
-  const shownWins = shown.filter((m) => m.win).length;
-  const perf = perfStats(shown);
+  const shownPlayed = played(shown);
+  const shownWins = shownPlayed.filter((m) => m.win).length;
+  const perf = perfStats(shownPlayed);
   const champs = champLines(shown);
   // Kill participation needs the whole team: only from games kept on this PC.
   const kpSeries = useMemo(() => {
@@ -534,7 +539,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                     <p className="iv-fig text-[28px] leading-none text-white mt-1 whitespace-nowrap" style={{ textShadow: "0 2px 12px rgb(0 0 0 / 0.6)" }}>
                       {sessionWins}
                       <span className="text-[13px] text-white/55 ml-0.5 mr-2">{t("simpleHome.winShort")}</span>
-                      {session.length - sessionWins}
+                      {sessionPlayed.length - sessionWins}
                       <span className="text-[13px] text-white/55 ml-0.5">{t("simpleHome.lossShort")}</span>
                       {sessionLp != null && (
                         <span className={`ml-2.5 ${sessionLp >= 0 ? "text-good" : "text-bad"}`}>
@@ -577,17 +582,18 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                   <ol className="flex gap-1" aria-label={t("simpleHome.recentRow")}>
                     {rift.map((m) => {
                       const champ = db.champions[String(m.championId)]?.name ?? "—";
-                      const result = t(m.win ? "simpleHome.resultWin" : "simpleHome.resultLoss");
+                      const r = resultOf(m);
+                      const result = t(r === "remake" ? "coach.remake" : r === "win" ? "simpleHome.resultWin" : "simpleHome.resultLoss");
                       return (
                         <li
                           key={m.matchId}
                           title={`${champ} · ${result}`}
                           aria-label={`${champ} · ${result}`}
                           className={`w-5 h-5 rounded-[3px] text-[10px] font-bold flex items-center justify-center ${
-                            m.win ? "bg-good/20 text-good" : "bg-bad/20 text-bad"
+                            r === "remake" ? "bg-white/10 text-white/50" : r === "win" ? "bg-good/20 text-good" : "bg-bad/20 text-bad"
                           }`}
                         >
-                          {t(m.win ? "simpleHome.winShort" : "simpleHome.lossShort")}
+                          {t(r === "remake" ? "coach.remakeShort" : r === "win" ? "simpleHome.winShort" : "simpleHome.lossShort")}
                         </li>
                       );
                     })}
@@ -672,17 +678,18 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                   {shown.map((m) => {
                     const champ = db.champions[String(m.championId)];
                     const ratio = kdaRatio(m.kills, m.deaths, m.assists);
-                    const tone = m.win ? "76 155 255" : "255 93 110";
+                    const result = resultOf(m);
+                    const tone = RESULT_TONE[result];
                     return (
                       <li
                         key={m.matchId}
                         className="relative flex items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
                         style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.12), rgb(${tone} / 0) 45%), var(--surface-1)` }}
                       >
-                        <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
+                        <span className={`absolute left-0 inset-y-0 w-[3px] ${RESULT_BG[result]}`} aria-hidden="true" />
                         {champ && <img src={champ.iconUrl} alt="" className="w-9 h-9 rounded-md shrink-0" />}
                         <div className="w-28 min-w-0">
-                          <p className={`text-[13px] font-semibold truncate ${m.win ? "text-good" : "text-bad"}`}>
+                          <p className={`text-[13px] font-semibold truncate ${RESULT_TEXT[result]}`}>
                             {champ?.name ?? "—"}
                           </p>
                           <p className="text-[11px] text-white/45 truncate">
@@ -719,7 +726,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
         </div>
 
         <div className="flex flex-col gap-4 min-w-0">
-          {shown.length > 0 && (
+          {shownPlayed.length > 0 && (
             <section className={PANEL} aria-label={t("simpleHome.perfTitle")} data-testid="home-perf">
               <div className="flex items-center gap-3">
                 {score ? (
@@ -727,8 +734,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                 ) : (
                   <Ring
                     value={shownWins}
-                    max={shown.length}
-                    label={`${Math.round((shownWins / shown.length) * 100)}%`}
+                    max={shownPlayed.length}
+                    label={`${Math.round((shownWins / shownPlayed.length) * 100)}%`}
                     tone="var(--color-good)"
                     size={52}
                   />
@@ -738,8 +745,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                   <p className="text-[15px] iv-fig text-white">
                     {t("simpleHome.recordPct", {
                       wins: shownWins,
-                      losses: shown.length - shownWins,
-                      pct: Math.round((shownWins / shown.length) * 100),
+                      losses: shownPlayed.length - shownWins,
+                      pct: Math.round((shownWins / shownPlayed.length) * 100),
                     })}
                   </p>
                   {score && (

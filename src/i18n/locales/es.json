@@ -616,6 +616,8 @@
     },
     "victory": "Victoria",
     "defeat": "Derrota",
+    "remake": "Rehecha",
+    "remakeShort": "R",
     "kdaRatio": "{{n}} KDA",
     "perMin": "{{n}}/min",
     "stats": {
