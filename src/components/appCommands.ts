@@ -18,7 +18,7 @@ export interface AppCommandSetters {
   setShowLiveGame: (open: boolean) => void;
   setShowChat: (open: boolean) => void;
   setShowTrends: (open: boolean) => void;
-  setShowHistory: (open: boolean) => void;
+  setShowProfile: (open: boolean) => void;
   setShowChampions: (open: boolean) => void;
   setShowPrefs: (open: boolean) => void;
   setShowDiag: (open: boolean) => void;
@@ -41,7 +41,7 @@ export function buildAppCommands(s: AppCommandSetters, t: CmdT): Command[] {
     { id: "live", label: t("commands.live"), action: () => s.setShowLiveGame(true) },
     { id: "chat", label: t("commands.chat"), action: () => s.setShowChat(true) },
     { id: "trends", label: t("commands.trends"), action: () => s.setShowTrends(true) },
-    { id: "history", label: t("commands.history"), action: () => s.setShowHistory(true) },
+    { id: "profile", label: t("commands.profile"), action: () => s.setShowProfile(true) },
     { id: "champions", label: t("commands.champions"), action: () => s.setShowChampions(true) },
     { id: "prefs", label: t("commands.prefs"), action: () => s.setShowPrefs(true) },
     { id: "diag", label: t("commands.diag"), action: () => s.setShowDiag(true) },

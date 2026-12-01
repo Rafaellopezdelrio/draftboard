@@ -369,7 +369,6 @@ describe("App — header", () => {
     ["Coach post-partida", "CoachView"],
     ["Tendencias", "TrendsView"],
     ["Perfil", "ProfileView"],
-    ["Historial", "ProfileView"],
     ["Plan 7 días", "LessonPlanView"],
   ])("sidebar entry %s opens and closes %s", async (label, view) => {
     await renderApp();
@@ -417,13 +416,11 @@ describe("App — header", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tier List" }));
     expect(await screen.findByTestId("TierListView")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tier List" })).toHaveAttribute("aria-current", "page");
-    // Historial is the profile's games tab, marked as Historial (not Perfil).
-    fireEvent.click(screen.getByRole("button", { name: "Historial" }));
+    // The game history lives in Perfil: no Historial entry any more.
+    expect(screen.queryByRole("button", { name: "Historial" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Perfil" }));
     expect(await screen.findByTestId("ProfileView")).toBeInTheDocument();
     expect(screen.queryByTestId("TierListView")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Historial" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Perfil" })).not.toHaveAttribute("aria-current");
-    fireEvent.click(screen.getByRole("button", { name: "Perfil" }));
     expect(screen.getByRole("button", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
     expect(screen.queryByTestId("ProfileView")).not.toBeInTheDocument();

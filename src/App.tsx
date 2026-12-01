@@ -23,7 +23,6 @@ import {
   Sparkles,
   GraduationCap,
   TrendingUp,
-  History,
   Swords,
   Cog,
   Activity,
@@ -264,17 +263,6 @@ function App() {
   const [showLessonPlan, setShowLessonPlan] = useState(false);
   const [showLiveGame, setShowLiveGame] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  // "Historial" is the profile's games tab: which menu item opened it, and a
-  // key so opening it again starts on that tab.
-  const [profileVia, setProfileVia] = useState<"profile" | "history">("profile");
-  const [profileKey, setProfileKey] = useState(0);
-  const setShowHistory = (open: boolean) => {
-    if (open) {
-      setProfileVia("history");
-      setProfileKey((k) => k + 1);
-    }
-    setShowProfile(open);
-  };
   const [showAbout, setShowAbout] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -365,7 +353,7 @@ function App() {
     setShowLiveGame,
     setShowChat,
     setShowTrends,
-    setShowHistory,
+    setShowProfile,
     setShowChampions,
     setShowPrefs,
     setShowDiag,
@@ -753,7 +741,6 @@ function App() {
   const goTo = (open?: (v: boolean) => void) => {
     pageSetters.forEach((s) => s(false));
     setGuideChampionKey(null);
-    setProfileVia("profile");
     open?.(true);
     // Pages render at the top; a scrolled window would show the new page off-screen.
     window.scrollTo(0, 0);
@@ -762,7 +749,7 @@ function App() {
     : showTierList ? "tier"
     : showLookup ? "search"
     : showLiveGame ? "live"
-    : showProfile ? profileVia
+    : showProfile ? "profile"
     : showCoach ? "coach"
     : showTrends ? "trends"
     : showChampions ? "champions"
@@ -812,7 +799,6 @@ function App() {
           [
             { key: "coach", label: t("nav.postGameCoach"), icon: <GraduationCap />, onClick: () => goTo(setShowCoach) },
             { key: "trends", label: t("nav.trends"), icon: <TrendingUp />, onClick: () => goTo(setShowTrends) },
-            { key: "history", label: t("nav.history"), icon: <History />, onClick: () => goTo(setShowHistory) },
             { key: "champions", label: t("nav.champions"), icon: <Swords />, onClick: () => goTo(setShowChampions) },
             { key: "lesson", label: t("nav.lessonPlan"), icon: <Calendar />, onClick: () => goTo(setShowLessonPlan) },
           ],
@@ -1268,7 +1254,7 @@ function App() {
         )}
         {showProfile && (
           <ViewBoundary viewName="ProfileView" onClose={() => setShowProfile(false)}>
-            <ProfileView key={profileKey} db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
+            <ProfileView db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
           </ViewBoundary>
         )}
         {guideChampionKey && (

@@ -1,6 +1,6 @@
 // Locks the command-palette config: unique ids (the palette keys on them),
 // real labels, and that each modal command actually opens its own view. A
-// copy-paste slip (two "coach" ids, or "tier" wired to setShowHistory) would
+// copy-paste slip (two "coach" ids, or "tier" wired to setShowProfile) would
 // break the palette silently — these catch it.
 
 import { describe, it, expect, vi } from "vitest";
@@ -21,7 +21,7 @@ function mockSetters() {
     setShowLiveGame: vi.fn(),
     setShowChat: vi.fn(),
     setShowTrends: vi.fn(),
-    setShowHistory: vi.fn(),
+    setShowProfile: vi.fn(),
     setShowChampions: vi.fn(),
     setShowPrefs: vi.fn(),
     setShowDiag: vi.fn(),
@@ -50,7 +50,7 @@ describe("buildAppCommands", () => {
     const cmds = buildAppCommands(s, (k) => k);
     cmds.find((c) => c.id === "tier")!.action();
     expect(s.setShowTierList).toHaveBeenCalledWith(true);
-    expect(s.setShowHistory).not.toHaveBeenCalled();
+    expect(s.setShowProfile).not.toHaveBeenCalled();
 
     cmds.find((c) => c.id === "coach")!.action();
     expect(s.setShowCoach).toHaveBeenCalledWith(true);
