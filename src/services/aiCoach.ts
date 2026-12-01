@@ -100,8 +100,27 @@ export interface LessonPlanInput {
     win: boolean;
     kda: string;
   }>;
+  /** Lane played most (TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY): every day is for it. */
+  mainRole?: string | null;
+  /** The player's own averages, so goals start from where they are. */
+  averages?: {
+    games: number;
+    wins: number;
+    deathsPerGame: number;
+    /** Null for supports, who don't farm. */
+    cspm: number | null;
+    visionPerMin: number | null;
+  };
   language?: "es" | "en";
 }
+
+const PLAN_ROLE: Record<string, string> = {
+  TOP: "top",
+  JUNGLE: "jungla",
+  MIDDLE: "mid",
+  BOTTOM: "tirador (ADC)",
+  UTILITY: "apoyo (support)",
+};
 
 export async function aiCoachAnalysis(input: AiCoachInput): Promise<string> {
   const analytics = buildProAnalytics(
@@ -227,31 +246,56 @@ export async function aiLessonPlan(input: LessonPlanInput): Promise<string> {
     )
     .join("\n");
 
-  const systemPrompt = `Eres un coach pro de League of Legends. Diseñas planes de mejora de 7 días personalizados. El plan debe ser CONCRETO: cada día = 1 objetivo específico + 1 ejercicio medible. Total max 350 palabras. ${input.language === "en" ? "Respond in English." : "Responde en español de España: tú, nunca vos."}
+  const systemPrompt = `Eres un coach pro de League of Legends. Diseñas planes de mejora de 7 días personalizados. El plan debe ser CONCRETO: cada día = 1 objetivo específico + 1 ejercicio medible. Total max 450 palabras. ${input.language === "en" ? "Respond in English." : "Responde en español de España: tú, nunca vos."}
 
 ${plainStyle(input.language === "en" ? "en" : "es", { closingTip: false })}`;
 
-  const userPrompt = `Crea un plan de práctica de 7 días para mí.
+  const role = input.mainRole ? (PLAN_ROLE[input.mainRole] ?? input.mainRole) : null;
+  const a = input.averages;
+  const avgLine = a
+    ? [
+        `muero ${a.deathsPerGame.toFixed(1)} veces por partida`,
+        a.cspm != null ? `${a.cspm.toFixed(1)} súbditos por minuto` : null,
+        a.visionPerMin != null ? `${a.visionPerMin.toFixed(1)} de visión por minuto` : null,
+        `gano ${a.wins} de ${a.games}`,
+      ]
+        .filter(Boolean)
+        .join("; ")
+    : null;
+  // Labels the app reads to split the plan into day cards (lessonPlanParse).
+  const en = input.language === "en";
+  const L = en
+    ? { day: "Day", goal: "Goal", drill: "Drill", check: "How to check", topic: "topic in 2-4 words", oneLine: "one sentence with a number", what: "what to do, one or two sentences", sentence: "one sentence" }
+    : { day: "Día", goal: "Objetivo", drill: "Ejercicio", check: "Cómo comprobarlo", topic: "tema en 2-4 palabras", oneLine: "una frase con un número", what: "qué hacer, una o dos frases", sentence: "una frase" };
 
+  // Rafael 1/12: a jungle main got a mid LeBlanc day, "8 deaths" as a goal
+  // and 20 minions a minute in the jungle. Role, real averages and hard
+  // limits keep the plan playable.
+  const userPrompt = `Crea un plan de práctica de 7 días para mí.
+${role ? `\nJuego de: ${role}.` : ""}
 Mi estilo: ${input.archetype}
-Mi mayor problema: ${input.weakestArea ?? "no identificado"}
+Mi mayor problema: ${input.weakestArea ?? "no identificado"}${avgLine ? `\nMis medias: ${avgLine}.` : ""}
 
 Mis últimas partidas:
 ${lines}
 
-Para cada día:
-- Objetivo específico (medible)
-- Ejercicio concreto (ej. "20 min en práctica solo last-hits hasta CS@10 = 80")
-- Cómo verificar que mejoraste
+Reglas:
+${role ? `- Todos los días son para jugar de ${role}, con campeones de esa posición. No me mandes a otra línea.\n` : ""}- Cada objetivo parte de mis medias y pide una mejora pequeña que pueda lograr esta semana (por ejemplo, morir una o dos veces menos por partida). Nunca pidas más muertes, y nada imposible: nadie pasa de 10 súbditos por minuto.
+- Un tema distinto cada día, empezando por mi mayor problema. El día 7 junta lo de la semana.
+- Los ejercicios se hacen en partidas normales, clasificatorias o la herramienta de práctica, y se comprueban con el resumen de la partida.
 
-Sé específico y accionable. Un día por línea, empezando por "- Día N:".`;
+Escribe exactamente así, 7 veces, sin nada antes ni después:
+${L.day} 1: <${L.topic}>
+${L.goal}: <${L.oneLine}>
+${L.drill}: <${L.what}>
+${L.check}: <${L.sentence}>`;
 
   const text = await callAi({
     provider: input.provider,
     apiKey: input.apiKey,
     systemPrompt,
     userPrompt,
-    maxTokens: 900,
+    maxTokens: 1200,
   });
 
   // The plan itself is saved by the caller (LessonPlanView) — saving here too

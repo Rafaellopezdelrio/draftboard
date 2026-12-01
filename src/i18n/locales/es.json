@@ -1167,7 +1167,7 @@
     "tabPast": "Anteriores",
     "basedOn": "Genera un plan personalizado de 7 días basado en:",
     "basis1": "Tus últimas 50 partidas",
-    "basis2": "Tu estilo (aggressive/scaling/safe...)",
+    "basis2": "Tu forma de jugar (agresiva, segura, de escalar…)",
     "basis3": "Tu mayor problema actual detectado",
     "generate": "Generar mi plan",
     "needKey": "Necesitas API key ({{provider}}) en Prefs. Groq es gratis.",
@@ -1180,7 +1180,14 @@
     "hidePlan": "Ocultar plan",
     "errKey": "Configura API key ({{provider}}) en Prefs",
     "errMinGames": "Necesitas al menos 5 partidas guardadas",
-    "saveFailed": "No se ha podido guardar este plan: no saldrá en \"Anteriores\". Cópialo o hazle una captura antes de cerrar."
+    "saveFailed": "No se ha podido guardar este plan: no saldrá en \"Anteriores\". Cópialo o hazle una captura antes de cerrar.",
+    "day": "Día {{n}}",
+    "today": "Hoy",
+    "goal": "Objetivo",
+    "drill": "Ejercicio",
+    "check": "Cómo comprobarlo",
+    "markDay": "Marcar el día {{n}} como hecho",
+    "progress": "{{done}} de {{total}} días hechos"
   },
   "aiChat": {
     "prompt1": "¿Por qué estoy estancado en este elo?",

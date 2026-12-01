@@ -5,10 +5,12 @@
 //     persists the plan (save failures swallowed) and shows the text.
 //   - "Anteriores" tab: recentLessonPlans(20) list, refreshed after a new
 //     plan; uncompleted plans can be marked completed.
+//   - Plans written day by day show one row per day (goal / drill / check),
+//     today's day marked, a tick per day; ticking every day completes it.
 //   - Escape / backdrop click close.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { LessonPlanView } from "./LessonPlanView";
 import type { ChampionDb } from "../types/champion";
 import type { MatchRow } from "../services/matchRepo";
@@ -232,6 +234,15 @@ describe("LessonPlanView — generation", () => {
       weakestArea: "CS bajo",
       archetype: "Agresivo",
       language: "en",
+      // 11 of 12 games on top: every day stays on that lane.
+      mainRole: "TOP",
+    });
+    expect(input.averages).toEqual({
+      games: 12,
+      wins: 11,
+      deathsPerGame: (8 + 11 * 2) / 12,
+      cspm: 200 / 30,
+      visionPerMin: 20 / 30,
     });
     expect(input.recentMatches).toHaveLength(10);
     // Unknown champion falls back to "#id".
@@ -459,6 +470,93 @@ describe("LessonPlanView — history", () => {
     });
     expect(markLessonPlanCompleted).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "marcar completado" })).toBeInTheDocument();
+  });
+});
+
+describe("LessonPlanView — days", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const text = [1, 2, 3]
+    .map(
+      (n) =>
+        `Día ${n}: Tema ${n}\nObjetivo: objetivo ${n}.\nEjercicio: ejercicio ${n}.\nCómo comprobarlo: mirar ${n}.`
+    )
+    .join("\n\n");
+  const plan = (over: Partial<LessonPlan> = {}): LessonPlan => ({
+    id: 31,
+    createdTsMs: Date.now() - 1 * DAY - 1000, // second day of the week
+    weakestArea: null,
+    archetype: "aggressive",
+    planText: text,
+    completed: false,
+    ...over,
+  });
+
+  // Node may not expose a usable localStorage: a fresh in-memory one per test.
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows one row per day with goal, drill and check, and marks today", async () => {
+    vi.mocked(recentLessonPlans).mockResolvedValue([plan()]);
+    await setup();
+    const day1 = screen.getByTestId("plan-day-1");
+    expect(within(day1).getByText("Día 1")).toBeInTheDocument();
+    expect(within(day1).getByText(/Tema 1/)).toBeInTheDocument();
+    expect(within(day1).getByText("Objetivo").nextElementSibling).toHaveTextContent("Objetivo 1.");
+    expect(within(day1).getByText("Ejercicio").nextElementSibling).toHaveTextContent("Ejercicio 1.");
+    expect(within(day1).getByText("Cómo comprobarlo").nextElementSibling).toHaveTextContent("Mirar 1.");
+    expect(within(day1).queryByText("Hoy")).toBeNull();
+    expect(within(screen.getByTestId("plan-day-2")).getByText("Hoy")).toBeInTheDocument();
+    expect(screen.getByText("0 de 3 días hechos")).toBeInTheDocument();
+  });
+
+  it("ticks days, keeps them, and completes the plan when every day is done", async () => {
+    vi.mocked(recentLessonPlans).mockResolvedValue([plan()]);
+    const { unmount } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar el día 1 como hecho" }));
+    expect(screen.getByRole("button", { name: "Marcar el día 1 como hecho" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 de 3 días hechos")).toBeInTheDocument();
+    expect(markLessonPlanCompleted).not.toHaveBeenCalled();
+    unmount();
+
+    // Reopened: the tick is still there.
+    await setup();
+    expect(screen.getByText("1 de 3 días hechos")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar el día 2 como hecho" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Marcar el día 3 como hecho" }));
+    });
+    expect(markLessonPlanCompleted).toHaveBeenCalledWith(31);
+    expect(screen.getByText("completado")).toBeInTheDocument();
+  });
+
+  it("a closed plan shows its day topics and how far it got", async () => {
+    localStorage.setItem("draftboard.planDays.31", "[1]");
+    vi.mocked(recentLessonPlans).mockResolvedValue([plan({ createdTsMs: Date.now() - 10 * DAY })]);
+    await setup();
+    fireEvent.click(historyTab());
+    expect(screen.getByText(/Tema 1 · Tema 2 · Tema 3/)).toHaveTextContent("— 1 de 3 días hechos");
+  });
+
+  it("a new plan shows as days too, ready to tick", async () => {
+    vi.mocked(recentMatches).mockResolvedValue(Array.from({ length: 6 }, () => mk()));
+    vi.mocked(aiLessonPlan).mockResolvedValue(text);
+    vi.mocked(saveLessonPlan).mockResolvedValue(44);
+    await setup();
+    await act(async () => {
+      fireEvent.click(generateBtn());
+    });
+    expect(screen.getByTestId("plan-day-1")).toBeInTheDocument();
+    expect(within(screen.getByTestId("plan-day-1")).getByText("Hoy")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar el día 1 como hecho" }));
+    expect(localStorage.getItem("draftboard.planDays.44")).toBe("[1]");
   });
 });
 

@@ -153,8 +153,9 @@ h1, h2 { text-transform: uppercase; letter-spacing: 0.03em; }
 /* Every rounded corner is cut instead (pills become hex-ended tags).
  * Lowest specificity, so the recipes above keep their own shapes. */
 :where([class*="rounded"]) { corner-shape: bevel; }
-/* Portraits, dots and switch knobs stay round: cut, they read as diamonds. */
-:where(img, .rounded-full:empty) { corner-shape: round; }
+/* Portraits, dots, switch knobs and tick circles stay round: cut, they read
+ * as diamonds. Add .stay-round where a round thing holds an icon. */
+:where(img, .rounded-full:empty, .stay-round) { corner-shape: round; }
 
 ::-webkit-scrollbar {
   width: 8px;

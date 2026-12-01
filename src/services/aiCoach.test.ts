@@ -341,13 +341,41 @@ describe("AI coach orchestration", () => {
     it("prompts with style, weakness and the 10 most recent matches", async () => {
       await aiLessonPlan(lessonInput());
       const p = callAi.mock.calls[0][0];
-      expect(p.maxTokens).toBe(900);
+      expect(p.maxTokens).toBe(1200);
       expect(p.systemPrompt).toContain("Responde en español de España: tú, nunca vos.");
       expect(p.userPrompt).toContain("Mi estilo: Agresivo");
       expect(p.userPrompt).toContain("Mi mayor problema: deaths");
       expect(p.userPrompt).toContain("- Champ0 MIDDLE: W 0/1/1");
       expect(p.userPrompt).toContain("- Champ9 MIDDLE: L 9/1/1");
       expect(p.userPrompt).not.toContain("Champ10");
+      // Fixed labels the view splits into day cards.
+      expect(p.userPrompt).toContain("Día 1: <tema en 2-4 palabras>\nObjetivo: <");
+      expect(p.userPrompt).toContain("Cómo comprobarlo: <");
+    });
+
+    it("keeps every day in the main role and starts goals from the player's averages", async () => {
+      await aiLessonPlan(
+        lessonInput({
+          mainRole: "JUNGLE",
+          averages: { games: 50, wins: 26, deathsPerGame: 6.24, cspm: 5.13, visionPerMin: 0.8 },
+        })
+      );
+      const p = callAi.mock.calls[0][0];
+      expect(p.userPrompt).toContain("Juego de: jungla.");
+      expect(p.userPrompt).toContain("Todos los días son para jugar de jungla");
+      expect(p.userPrompt).toContain(
+        "Mis medias: muero 6.2 veces por partida; 5.1 súbditos por minuto; 0.8 de visión por minuto; gano 26 de 50."
+      );
+      expect(p.userPrompt).toContain("Nunca pidas más muertes");
+    });
+
+    it("supports have no minion average and no role line without a main role", async () => {
+      await aiLessonPlan(
+        lessonInput({ averages: { games: 10, wins: 5, deathsPerGame: 4, cspm: null, visionPerMin: null } })
+      );
+      const p = callAi.mock.calls[0][0];
+      expect(p.userPrompt).not.toContain("Juego de:");
+      expect(p.userPrompt).toContain("Mis medias: muero 4.0 veces por partida; gano 5 de 10.");
     });
 
     it("persists a goal memory but NOT the plan (the caller saves it once), then returns the text", async () => {
@@ -377,6 +405,7 @@ describe("AI coach orchestration", () => {
       await aiLessonPlan(lessonInput({ weakestArea: null, language: "en" }));
       const p = callAi.mock.calls[0][0];
       expect(p.systemPrompt).toContain("Respond in English.");
+      expect(p.userPrompt).toContain("Day 1: <topic in 2-4 words>\nGoal: <");
       expect(p.userPrompt).toContain("Mi mayor problema: no identificado");
       expect(executeMock.mock.calls[0][1].slice(1, 3)).toEqual([
         null,

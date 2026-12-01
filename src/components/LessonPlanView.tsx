@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Markdown } from "./ui/Markdown";
 import {
   recentLessonPlans,
   saveLessonPlan,
@@ -30,6 +29,9 @@ import { Panel } from "./ui/Panel";
 import { Sparkles, Calendar, Check, Target, BookOpen } from "lucide-react";
 import { EmptyState } from "./ui/EmptyState";
 import { played } from "../engine/remake";
+import { mainRole } from "../engine/profileStats";
+import { parsePlan } from "../engine/lessonPlanParse";
+import { PlanDays, loadDoneDays } from "./lessonPlan/PlanDays";
 
 interface Props {
   db: ChampionDb;
@@ -67,6 +69,8 @@ export function LessonPlanView({ db, onClose }: Props) {
       return next;
     });
   const [text, setText] = useState("");
+  // Id and time of the plan just made, so its days can be ticked right away.
+  const [newPlan, setNewPlan] = useState<{ id: number | null; createdTsMs: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -106,6 +110,21 @@ export function LessonPlanView({ db, onClose }: Props) {
       const archetypeLabel = profile
         ? getArchetypeMeta(profile.archetype).label
         : "Balanceado";
+      // Role and the player's own averages keep the plan on their lane and
+      // its goals within reach (Rafael 1/12: a jungle main got a mid day).
+      const role = mainRole(matches);
+      const farmers = matches.filter((m) => m.position !== "UTILITY");
+      const farmMin = farmers.reduce((s, m) => s + m.durationSec / 60, 0);
+      const withVision = matches.filter((m) => m.visionScore != null);
+      const visionMin = withVision.reduce((s, m) => s + m.durationSec / 60, 0);
+      const averages = {
+        games: matches.length,
+        wins: matches.filter((m) => m.win).length,
+        deathsPerGame: matches.reduce((s, m) => s + m.deaths, 0) / matches.length,
+        cspm: role !== "UTILITY" && farmMin > 0 ? farmers.reduce((s, m) => s + m.cs, 0) / farmMin : null,
+        visionPerMin:
+          visionMin > 0 ? withVision.reduce((s, m) => s + (m.visionScore ?? 0), 0) / visionMin : null,
+      };
       const summary = matches.slice(0, 10).map((m) => {
         const c = db.champions[String(m.championId)];
         return {
@@ -121,31 +140,40 @@ export function LessonPlanView({ db, onClose }: Props) {
         weakestArea: weakest?.detail ?? null,
         archetype: archetypeLabel,
         recentMatches: summary,
+        mainRole: role,
+        averages,
         language: lang,
       });
       // Persist BEFORE setText so the [text] effect below re-runs
       // recentLessonPlans and the new plan shows up immediately. This is the
       // ONLY save (aiLessonPlan no longer saves, it produced duplicates).
       // The archetype is stored as its id and translated when shown.
-      const saved = await saveLessonPlan({
-        createdTsMs: Date.now(),
+      const createdTsMs = Date.now();
+      const savedId = await saveLessonPlan({
+        createdTsMs,
         weakestArea: weakest?.detail ?? null,
         archetype: profile?.archetype ?? "balanced",
         planText: result,
         completed: false,
       }).then(
-        () => true,
+        (id) => id,
         // Rafael 24/11: a plan he read was later gone. Never lose one quietly:
         // the plan still shows, with a warning to copy it.
-        () => false
+        () => null
       );
-      setSaveFailed(!saved);
+      setSaveFailed(savedId == null);
+      setNewPlan({ id: savedId || null, createdTsMs });
       setText(result);
     } catch (e) {
       setErr(String(e));
     } finally {
       setLoading(false);
     }
+  }
+
+  async function completePlan(id: number) {
+    await markLessonPlanCompleted(id);
+    setPast((old) => old.map((x) => (x.id === id ? { ...x, completed: true } : x)));
   }
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -236,7 +264,13 @@ export function LessonPlanView({ db, onClose }: Props) {
               )}
               {text && (
                 <Panel padding="sm">
-                  <Markdown source={text} className="text-sm text-white/90" />
+                  <PlanDays
+                    text={text}
+                    planId={newPlan?.id ?? null}
+                    createdTsMs={newPlan?.createdTsMs ?? null}
+                    completed={false}
+                    onAllDone={() => newPlan?.id != null && completePlan(newPlan.id)}
+                  />
                   <button
                     onClick={() => {
                       setText("");
@@ -263,6 +297,9 @@ export function LessonPlanView({ db, onClose }: Props) {
               {past.map((p, i) => {
                 const key = p.id ?? -1 - i;
                 const isOpen = expanded.has(key);
+                const days = isOpen ? null : parsePlan(p.planText);
+                const titles = days?.map((d) => d.title).filter(Boolean) ?? [];
+                const doneCount = days ? days.filter((d) => loadDoneDays(p.id).has(d.day)).length : 0;
                 return (
                 <Panel key={key} padding="sm">
                   <div className="flex items-baseline justify-between mb-2">
@@ -282,15 +319,7 @@ export function LessonPlanView({ db, onClose }: Props) {
                       </span>
                     ) : (
                       <button
-                        onClick={async () => {
-                          if (!p.id) return;
-                          await markLessonPlanCompleted(p.id);
-                          setPast((old) =>
-                            old.map((x) =>
-                              x.id === p.id ? { ...x, completed: true } : x
-                            )
-                          );
-                        }}
+                        onClick={() => p.id && completePlan(p.id)}
                         className="text-[10px] text-white/45 hover:text-good uppercase tracking-widest"
                       >
                         {t("lessonPlan.markCompleted")}
@@ -298,7 +327,24 @@ export function LessonPlanView({ db, onClose }: Props) {
                     )}
                   </div>
                   {isOpen ? (
-                    <Markdown source={p.planText} className="text-sm text-white/90" />
+                    <PlanDays
+                      text={p.planText}
+                      planId={p.id ?? null}
+                      createdTsMs={p.createdTsMs}
+                      completed={p.completed}
+                      onAllDone={() => p.id && completePlan(p.id)}
+                    />
+                  ) : days ? (
+                    // Closed: what the week is about and how far it got.
+                    <p className="text-xs text-white/70 line-clamp-2">
+                      {titles.length > 0 ? titles.join(" · ") : days[0].goal}
+                      {doneCount > 0 && (
+                        <span className="text-white/45">
+                          {" "}
+                          — {t("lessonPlan.progress", { done: doneCount, total: days.length })}
+                        </span>
+                      )}
+                    </p>
                   ) : (
                     <p className="text-xs text-white/80 whitespace-pre-wrap leading-relaxed line-clamp-6">
                       {p.planText}

@@ -1167,7 +1167,7 @@
     "tabPast": "Past plans",
     "basedOn": "Generate a personalized 7-day plan based on:",
     "basis1": "Your last 50 games",
-    "basis2": "Your style (aggressive/scaling/safe...)",
+    "basis2": "How you play (aggressive, safe, scaling…)",
     "basis3": "Your biggest detected problem right now",
     "generate": "Generate my plan",
     "needKey": "You need an API key ({{provider}}) in Prefs. Groq is free.",
@@ -1180,7 +1180,14 @@
     "hidePlan": "Hide plan",
     "errKey": "Set an API key ({{provider}}) in Prefs",
     "errMinGames": "You need at least 5 saved games",
-    "saveFailed": "This plan could not be saved and will not appear under \"Past plans\". Copy it or take a screenshot before closing."
+    "saveFailed": "This plan could not be saved and will not appear under \"Past plans\". Copy it or take a screenshot before closing.",
+    "day": "Day {{n}}",
+    "today": "Today",
+    "goal": "Goal",
+    "drill": "Drill",
+    "check": "How to check",
+    "markDay": "Mark day {{n}} as done",
+    "progress": "{{done}} of {{total}} days done"
   },
   "aiChat": {
     "prompt1": "Why am I stuck in this elo?",
