@@ -5,8 +5,8 @@
 // stale or missing.
 //
 // Purpose: when the user says "tracking didn't work", we don't have to
-// guess. The bar shows last-update timestamps + counts so we can read
-// the failure directly from the screen instead of digging logs.
+// guess. Each pill says its state in plain words (Rafael 1/12: "LCU OK"
+// or "DRAFT 10B 1P" meant nothing); its title explains a bit more.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,13 +63,21 @@ export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
   const liveStale = liveGame.inGame && (liveFreshSec ?? 999) >= 10;
   const liveMissing = expectingLive && !liveGame.inGame;
 
+  const liveText =
+    liveOK && liveGame.snapshot
+      ? t("tracking.liveOn", { min: Math.floor((liveGame.snapshot.gameData.gameTime ?? 0) / 60) })
+      : liveStale
+        ? t("tracking.liveStaleShort", { s: liveFreshSec })
+        : liveMissing
+          ? t("tracking.liveMissingShort")
+          : t("tracking.liveIdleShort");
+
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-elev/30 border border-border-subtle/40 rounded-md text-[10px] uppercase tracking-wider flex-wrap">
+    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-elev/30 border border-border-subtle/40 rounded-md text-[11px] flex-wrap">
       {/* LCU connection */}
       <Pill
         icon={lcuStatus.connected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-        label="LCU"
-        value={lcuStatus.connected ? "OK" : "OFF"}
+        text={lcuStatus.connected ? t("tracking.clientOn") : t("tracking.clientOff")}
         color={lcuStatus.connected ? "good" : "bad"}
         title={lcuStatus.reason ?? (lcuStatus.connected ? t("tracking.lcuOn") : t("tracking.lcuOff"))}
       />
@@ -77,8 +85,11 @@ export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
       {/* Champ select tracking */}
       <Pill
         icon={<Swords className="w-3 h-3" />}
-        label="Draft"
-        value={hasDraftData ? `${banCount}b ${pickCount}p` : "—"}
+        text={
+          hasDraftData
+            ? t("tracking.draftCount", { bans: banCount, picks: pickCount })
+            : t("tracking.draftEmpty")
+        }
         color={hasDraftData ? "good" : "muted"}
         title={
           hasDraftData
@@ -90,25 +101,15 @@ export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
       {/* Game phase */}
       <Pill
         icon={<Clock className="w-3 h-3" />}
-        label={t("tracking.phaseLabel")}
-        value={gamePhase ?? "—"}
-        color={gamePhase ? "info" : "muted"}
-        title={t("tracking.phaseTitle", { phase: gamePhase ?? t("tracking.phaseNone") })}
+        text={t(`tracking.phase.${gamePhase ?? "None"}`)}
+        color={gamePhase && gamePhase !== "None" ? "info" : "muted"}
+        title={t("tracking.phaseTitle")}
       />
 
       {/* Live game */}
       <Pill
         icon={<Activity className={`w-3 h-3 ${liveOK ? "animate-pulse" : ""}`} />}
-        label="Live"
-        value={
-          liveOK && liveGame.snapshot
-            ? `${Math.floor((liveGame.snapshot.gameData.gameTime ?? 0) / 60)}m (${liveFreshSec}s)`
-            : liveStale
-              ? `stale ${liveFreshSec}s`
-              : liveMissing
-                ? t("tracking.missing")
-                : "—"
-        }
+        text={liveText}
         color={liveOK ? "good" : liveStale ? "warn" : liveMissing ? "bad" : "muted"}
         title={
           liveOK
@@ -126,14 +127,12 @@ export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
 
 function Pill({
   icon,
-  label,
-  value,
+  text,
   color,
   title,
 }: {
   icon: React.ReactNode;
-  label: string;
-  value: string;
+  text: string;
   color: "good" | "bad" | "warn" | "info" | "muted";
   title?: string;
 }) {
@@ -150,8 +149,7 @@ function Pill({
       title={title}
     >
       {icon}
-      <span className="opacity-70">{label}</span>
-      <span className="tabular-nums">{value}</span>
+      <span className="tabular-nums">{text}</span>
     </span>
   );
 }
