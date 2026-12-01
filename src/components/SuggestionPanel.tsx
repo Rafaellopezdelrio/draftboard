@@ -193,7 +193,7 @@ function PickHero({ suggestion: s, beginner }: { suggestion: ScoredSuggestion; b
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
-            <p className="text-lg font-bold gold-text truncate">{s.champion.name}</p>
+            <p className="text-lg font-bold brand-text truncate">{s.champion.name}</p>
             <span className="text-[10px] uppercase tracking-widest text-white/40">
               #1
             </span>

@@ -28,7 +28,7 @@ export function AiCoachDialog({ subtitle, loading, error, response, onRetry, onC
   useEscape(onClose);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
       onClick={(e) => {
         // Stop here so the coach window behind does not close too.
         e.stopPropagation();

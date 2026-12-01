@@ -105,7 +105,7 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
               className="w-16 h-16 rounded-md ring-2 ring-accent shadow-2xl"
             />
             <div className="flex-1">
-              <h2 id={CHAMP_GUIDE_TITLE_ID} className="text-3xl font-bold gold-text leading-none">
+              <h2 id={CHAMP_GUIDE_TITLE_ID} className="text-3xl font-bold brand-text leading-none">
                 {champ.name}
               </h2>
               <p className="text-sm text-white/70 italic mt-1">
@@ -308,7 +308,7 @@ function AbilitiesTab({ detail, patch }: { detail: ChampionDetail; patch: string
                   ((e.target as HTMLImageElement).style.opacity = "0.3")
                 }
               />
-              <span className="text-[10px] font-bold gold-text tracking-widest">
+              <span className="text-[10px] font-bold brand-text tracking-widest">
                 {key}
               </span>
             </div>

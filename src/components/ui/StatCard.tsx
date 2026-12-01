@@ -30,7 +30,7 @@ export function StatCard({
     good: "text-good",
     meh: "text-meh",
     bad: "text-bad",
-    accent: "gold-text",
+    accent: "brand-text",
   }[color];
   const valueSize =
     size === "sm" ? "text-base" : size === "lg" ? "text-3xl" : "text-xl";

@@ -66,7 +66,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
-        className="bg-bg-card border border-border-strong rounded-lg w-full max-w-sm p-5 space-y-3 shadow-2xl"
+        className="iv-float w-full max-w-sm p-5 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-2">

@@ -15,7 +15,7 @@ const RANK_COLORS: Record<string, { ring: string; text: string; bg: string }> = 
   DIAMOND: { ring: "ring-cyan-300/70", text: "text-cyan-200", bg: "bg-cyan-800/30" },
   MASTER: { ring: "ring-purple-400/70", text: "text-purple-300", bg: "bg-purple-800/30" },
   GRANDMASTER: { ring: "ring-rose-400/70", text: "text-rose-300", bg: "bg-rose-900/30" },
-  CHALLENGER: { ring: "ring-amber-300", text: "gold-text", bg: "bg-amber-900/40" },
+  CHALLENGER: { ring: "ring-amber-300", text: "brand-text", bg: "bg-amber-900/40" },
 };
 
 export function RankBadge({ tier, division, lp, size = "md" }: Props) {

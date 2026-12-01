@@ -76,7 +76,7 @@ export function TradeSuggestionPanel({
         <div className="flex-1 min-w-0">
           <p className="text-sm text-white font-medium truncate">
             {t("trade.switchTo")}{" "}
-            <span className="gold-text font-bold">{trade.proposedName}</span>
+            <span className="brand-text font-bold">{trade.proposedName}</span>
           </p>
           <p className="text-[11px] text-white/70 truncate">
             +{(trade.scoreDelta * 100).toFixed(0)}% {t("trade.better")} · {t(trade.reason)}

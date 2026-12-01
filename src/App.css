@@ -187,42 +187,10 @@ h1, h2 { text-transform: uppercase; letter-spacing: 0.03em; }
   box-shadow: var(--focus);
 }
 
-/* Premium utilities.
- *
- * CRITICAL perf: backdrop-filter blur on a Tauri webview (especially
- * over an always-topmost transparent window) forces DWM to recomposite
- * continuously, costing 20-40% sustained GPU/CPU. We swap the true
- * blur for a higher-opacity solid background — visually similar on
- * solid backgrounds (modals over the dark app), and we lose almost
- * nothing perceptual since we have no live behind-window content to
- * reveal anyway. */
-.glass {
-  background: var(--solid-1);
-  box-shadow: var(--lit);
-}
-.glass-strong {
-  background: var(--ink-0);
-}
-/* Brand utilities. Names kept from the old palette so components keep
- * working; the rule is the brand colour, flat (no gradient text). */
-.gold-gradient {
-  background: var(--primary);
-}
-.gold-text {
+/* Brand colour for names and headings. */
+.brand-text {
   color: var(--color-accent-soft);
 }
-.gold-glow {
-  box-shadow: 0 0 0 1px rgb(var(--brand-rgb) / 0.55);
-}
-.shimmer-bg {
-  background: linear-gradient(90deg, rgb(255 255 255 / 0) 0%, rgb(255 255 255 / 0.06) 50%, rgb(255 255 255 / 0) 100%);
-  background-size: 200% 100%;
-}
-.mint-text { color: var(--color-accent); }
-.mint-bg { background-color: var(--color-accent); }
-.mint-border { border-color: var(--color-accent); }
-.mint-soft-text { color: var(--color-accent-soft); }
-.mint-deep-bg { background-color: var(--color-accent-deep); }
 
 /* Recipes. A sheet: faint sheen from the top edge over a translucent
  * surface, lit top line and near-invisible rim (no 4-side outline). */
@@ -232,7 +200,9 @@ h1, h2 { text-transform: uppercase; letter-spacing: 0.03em; }
   border-radius: var(--cut-lg);
   corner-shape: bevel round;
 }
-/* Floating: dialogs, menus, the command palette. Opaque. */
+/* Floating: dialogs, menus, the command palette. Opaque on purpose:
+ * backdrop-filter blur in the Tauri webview keeps the GPU busy
+ * (20-40% sustained), so no blur behind dialogs either. */
 .iv-float {
   background: var(--sheen), var(--solid-2);
   box-shadow: var(--lit), var(--shadow-3);

@@ -105,7 +105,7 @@ function ViewBoundaryFallback({
       aria-live="assertive"
       className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4"
     >
-      <div className="bg-bg-card border border-red-500/30 rounded-lg max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div className="iv-float max-w-md w-full p-6 space-y-4">
         <header className="flex items-start gap-3">
           <AlertTriangle className="w-6 h-6 text-red-400 shrink-0 mt-0.5" />
           <div className="flex-1">
