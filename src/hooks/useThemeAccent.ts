@@ -1,8 +1,7 @@
-// Applies the user's accent-theme preference to the root <html>
-// element as `data-accent="mint|sapphire|amber|rose"`. CSS in
-// App.css overrides --color-accent based on this attribute, so every
-// accent-coloured element re-styles automatically without explicit
-// React state plumbing.
+// Applies the user's brand colour (prefs.accentTheme: an HTML hex code, or
+// an old theme name) to the CSS variables on <html>, so every
+// accent-coloured element, the window light and the primary buttons
+// re-style at once. The default colour leaves App.css untouched.
 //
 // Extracted from App.tsx as part of the monolith-split effort —
 // keeps the shell file focused on layout + composition instead of
@@ -10,16 +9,18 @@
 
 import { useEffect } from "react";
 import { usePrefsStore } from "../state/prefsStore";
+import { accentVars, DEFAULT_ACCENT, parseAccent } from "../services/accentColor";
 
-/**
- * Mirror `prefs.accentTheme` onto `<html data-accent>` so the CSS
- * variable overrides take effect immediately. SSR-safe (no-op when
- * `document` is undefined).
- */
+/** Mirror `prefs.accentTheme` onto the root CSS variables. SSR-safe. */
 export function useThemeAccent(): void {
   const accentTheme = usePrefsStore((s) => s.prefs.accentTheme);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    document.documentElement.dataset.accent = accentTheme ?? "mint";
+    const root = document.documentElement;
+    const hex = parseAccent(accentTheme) ?? DEFAULT_ACCENT;
+    for (const [name, value] of Object.entries(accentVars(hex))) {
+      if (hex === DEFAULT_ACCENT) root.style.removeProperty(name);
+      else root.style.setProperty(name, value);
+    }
   }, [accentTheme]);
 }

@@ -297,27 +297,6 @@ html, body {
   background: var(--grain), var(--light), var(--ink-1) !important;
 }
 
-/* Theme accent variants. Applied via data-attribute on <html>:
- *   <html data-accent="mint">      (default violet — see @theme above)
- *   <html data-accent="sapphire">  cool blue
- *   <html data-accent="amber">     warm gold (legacy LoL feel)
- *   <html data-accent="rose">      pink/coral
- *
- * Override the CSS custom properties so every component using
- * --color-accent automatically reflects the new theme — no JS
- * required beyond setting the attribute. */
-html[data-accent="sapphire"] {
-  --color-accent: #4dabf7;
-  --color-accent-soft: #a5d8ff;
-  --color-accent-deep: #1c7ed6;
-}
-html[data-accent="amber"] {
-  --color-accent: #fbbf24;
-  --color-accent-soft: #fde68a;
-  --color-accent-deep: #b45309;
-}
-html[data-accent="rose"] {
-  --color-accent: #ff6b8a;
-  --color-accent-soft: #ffc4d1;
-  --color-accent-deep: #c1304c;
-}
+/* A brand colour the user picks overrides --color-accent(-soft/-deep),
+ * --brand-rgb and --primary(-hover) inline on <html>
+ * (hooks/useThemeAccent); violet above is the default. */

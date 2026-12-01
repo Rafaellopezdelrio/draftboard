@@ -128,11 +128,10 @@ export interface Preferences {
   /** Voice the player picked (its name); empty = the most natural one found. */
   voiceName: string;
 
-  // Accent theme variant. Brand color is mint by default but power users
-  // sometimes want a different vibe — we ship 3 curated variants. CSS
-  // applies via a data-attribute on <html> so the change is instant and
-  // affects every accent-colored element.
-  accentTheme: "mint" | "sapphire" | "amber" | "rose";
+  // Brand colour: an HTML hex code the user types or picks ("#7b6dff").
+  // Older saves hold a theme name ("mint", "sapphire"…), still understood
+  // (services/accentColor). useThemeAccent applies it at once.
+  accentTheme: string;
 
   // Meta source: where the suggestion engine pulls tier/winrates from.
   //   "opgg"    = live op.gg data (millions of games, broad, default)
@@ -226,8 +225,8 @@ export const DEFAULT_PREFS: Preferences = {
   // can mute via Settings if unwanted.
   voiceCoachEnabled: true,
   voiceName: "",
-  // Mint default — user's brand color preference (see App.css).
-  accentTheme: "mint",
+  // Violet, the brand colour in App.css.
+  accentTheme: "#7b6dff",
 
   // Default: dpm.lol — cleaner per-bracket data, user preferred over
   // op.gg's plat+ aggregate. op.gg still works as fallback if synced

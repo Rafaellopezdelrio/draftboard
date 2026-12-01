@@ -9,12 +9,12 @@ export function Logo({ size = 28 }: { size?: number }) {
         className="shrink-0"
       >
         <defs>
-          {/* Logo gradient — mint palette matching --color-accent.
+          {/* Logo gradient in the brand colour (follows the user's pick).
             * ID kept as `logoGold` so existing path refs don't break. */}
           <linearGradient id="logoGold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#a99fff" />
-            <stop offset="50%" stopColor="#7b6dff" />
-            <stop offset="100%" stopColor="#6c5df5" />
+            <stop offset="0%" style={{ stopColor: "var(--color-accent-soft)" }} />
+            <stop offset="50%" style={{ stopColor: "var(--color-accent)" }} />
+            <stop offset="100%" style={{ stopColor: "var(--color-accent-deep)" }} />
           </linearGradient>
           <linearGradient id="logoBg" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#1b1c25" />

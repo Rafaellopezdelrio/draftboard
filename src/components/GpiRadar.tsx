@@ -77,8 +77,7 @@ export function GpiRadar({ score }: Props) {
         {axisLines}
         <polygon
           points={points}
-          fill="rgba(123,109,255,0.22)"
-          stroke="#7b6dff"
+          style={{ fill: "rgb(var(--brand-rgb) / 0.22)", stroke: "var(--color-accent)" }}
           strokeWidth="2"
         />
         {labelEls}

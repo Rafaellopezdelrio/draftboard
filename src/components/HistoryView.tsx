@@ -228,7 +228,7 @@ export function HistoryView({ db, onClose }: Props) {
                 data={rollingWinRate(filtered)}
                 width={280}
                 height={28}
-                color="rgb(123,109,255)"
+                color="var(--color-accent)"
                 baseline={50}
               />
             </div>

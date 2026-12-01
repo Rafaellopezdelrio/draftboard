@@ -88,12 +88,13 @@ export function SparkLine({
         points={path.points}
         fill="none"
         stroke={color}
+        style={{ stroke: color }} // inline too, so var(--color-accent) works
         strokeWidth={1.5}
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {/* Last-point dot for "this is now" emphasis. */}
-      <circle cx={path.lastX} cy={path.lastY} r={2.5} fill={color} />
+      <circle cx={path.lastX} cy={path.lastY} r={2.5} fill={color} style={{ fill: color }} />
     </svg>
   );
 }

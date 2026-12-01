@@ -1489,8 +1489,11 @@
     },
     "theme": {
       "title": "Color de marca",
-      "swatchTitle": "Aplica color {{name}} a botones, badges y resaltados.",
-      "desc": "El cambio es inmediato. Mint es el predeterminado."
+      "desc": "Escribe un código de color HTML (por ejemplo #7b6dff) o pulsa el cuadro para elegirlo. El cambio es inmediato.",
+      "code": "Código de color HTML",
+      "picker": "Elegir color",
+      "reset": "Volver al violeta",
+      "invalid": "Ese código no es un color: usa # y 6 cifras o letras de la a a la f (por ejemplo #ff6b8a)."
     },
     "ai": {
       "title": "Proveedor de IA",

@@ -609,7 +609,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                         .map((m) => (m.deaths === 0 ? m.kills + m.assists : (m.kills + m.assists) / m.deaths))}
                       width={680}
                       height={20}
-                      color="rgb(123,109,255)"
+                      color="var(--color-accent)"
                     />
                   )}
                 </Panel>
