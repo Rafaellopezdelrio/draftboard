@@ -37,6 +37,16 @@ describe("lcuSync.applySession — defensive parsing", () => {
     expect(s.enemy.every((slot) => slot.championKey === null)).toBe(true);
   });
 
+  it("never passes on the id of an enemy the game hides", () => {
+    applySession({
+      localPlayerCellId: 0,
+      myTeam: [player(0, 266)],
+      theirTeam: [player(5, 23, { nameVisibilityType: "HIDDEN" }), player(6, 157)],
+      timer: { phase: "BAN_PICK", adjustedTimeLeftInPhase: 30000 },
+    } as unknown as Parameters<typeof applySession>[0]);
+    expect(useDraftStore.getState().enemySummonerIds).toEqual([0, 1006]);
+  });
+
   it("is a no-op when payload is undefined", () => {
     expect(() => applySession(undefined)).not.toThrow();
   });

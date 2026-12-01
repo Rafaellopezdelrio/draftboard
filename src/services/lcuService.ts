@@ -136,6 +136,15 @@ export interface LcuPlayer {
    *  instead of `localPlayerCellId`, which the LCU reports transiently wrong
    *  during early PLANNING before settling. */
   puuid?: string;
+  /** "HIDDEN" when the game hides this player on purpose (ranked champ
+   *  select, streamer mode); "VISIBLE" / "UNHIDDEN" otherwise. */
+  nameVisibilityType?: string;
+}
+
+/** Riot's policy: products cannot identify or analyze players the game
+ *  deliberately hides. Such a player is never looked up. */
+export function hiddenByGame(p: Pick<LcuPlayer, "nameVisibilityType">): boolean {
+  return p.nameVisibilityType === "HIDDEN";
 }
 
 export interface LcuChampSelectAction {

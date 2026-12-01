@@ -157,6 +157,23 @@ describe("LobbyScoutPanel", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("never looks up a player the game hides, but still scouts you", async () => {
+    const me = { ...lcu(1), nameVisibilityType: "HIDDEN" };
+    const hidden = { ...lcu(2), nameVisibilityType: "HIDDEN" };
+    const shown = { ...lcu(3), nameVisibilityType: "UNHIDDEN" };
+    scoutReturns([player({ summonerId: 1 }), player({ summonerId: 3 })], []);
+    render(
+      <LobbyScoutPanel session={{ ...session([me, hidden, shown]), localPlayerCellId: 1 }} db={db} />
+    );
+    await flush();
+    expect(scoutTeam).toHaveBeenNthCalledWith(1, [
+      { cellId: 1, championId: 0, summonerId: 1 },
+      { cellId: 2, championId: 0, summonerId: 0 },
+      { cellId: 3, championId: 0, summonerId: 3 },
+    ]);
+    expect(screen.getByTestId("lobby-hidden")).toHaveTextContent("1 jugador oculto por el juego");
+  });
+
   it("renders player rows with champion, level, rank emblem, LP and WR", async () => {
     scoutReturns(
       [

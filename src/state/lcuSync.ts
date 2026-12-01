@@ -6,6 +6,7 @@ import {
   subscribeStatus,
   fetchCurrentChampSelect,
   getCurrentSummoner,
+  hiddenByGame,
   type LcuChampSelectSession,
   type LcuStatus,
 } from "../services/lcuService";
@@ -556,7 +557,8 @@ function applySession(s: LcuChampSelectSession | null | undefined) {
       store.setPick("enemy", idx, null);
     }
   }
-  store.setEnemySummonerIds(theirTeam.map((p) => p.summonerId ?? 0));
+  // A player the game hides is never looked up (mains, scouting).
+  store.setEnemySummonerIds(theirTeam.map((p) => (hiddenByGame(p) ? 0 : p.summonerId ?? 0)));
 
   // ARAM has no bans — `s.bans` is undefined for Howling Abyss sessions.
   // The forEach() calls used to crash here, silently halting any code that

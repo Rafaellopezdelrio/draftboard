@@ -728,6 +728,8 @@
   "lobby": {
     "title": "Lobby scout",
     "loading": "Cargando lobby scout...",
+    "hiddenPlayers_one": "1 jugador oculto por el juego: no se analiza.",
+    "hiddenPlayers_other": "{{count}} jugadores ocultos por el juego: no se analizan.",
     "noRanked": "Sin ranked esta temporada",
     "statLine": "{{wr}}% · {{games}}g",
     "carryReason": "{{stat}} — tu win condition, juega alrededor suyo.",

@@ -9,7 +9,7 @@ import { Shield, Users, Star, ShieldAlert, Swords } from "lucide-react";
 import { Panel } from "./ui/Panel";
 import { scoutTeam, type ScoutedPlayer } from "../services/lobbyScout";
 import { readLobby, dodgeHint, isSmurf } from "../engine/lobbyInsights";
-import type { LcuChampSelectSession, LcuPlayer } from "../services/lcuService";
+import { hiddenByGame, type LcuChampSelectSession, type LcuPlayer } from "../services/lcuService";
 import type { ChampionDb } from "../types/champion";
 import { useDraftStore } from "../state/draftStore";
 
@@ -24,17 +24,24 @@ function LobbyScoutPanelInner({ session, db }: Props) {
   const [theirTeam, setTheirTeam] = useState<Array<ScoutedPlayer | null>>([]);
   const [loading, setLoading] = useState(false);
   const myCellId = useDraftStore((s) => s.myCellId);
+  const meCell = myCellId ?? session?.localPlayerCellId;
+  // Players the game hides on purpose are never looked up (Riot policy);
+  // you are always yourself. An id of 0 is skipped by scoutTeam.
+  const idOf = (p: LcuPlayer) => (hiddenByGame(p) && p.cellId !== meCell ? 0 : p.summonerId);
+  const hiddenCount = session
+    ? [...session.myTeam, ...session.theirTeam].filter((p) => idOf(p) === 0 && hiddenByGame(p)).length
+    : 0;
 
   // Re-scout whenever the set of summonerIds changes. Champion changes
   // (hover/lock) don't trigger a re-scan — only roster changes (player
   // dodges, role swaps).
   const myRosterKey = session?.myTeam
-    .map((p) => p.summonerId)
+    .map(idOf)
     .filter(Boolean)
     .sort()
     .join(",");
   const theirRosterKey = session?.theirTeam
-    .map((p) => p.summonerId)
+    .map(idOf)
     .filter(Boolean)
     .sort()
     .join(",");
@@ -48,8 +55,8 @@ function LobbyScoutPanelInner({ session, db }: Props) {
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      scoutTeam(session.myTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: p.summonerId }))),
-      scoutTeam(session.theirTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: p.summonerId }))),
+      scoutTeam(session.myTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }))),
+      scoutTeam(session.theirTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }))),
     ]).then(([mine, theirs]) => {
       if (cancelled) return;
       setMyTeam(mine);
@@ -151,6 +158,11 @@ function LobbyScoutPanelInner({ session, db }: Props) {
             colorClass="text-red-300"
           />
         </div>
+      )}
+      {hiddenCount > 0 && (
+        <p className="mt-2 text-[10px] text-white/40" data-testid="lobby-hidden">
+          {t("lobby.hiddenPlayers", { count: hiddenCount })}
+        </p>
       )}
     </Panel>
   );
