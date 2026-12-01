@@ -1,8 +1,13 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/chakra-petch/latin-500.css";
+@import "@fontsource/chakra-petch/latin-600.css";
+@import "@fontsource/chakra-petch/latin-700.css";
 
-/* Look: night ink lit by one soft violet light from the top right,
- * translucent lit sheets, colour only where it means something
+/* Look ("hextech"): night ink over a faint hex grid, lit by the brand
+ * colour from the top left; translucent lit sheets with two cut corners;
+ * Chakra Petch for titles, labels and big figures, Archivo for reading;
+ * colour only where it means something
  * (violet = Draftboard itself, blue = good for you, red = bad for you,
  * gold = gold / top tier). Calm: no neon, no gradient text, no glow. */
 @theme {
@@ -28,17 +33,18 @@
   --color-tier-c: #b0714d;
   --color-tier-d: #6f7085;
 
-  /* Only four radii: 3, 5, 8, 12. */
+  /* Four cut sizes (corners are bevelled, see corner-shape below): 3, 6, 9, 14. */
   --radius-xs: 3px;
   --radius-sm: 3px;
-  --radius: 5px;
-  --radius-md: 5px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+  --radius: 6px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 14px;
+  --radius-2xl: 14px;
+  --radius-3xl: 14px;
 
   --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Chakra Petch", "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
 
   --animate-fade-in: fadeIn 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-slide-up: fadeIn 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -77,16 +83,19 @@
   --shadow-2: 0 10px 28px -10px rgb(0 0 0 / 0.6);
   --shadow-3: 0 16px 40px -12px rgb(0 0 0 / 0.7);
   --focus: 0 0 0 2px rgb(var(--brand-rgb) / 0.55);
-  /* The light: one soft violet light from above the top right. */
-  --light: radial-gradient(90% 75% at 75% -15%,
+  /* The light: one soft brand-coloured light from above the top left. */
+  --light: radial-gradient(90% 75% at 15% -20%,
     rgb(var(--brand-rgb) / 0.06), rgb(var(--brand-rgb) / 0.058) 10%,
     rgb(var(--brand-rgb) / 0.0525) 20%, rgb(var(--brand-rgb) / 0.0443) 30%,
     rgb(var(--brand-rgb) / 0.0349) 40%, rgb(var(--brand-rgb) / 0.0256) 50%,
     rgb(var(--brand-rgb) / 0.0172) 60%, rgb(var(--brand-rgb) / 0.0105) 70%,
     rgb(var(--brand-rgb) / 0.0055) 80%, rgb(var(--brand-rgb) / 0.0021) 90%,
     rgb(var(--brand-rgb) / 0));
-  /* Fine grain so the light never bands. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* A faint hex grid (drawn here, no outside art) instead of grain. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31.18' height='54'%3E%3Cpath d='M15.59 9 31.18 18v18L15.59 45 0 36V18zM15.59 0v9M15.59 45v9' fill='none' stroke='%23fff' stroke-opacity='.028'/%3E%3C/svg%3E");
+  /* Cut corners: top-left and bottom-right are bevelled. */
+  --cut-lg: 16px 3px 16px 3px;
+  --cut-sm: 8px 2px 8px 2px;
   /* Segmented control: an inset well with a raised key. */
   --inset: rgb(0 0 0 / 0.24);
   --inset-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
@@ -136,6 +145,16 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Hextech type: titles and small all-caps labels in the display face;
+ * page and section titles in capitals. Body text stays Archivo. */
+h1, h2, h3, .uppercase { font-family: var(--font-display); }
+h1, h2 { text-transform: uppercase; letter-spacing: 0.03em; }
+/* Every rounded corner is cut instead (pills become hex-ended tags).
+ * Lowest specificity, so the recipes above keep their own shapes. */
+:where([class*="rounded"]) { corner-shape: bevel; }
+/* Portraits, dots and switch knobs stay round: cut, they read as diamonds. */
+:where(img, .rounded-full:empty) { corner-shape: round; }
 
 ::-webkit-scrollbar {
   width: 8px;
@@ -210,20 +229,23 @@ html, body {
 .iv-panel {
   background: var(--sheen), var(--surface-1);
   box-shadow: var(--lit);
-  border-radius: var(--radius-lg);
+  border-radius: var(--cut-lg);
+  corner-shape: bevel round;
 }
 /* Floating: dialogs, menus, the command palette. Opaque. */
 .iv-float {
   background: var(--sheen), var(--solid-2);
   box-shadow: var(--lit), var(--shadow-3);
-  border-radius: var(--radius-xl);
+  border-radius: var(--cut-lg);
+  corner-shape: bevel round;
 }
 /* A raised button. */
 .iv-btn {
   background: var(--btn);
   box-shadow: var(--btn-shadow);
   color: var(--text-1);
-  border-radius: var(--radius-md);
+  border-radius: var(--cut-sm);
+  corner-shape: bevel round;
   transition: background 120ms ease, color 120ms ease;
 }
 .iv-btn:hover { background: var(--btn-hover); }
@@ -232,7 +254,11 @@ html, body {
   background: var(--primary);
   box-shadow: var(--primary-shadow);
   color: #fff;
-  border-radius: var(--radius-md);
+  border-radius: var(--cut-sm);
+  corner-shape: bevel round;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   transition: background 120ms ease;
 }
 .iv-primary:hover { background: var(--primary-hover); }
@@ -283,8 +309,9 @@ html, body {
     animation: none;
   }
 }
-/* Large figures tighten slightly. */
+/* Large figures: the display face. */
 .iv-fig {
+  font-family: var(--font-display);
   font-weight: 700;
   font-stretch: 92%;
   font-variant-numeric: tabular-nums;
@@ -302,6 +329,7 @@ html, body {
   border-color: transparent;
   --tw-ring-color: transparent;
   box-shadow: var(--lit);
+  corner-shape: bevel;
 }
 .bg-bg-card { background: var(--sheen), var(--surface-2); }
 .bg-bg-elev { background: var(--sheen), var(--surface-1); }
