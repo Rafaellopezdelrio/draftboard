@@ -136,7 +136,7 @@ html, body, #root {
   margin: 0;
 }
 html, body {
-  /* The page: grain + the violet light over the page ink. */
+  /* The page: hex grid + the brand light over the page ink. */
   background: var(--grain), var(--light), var(--ink-1);
   background-attachment: fixed;
   color: var(--text-1);
@@ -362,6 +362,8 @@ a.bg-accent.text-white:hover { background: var(--primary-hover); }
   left: var(--nav-w) !important;
   background: var(--grain), var(--light), var(--ink-1) !important;
 }
+/* Same ground for full-screen gates that cover the sidebar too. */
+.iv-ground { background: var(--grain), var(--light), var(--ink-1); }
 
 /* A brand colour the user picks overrides --color-accent(-soft/-deep),
  * --brand-rgb and --primary(-hover) inline on <html>

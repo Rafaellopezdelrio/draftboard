@@ -46,7 +46,7 @@ export function TermsGate({ children }: Props) {
   if (accepted) return <>{children}</>;
 
   return (
-    <div className="fixed inset-0 z-[100] bg-bg flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] iv-ground flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-bg-card border border-border-strong rounded-lg w-full max-w-2xl my-8 shadow-2xl">
         <header className="p-6 border-b border-border-subtle">
           <div className="flex items-center gap-3">
