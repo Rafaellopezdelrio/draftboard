@@ -103,14 +103,9 @@
     "aiCoach": "Coach tips",
     "analyzing": "Analyzing...",
     "analyzeLast": "Analyze last {{n}}",
-    "sparkWinrate": "Winrate",
-    "sparkKda": "Avg KDA",
-    "sparkCspm": "CS/min",
-    "ariaWinrate": "Winrate trend",
-    "ariaKda": "KDA trend",
-    "ariaCspm": "CS per minute trend",
+    "ariaWinrate": "Wins per 10 games",
     "emptyTitle": "No trends yet",
-    "emptyDetail": "You need at least 6 matches with the current filters. Keep playing and come back.",
+    "emptyDetail": "You need at least 5 games with the current filters. Keep playing and come back.",
     "leakInsight": "{{label}}: {{win}} when you win · {{loss}} when you lose",
     "leakHeadlineMacro": "Your mechanical stats don't separate your wins from your losses — the leak is macro/draft, not mechanics. ({{wr}}% WR over {{games}})",
     "leakHeadlineMetric": "Your biggest difference between winning and losing: {{label}}. ({{wr}}% WR over {{games}})",
@@ -161,11 +156,6 @@
       "something": "something",
       "stable": "No change ({{span}}). Pick one concrete thing and work on it."
     },
-    "trendText": {
-      "flat": "{{metric}}: {{now}} (before {{before}})",
-      "better": "{{metric}} {{arrow}} {{now}} — improving",
-      "worse": "{{metric}} {{arrow}} {{now}} — getting worse"
-    },
     "weak": {
       "farming": "Farming",
       "farmingDetail": "Your average CS/min is {{v}} — your main limiter.",
@@ -174,7 +164,15 @@
       "dpmDetail": "You die {{v}} times/min — play safer."
     },
     "leakChanged": "Your main weak spot changed: {{from}} → {{to}}.",
-    "leakMacroShort": "decisions and champion choice"
+    "leakMacroShort": "decisions and champion choice",
+    "summary": "Summary",
+    "games": "Games",
+    "winLine": "Wins per 10 games",
+    "winLineFrom": "from {{from}}% to {{now}}% now",
+    "leakBars": "The longer the bar, the more it weighs on your losses (red = the most).",
+    "aiIntro": "The coach reads your last {{n}} games and tells you what to work on.",
+    "aiSubtitle": "Your last {{n}} games",
+    "youVsRank": "you · your rank"
   },
   "liveCoach": {
     "header": "Live coach",

@@ -94,7 +94,7 @@ const METRICS: MetricDef[] = [
     // win/loss comparison isn't diluted by roaming support games.
     value: (m) =>
       m.position === "UTILITY" ? null : m.cs / Math.max(1, m.durationSec / 60),
-    format: (v) => `${v.toFixed(1)} CS/m`,
+    format: (v) => `${v.toFixed(1)}/min`,
     advice:
       "Prioriza últimos golpes y recupera oleadas tras objetivos en vez de rotar en vacío.",
   },

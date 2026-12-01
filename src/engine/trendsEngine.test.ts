@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeTrends, detectWeakestArea } from "./trendsEngine";
+import { detectWeakestArea } from "./trendsEngine";
 import type { MatchRow } from "../services/matchRepo";
 
 function match(opts: Partial<MatchRow> = {}): MatchRow {
@@ -19,75 +19,6 @@ function match(opts: Partial<MatchRow> = {}): MatchRow {
     ...opts,
   };
 }
-
-describe("computeTrends", () => {
-  it("returns empty when fewer than 6 matches", () => {
-    expect(computeTrends([])).toEqual([]);
-    expect(computeTrends(Array(5).fill(0).map(() => match()))).toEqual([]);
-  });
-
-  it("detects upward winrate trend (recent wins > earlier wins)", () => {
-    // Recent half (positions 0..2): all wins. Earlier half (3..5): all losses.
-    const matches: MatchRow[] = [
-      match({ win: true }), match({ win: true }), match({ win: true }),
-      match({ win: false }), match({ win: false }), match({ win: false }),
-    ];
-    const trends = computeTrends(matches);
-    const wr = trends.find((t) => t.metric === "Victorias");
-    expect(wr).toBeDefined();
-    expect(wr!.direction).toBe("up");
-    expect(wr!.severity).toBe("good");
-  });
-
-  it("detects downward winrate trend (slumping)", () => {
-    const matches: MatchRow[] = [
-      match({ win: false }), match({ win: false }), match({ win: false }),
-      match({ win: true }), match({ win: true }), match({ win: true }),
-    ];
-    const trends = computeTrends(matches);
-    const wr = trends.find((t) => t.metric === "Victorias");
-    expect(wr!.direction).toBe("down");
-    expect(wr!.severity).toBe("warn");
-  });
-
-  it("KDA trend reflects kill efficiency change", () => {
-    const matches: MatchRow[] = [
-      match({ kills: 15, deaths: 2, assists: 10 }), // KDA 12.5
-      match({ kills: 12, deaths: 3, assists: 8 }),
-      match({ kills: 10, deaths: 2, assists: 5 }),
-      match({ kills: 2, deaths: 10, assists: 1 }), // KDA 0.3
-      match({ kills: 1, deaths: 8, assists: 0 }),
-      match({ kills: 3, deaths: 9, assists: 2 }),
-    ];
-    const trends = computeTrends(matches);
-    const kda = trends.find((t) => t.metric === "KDA");
-    expect(kda!.direction).toBe("up");
-    expect(kda!.severity).toBe("good");
-  });
-
-  it("CS/min trend ignores UTILITY matches", () => {
-    const matches: MatchRow[] = [
-      match({ cs: 300, position: "MIDDLE" }), // 10 cs/min
-      match({ cs: 300, position: "MIDDLE" }),
-      match({ cs: 50, position: "UTILITY" }), // ignored
-      match({ cs: 100, position: "MIDDLE" }), // 3.3 cs/min
-      match({ cs: 100, position: "MIDDLE" }),
-      match({ cs: 30, position: "UTILITY" }), // ignored
-    ];
-    const trends = computeTrends(matches);
-    const cspm = trends.find((t) => t.metric === "Súbditos por minuto");
-    expect(cspm).toBeDefined();
-    expect(cspm!.direction).toBe("up"); // recent has the high CS games
-  });
-
-  it("flat trend when delta is below threshold", () => {
-    const matches: MatchRow[] = Array(6).fill(0).map(() =>
-      match({ kills: 5, deaths: 5, assists: 5 })
-    );
-    const trends = computeTrends(matches);
-    expect(trends.every((t) => t.direction === "flat")).toBe(true);
-  });
-});
 
 describe("detectWeakestArea", () => {
   it("returns null when too few matches", () => {
@@ -131,7 +62,7 @@ describe("detectWeakestArea", () => {
 });
 
 describe("trends texts in English", () => {
-  it("trends, weakest area, progress and rank benchmarks read in English", async () => {
+  it("weakest area, progress and rank benchmarks read in English", async () => {
     const { i18n } = await import("../i18n");
     const enBundle = (await import("../i18n/locales/en.json")).default;
     const { analyzeProgress } = await import("./progressEngine");
@@ -149,7 +80,6 @@ describe("trends texts in English", () => {
         })
       );
       const texts: string[] = [];
-      for (const tr of computeTrends(games)) texts.push(tr.metric, tr.insight);
       const weak = detectWeakestArea(games);
       if (weak) texts.push(weak.category, weak.detail);
       const progress = analyzeProgress(games);

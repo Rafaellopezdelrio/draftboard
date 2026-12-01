@@ -4,9 +4,10 @@
 //     single-threshold "weakest area" box; the leak is persisted to AI memory
 //     and a "leak shifted" note is surfaced.
 //   - Rank-relative benchmarks vs the player's bracket (dominant role when ALL).
-//   - Progress (older vs newer half) with trend label + per-metric arrows.
-//   - AI trends coach builds a summarized payload and renders text / errors.
-//   - Spark charts for >=3 games, trend insights list or empty state.
+//   - Summary (games, win %, KDA, CS/min) + win % line once there are 10 games.
+//   - Progress (last 20 vs the 20 before) with trend label + before -> now rows.
+//   - AI trends coach builds a summarized payload; the reply opens in a dialog.
+//   - Empty state under 5 games.
 //
 // Engines run for real by default; leak/progress are wrapped so individual
 // tests can pin a report to reach every render branch deterministically.
@@ -177,6 +178,8 @@ function metric(over: Partial<ProgressMetric>): ProgressMetric {
     improving: true,
     direction: "up",
     display: "",
+    olderFmt: "40%",
+    newerFmt: "48%",
     ...over,
   };
 }
@@ -184,8 +187,8 @@ function metric(over: Partial<ProgressMetric>): ProgressMetric {
 function progressReport(over: Partial<ProgressReport> = {}): ProgressReport {
   const metrics = [
     metric({}),
-    metric({ key: "deaths", label: "Muertes", pctChange: -0.153, improving: false, direction: "down" }),
-    metric({ key: "cspm", label: "CS/min", pctChange: 0.01, direction: "flat" }),
+    metric({ key: "deaths", label: "Muertes", pctChange: -0.153, improving: false, direction: "down", olderFmt: "6.1", newerFmt: "7.0" }),
+    metric({ key: "cspm", label: "CS/min", pctChange: 0.01, direction: "flat", olderFmt: "6.5", newerFmt: "6.6" }),
   ];
   return {
     windowGames: 5,
@@ -217,19 +220,21 @@ describe("TrendsView — empty", () => {
     expect(screen.getByText("Aún no hay tendencias")).toBeInTheDocument();
     expect(screen.queryByText(/Comparado con tu rango/)).toBeNull();
     expect(screen.queryByText(/Evolución/)).toBeNull();
-    expect(screen.queryByRole("img", { name: "Tendencia de winrate" })).toBeNull();
+    expect(screen.queryByRole("img", { name: "Victorias de 10 en 10 partidas" })).toBeNull();
     expect(recordLeak).not.toHaveBeenCalled();
   });
 });
 
 describe("TrendsView — real engines on 6 games", () => {
-  it("renders trend insights with severity styling", async () => {
+  it("summary shows games, win %, KDA and CS/min", async () => {
     await renderWith(sixTop());
     expect(screen.getByText("6 partidas")).toBeInTheDocument();
-    const wr = screen.getByText("Victorias ↑ 100% — mejorando");
-    expect(wr).toHaveClass("text-good");
-    expect(screen.getByText("KDA: 1.33 (antes 1.33)")).toHaveClass("text-white/80");
-    expect(screen.getByText("Súbditos por minuto: 6.5 (antes 6.5)")).toBeInTheDocument();
+    const box = screen.getByTestId("trends-summary");
+    const stat = (label: string) => within(box).getByText(label).nextElementSibling!;
+    expect(stat("Partidas")).toHaveTextContent("6");
+    expect(stat("Victorias")).toHaveTextContent("50% 3V 3D");
+    expect(stat("KDA")).toHaveTextContent("1.33");
+    expect(stat("Súbditos por minuto")).toHaveTextContent("6.5");
     expect(screen.queryByText("Aún no hay tendencias")).toBeNull();
   });
 
@@ -237,15 +242,9 @@ describe("TrendsView — real engines on 6 games", () => {
     await renderWith(sixTop());
     const scroll = screen.getByTestId("trends-scroll");
     expect(scroll).toHaveClass("overflow-y-auto", "min-h-0", "flex-1");
-    expect(scroll).toContainElement(screen.getByText("Victorias ↑ 100% — mejorando"));
+    expect(scroll).toContainElement(screen.getByTestId("trends-summary"));
     expect(scroll).toContainElement(screen.getByText("Consejos del coach"));
     expect(scroll).not.toContainElement(screen.getByText("Tendencias"));
-  });
-
-  it("dropping winrate renders as a warn insight", async () => {
-    const ms = sixTop().map((m, i) => ({ ...m, win: i >= 3 }));
-    await renderWith(ms);
-    expect(screen.getByText("Victorias ↓ 0% — empeorando")).toHaveClass("text-meh");
   });
 
   it("falls back to the weakest-area box when there is no leak report", async () => {
@@ -267,8 +266,9 @@ describe("TrendsView — real engines on 6 games", () => {
     expect(within(row("Súbditos por minuto")).getByText("✗")).toHaveClass("text-bad");
     expect(row("Visión por minuto")).toHaveTextContent("1.00vs 0.77✓");
     expect(within(row("Visión por minuto")).getByText("✓")).toHaveClass("text-good");
-    expect(row("Muertes por minuto")).toHaveTextContent("0.30vs 0.21✗");
-    expect(within(row("Muertes por minuto")).getByText("✗")).toHaveClass("text-bad");
+    // Deaths read per game like the rest of the page: 0.30/min x 30 min.
+    expect(row("Muertes por partida")).toHaveTextContent(/^Muertes por partida9\.0vs 6\.\d✗$/);
+    expect(within(row("Muertes por partida")).getByText("✗")).toHaveClass("text-bad");
     expect(row("KDA")).toHaveTextContent("1.33vs 1.80✗");
   });
 
@@ -336,16 +336,16 @@ describe("TrendsView — real engines on 6 games", () => {
     expect(screen.queryByText(/Comparado con tu rango/)).toBeNull();
   });
 
-  it("renders the three spark charts once there are >=3 games", async () => {
-    await renderWith(sixTop());
-    expect(screen.getByRole("img", { name: "Tendencia de winrate" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Tendencia de KDA" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Tendencia de CS por minuto" })).toBeInTheDocument();
+  it("draws the win % line with where it started and where it is now once there are 10 games", async () => {
+    // Newest 6 wins, oldest 6 losses: first run of 10 = 40%, last = 60%.
+    await renderWith(Array.from({ length: 12 }, (_, i) => mk({ win: i < 6 })));
+    expect(screen.getByRole("img", { name: "Victorias de 10 en 10 partidas" })).toBeInTheDocument();
+    expect(screen.getByText("de 40% a 60% ahora")).toBeInTheDocument();
   });
 
-  it("no spark charts under 3 games", async () => {
-    await renderWith(sixTop().slice(0, 2));
-    expect(screen.queryByRole("img", { name: "Tendencia de winrate" })).toBeNull();
+  it("no win line under 10 games", async () => {
+    await renderWith(sixTop());
+    expect(screen.queryByRole("img", { name: "Victorias de 10 en 10 partidas" })).toBeNull();
   });
 });
 
@@ -411,6 +411,7 @@ describe("TrendsView — leak box", () => {
 
     // Leak supersedes the weakest-area box.
     expect(screen.queryByText(/Tu mayor problema/)).toBeNull();
+    expect(screen.getByText(/Cuanto más larga la barra/)).toBeInTheDocument();
     expect(recordLeak).toHaveBeenCalledWith(report);
   });
 
@@ -447,7 +448,7 @@ describe("TrendsView — leak box", () => {
 });
 
 describe("TrendsView — progress box", () => {
-  it("renders trend label, headline and per-metric arrows with signed % change", async () => {
+  it("renders trend label, headline and before -> now per metric", async () => {
     vi.mocked(analyzeProgress).mockReturnValue(progressReport());
     await renderWith(sixTop());
 
@@ -458,13 +459,13 @@ describe("TrendsView — progress box", () => {
       screen.getByText("Vas en subida (últimas 5 vs 5 previas): mejora clara en Winrate.")
     ).toBeInTheDocument();
 
-    const grid = label.parentElement!.parentElement!;
-    const value = (name: string) => within(grid).getByText(name).nextElementSibling!;
-    expect(value("Winrate")).toHaveTextContent("+20% ✓");
+    const box = screen.getByTestId("trends-progress");
+    const value = (name: string) => within(box).getByText(name).nextElementSibling!;
+    expect(value("Winrate")).toHaveTextContent("40% → 48% ✓");
     expect(value("Winrate")).toHaveClass("text-good");
-    expect(value("Muertes")).toHaveTextContent("-15% ✗");
+    expect(value("Muertes")).toHaveTextContent("6.1 → 7.0 ✗");
     expect(value("Muertes")).toHaveClass("text-bad");
-    expect(value("CS/min")).toHaveTextContent("+1% ≈");
+    expect(value("CS/min")).toHaveTextContent("6.5 → 6.6 ≈");
     expect(value("CS/min")).toHaveClass("text-white/40");
   });
 
@@ -514,7 +515,15 @@ describe("TrendsView — AI coach", () => {
       fireEvent.click(screen.getByRole("button", { name: "Analizar últimas 6" }));
     });
 
-    expect(screen.getByText("Juega más seguro en early.")).toBeInTheDocument();
+    // The reply opens in its own window over the page.
+    const dialog = screen.getByRole("dialog", { name: "AI Coach" });
+    expect(within(dialog).getByText("Juega más seguro en early.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Tus últimas 6 partidas")).toBeInTheDocument();
+    // Closing it leaves a button to read it again.
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Cerrar" })[0]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver análisis" }));
+    expect(screen.getByRole("dialog", { name: "AI Coach" })).toBeInTheDocument();
     const input = vi.mocked(aiTrendsAnalysis).mock.calls[0][0];
     expect(input.provider).toBe("groq");
     expect(input.apiKey).toBe("test-key");

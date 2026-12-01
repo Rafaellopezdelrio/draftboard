@@ -48,6 +48,23 @@ describe("analyzeProgress", () => {
     expect(deaths.direction).toBe("up");
   });
 
+  it("maxWindow compares the last N games with the N before, ignoring older ones", () => {
+    // 20 very old losses, then 10 losses, then the newest 10 wins.
+    const ancient = Array.from({ length: 20 }, (_, i) => mk(i, { win: true, deaths: 1 }));
+    const older = Array.from({ length: 10 }, (_, i) => mk(100 + i, { win: false, deaths: 8 }));
+    const newer = Array.from({ length: 10 }, (_, i) => mk(200 + i, { win: true, deaths: 3 }));
+    const r = analyzeProgress([...ancient, ...older, ...newer], 10)!;
+    expect(r.windowGames).toBe(10);
+    const deaths = r.metrics.find((m) => m.key === "deaths")!;
+    expect(deaths.older).toBeCloseTo(8);
+    expect(deaths.newer).toBeCloseTo(3);
+    expect(deaths.olderFmt).toBe("8.0");
+    expect(deaths.newerFmt).toBe("3.0");
+    // CS/min shows the bare number; the label already says "per minute".
+    const cspm = r.metrics.find((m) => m.key === "cspm")!;
+    expect(cspm.newerFmt).toBe("6.7");
+  });
+
   it("classifies an overall improving trend when winrate rises", () => {
     const older = Array.from({ length: 5 }, (_, i) =>
       mk(i, { win: false, deaths: 9, cs: 150 })

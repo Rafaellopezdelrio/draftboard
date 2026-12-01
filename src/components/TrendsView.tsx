@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { isRemake } from "../engine/remake";
 import { useTranslation } from "react-i18next";
-import { Markdown } from "./ui/Markdown";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
-import {
-  computeTrends,
-  detectWeakestArea,
-} from "../engine/trendsEngine";
+import { detectWeakestArea } from "../engine/trendsEngine";
 import { analyzeLeaks, summarizeLeakForAi } from "../engine/leakEngine";
 import { analyzeProgress, summarizeProgressForAi } from "../engine/progressEngine";
+import { rollingWinRate } from "../engine/profileStats";
 import { recordLeak } from "../services/leakMemory";
 import { buildPlaystyleProfile, getArchetypeMeta } from "../engine/playstyleEngine";
 import {
@@ -26,6 +23,8 @@ import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { EmptyState } from "./ui/EmptyState";
 import { DraftAdherencePanel } from "./DraftAdherencePanel";
 import { SparkLine } from "./ui/SparkLine";
+import { queueName } from "./ui/queueName";
+import { AiCoachDialog } from "./coach/AiCoachDialog";
 import { TrendingUp } from "lucide-react";
 
 interface Props {
@@ -35,6 +34,16 @@ interface Props {
    *  the LCU isn't connected — benchmarks fall back to a median bracket. */
   rankTier?: string | null;
 }
+
+/** Fewer games than this and there is nothing worth showing. */
+const MIN_GAMES = 5;
+/** "Cómo vas" compares the last N games with the N before. */
+const PROGRESS_WINDOW = 20;
+/** Games the AI coach reads. */
+const AI_GAMES = 15;
+
+const SECTION = "iv-panel p-4 flex flex-col gap-2";
+const LABEL = "text-[11px] uppercase tracking-widest text-white/45 font-semibold";
 
 const LANE_ROLES = new Set<Role>(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
 
@@ -72,11 +81,7 @@ const ROLE_KEY: Record<string, string> = {
   UTILITY: "support",
 };
 function benchColor(verdict: BenchmarkVerdict): string {
-  return verdict === "above"
-    ? "text-good"
-    : verdict === "below"
-      ? "text-bad"
-      : "text-white/40";
+  return verdict === "above" ? "text-good" : verdict === "below" ? "text-bad" : "text-white/40";
 }
 
 const ROLE_OPTIONS: Array<{ value: Role | "ALL"; labelKey: string }> = [
@@ -88,11 +93,13 @@ const ROLE_OPTIONS: Array<{ value: Role | "ALL"; labelKey: string }> = [
   { value: "UTILITY", labelKey: "trends.role.support" },
 ];
 
-const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label: string }> = [
-  { value: "ALL", label: "Todas las colas" },
-  { value: 420, label: "Ranked SoloQ" },
-  { value: 440, label: "Ranked Flex" },
-  { value: 710, label: "Ranked 5s" },
+// Ranked queues get their name in the app's language (queueName); the rest
+// are game-mode names players know as they are.
+const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label?: string }> = [
+  { value: "ALL" },
+  { value: 420 },
+  { value: 440 },
+  { value: 710 },
   { value: 400, label: "Normal Draft" },
   { value: 430, label: "Normal Blind" },
   { value: 490, label: "Quickplay" },
@@ -106,7 +113,6 @@ const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label: string }> = [
 
 export function TrendsView({ db, onClose, rankTier }: Props) {
   const { t } = useTranslation();
-  useEscape(onClose);
   const [matches, setMatches] = useState<MatchRow[]>([]);
   const [role, setRole] = useState<Role | "ALL">("ALL");
   const [queue, setQueue] = useState<number | "ALL">("ALL");
@@ -125,6 +131,9 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiErr, setAiErr] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  // Esc closes the AI window first, not the whole page.
+  useEscape(onClose, !aiOpen);
 
   useEffect(() => {
     recentMatches(200).then(setMatches);
@@ -139,15 +148,30 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
     );
   }, [matches, role, queue]);
 
-  const trends = computeTrends(filtered);
+  // Summary numbers over every filtered game.
+  const summary = useMemo(() => {
+    const wins = filtered.filter((m) => m.win).length;
+    const k = filtered.reduce((s, m) => s + m.kills + m.assists, 0);
+    const d = filtered.reduce((s, m) => s + m.deaths, 0);
+    const farmers = filtered.filter((m) => m.position !== "UTILITY");
+    const farmMin = farmers.reduce((s, m) => s + m.durationSec / 60, 0);
+    return {
+      wins,
+      losses: filtered.length - wins,
+      kda: k / Math.max(1, d),
+      cspm: farmMin > 0 ? farmers.reduce((s, m) => s + m.cs, 0) / farmMin : null,
+    };
+  }, [filtered]);
+  // Win % over each run of 10 games, oldest to newest.
+  const winLine = useMemo(() => rollingWinRate(filtered, 10, 60), [filtered]);
+
   const weakest = detectWeakestArea(filtered);
   // Cross-game leak: what statistically separates wins from losses across the
   // whole filtered sample. Supersedes the single-threshold `weakest` box when
   // there are enough games on both sides.
   const leak = useMemo(() => analyzeLeaks(filtered), [filtered]);
-  // Longitudinal trend: are the metrics moving up or down over time (older
-  // half vs newer half)? Complements the static leak read with direction.
-  const progress = useMemo(() => analyzeProgress(filtered), [filtered]);
+  // Direction of travel: the last games against the same number before them.
+  const progress = useMemo(() => analyzeProgress(filtered, PROGRESS_WINDOW), [filtered]);
   // Persist the current #1 leak to AI memory (so the coach references it across
   // sessions) and surface a note when it has shifted since last time.
   const [leakProgress, setLeakProgress] = useState<string | null>(null);
@@ -199,6 +223,9 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
     return {
       bracket,
       role: benchRole,
+      // Deaths read per game elsewhere on this page: the rank's per-minute
+      // figure is scaled by the player's own average game length.
+      avgMin: sumMin / sample.length,
       list: benchmarkStats({
         bracket,
         role: benchRole,
@@ -210,39 +237,12 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
     };
   }, [filtered, role, rankTier]);
 
-  // Rolling window series for the SparkLine charts. Chronological
-  // (oldest -> newest), so the line reads left-to-right naturally.
-  // matches array is newest-first; reverse + window for each metric.
-  const sparkData = useMemo(() => {
-    if (filtered.length < 3) return null;
-    const chrono = [...filtered].reverse();
-    const windowSize = Math.max(5, Math.floor(chrono.length / 10));
-    const winrate: number[] = [];
-    const kda: number[] = [];
-    const cspm: number[] = [];
-    for (let i = windowSize - 1; i < chrono.length; i++) {
-      const slice = chrono.slice(i - windowSize + 1, i + 1);
-      const wins = slice.filter((m) => m.win).length;
-      winrate.push((wins / slice.length) * 100);
-      const k = slice.reduce(
-        (acc, m) => acc + (m.kills + m.assists) / Math.max(1, m.deaths),
-        0
-      );
-      kda.push(k / slice.length);
-      const c = slice.reduce(
-        (acc, m) => acc + m.cs / Math.max(1, m.durationSec / 60),
-        0
-      );
-      cspm.push(c / slice.length);
-    }
-    return { winrate, kda, cspm };
-  }, [filtered]);
-
   async function runAi() {
+    setAiOpen(true);
     setAiLoading(true);
     setAiErr(null);
     try {
-      const summary = filtered.slice(0, 15).map((m) => {
+      const summaryGames = filtered.slice(0, AI_GAMES).map((m) => {
         const c = db.champions[String(m.championId)];
         return {
           championName: c?.name ?? `#${m.championId}`,
@@ -265,16 +265,13 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
       const benchmarkSummary =
         benchmarks && benchmarks.list.length > 0
           ? `Rango ${bracketLabel(benchmarks.bracket)} (${benchmarks.role}): ${benchmarks.list
-              .map(
-                (b) =>
-                  `${b.label} ${fmtBench(b.key, b.value)} vs ${fmtBench(b.key, b.expected)} (${b.verdict})`
-              )
+              .map((b) => `${b.label} ${fmtBench(b.key, b.value)} vs ${fmtBench(b.key, b.expected)} (${b.verdict})`)
               .join("; ")}.`
           : undefined;
       const text = await aiTrendsAnalysis({
         provider: aiProvider,
         apiKey,
-        matches: summary,
+        matches: summaryGames,
         leakSummary: leak ? summarizeLeakForAi(leak) : undefined,
         playstyleSummary,
         benchmarkSummary,
@@ -289,20 +286,18 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
     }
   }
 
+  const aiGames = filtered.slice(0, AI_GAMES).length;
+  const pct = (n: number) => Math.round((n / Math.max(1, filtered.length)) * 100);
+
   return (
-    <div
-      className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6" onClick={onClose}>
       <div
         className="animate-fade-in iv-panel p-4 w-[1040px] max-w-full max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-[22px] font-semibold text-white tracking-tight">{t("trends.title")}</h2>
-          <span className="text-xs text-white/40">
-            {t("trends.matchCount", { count: filtered.length })}
-          </span>
+          <span className="text-xs text-white/40">{t("trends.matchCount", { count: filtered.length })}</span>
         </div>
 
         <div className="flex gap-2 mb-3">
@@ -319,264 +314,235 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
           </select>
           <select
             value={queue}
-            onChange={(e) =>
-              setQueue(e.target.value === "ALL" ? "ALL" : Number(e.target.value))
-            }
+            onChange={(e) => setQueue(e.target.value === "ALL" ? "ALL" : Number(e.target.value))}
             className="bg-bg text-white text-sm px-2 py-1 rounded border border-border-subtle"
           >
             {QUEUE_OPTIONS.map((q) => (
               <option key={q.value} value={q.value}>
-                {q.value === "ALL" ? t("trends.queueAll") : q.label}
+                {q.value === "ALL" ? t("trends.queueAll") : (q.label ?? queueName(t, q.value))}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Everything under the filters scrolls as one: the box is capped at
-          * 85vh and the sections above the trend list used to spill out of it. */}
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1" data-testid="trends-scroll">
-        {leak ? (
-          <div className="mb-3 p-3 rounded border border-accent/40 bg-accent/5">
-            <p className="text-xs uppercase text-white/50 tracking-wide">
-              {t("trends.leakHeader")}
-            </p>
-            <p className="font-medium text-white mt-1">
-              {t(leak.headlineKey, {
-                label: leak.macro ? "" : t(leak.topLeak.labelKey),
-                wr: leak.wrPct,
-                games: leak.games,
-              })}
-            </p>
-            {leakProgress && (
-              <p className="text-[11px] text-good mt-1">📈 {leakProgress}</p>
-            )}
-            {!leak.macro && (
-              <p className="text-sm text-white/80 mt-1">{t(leak.topLeak.adviceKey)}</p>
-            )}
-            <div className="mt-2 space-y-1.5">
-              {leak.leaks.map((l) => (
-                <div key={l.key}>
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-white/80">
-                      {t("trends.leakInsight", {
-                        label: t(l.labelKey),
-                        loss: l.lossFmt,
-                        win: l.winFmt,
-                      })}
-                    </span>
+        {/* Everything under the filters scrolls as one, so nothing spills out of the box. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1 flex flex-col gap-3" data-testid="trends-scroll">
+          {filtered.length < MIN_GAMES ? (
+            <EmptyState icon={TrendingUp} title={t("trends.emptyTitle")} detail={t("trends.emptyDetail")} />
+          ) : (
+            <>
+              {/* 1. Summary: the numbers and how the wins have moved. */}
+              <section className={SECTION} aria-label={t("trends.summary")} data-testid="trends-summary">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <dt className="text-[11px] text-white/45">{t("trends.games")}</dt>
+                    <dd className="text-[22px] font-semibold iv-fig text-white">{filtered.length}</dd>
                   </div>
-                  <div className="h-1.5 bg-white/5 rounded overflow-hidden mt-0.5">
-                    <div
-                      className={
-                        l.severity === "bad"
-                          ? "h-full bg-bad/70"
-                          : l.severity === "warn"
-                            ? "h-full bg-meh/70"
-                            : "h-full bg-white/30"
-                      }
-                      style={{ width: `${Math.min(100, l.effect * 60)}%` }}
+                  <div>
+                    <dt className="text-[11px] text-white/45">{t("trends.metric.winrate")}</dt>
+                    <dd className="text-[22px] font-semibold iv-fig text-white">
+                      {pct(summary.wins)}%{" "}
+                      <span className="text-[12px] font-normal">
+                        <span className="text-good">{t("profile.winsShort", { n: summary.wins })}</span>{" "}
+                        <span className="text-bad">{t("profile.lossesShort", { n: summary.losses })}</span>
+                      </span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-white/45">{t("trends.metric.kda")}</dt>
+                    <dd className="text-[22px] font-semibold iv-fig text-white">{summary.kda.toFixed(2)}</dd>
+                  </div>
+                  {summary.cspm != null && (
+                    <div>
+                      <dt className="text-[11px] text-white/45">{t("trends.metric.cspm")}</dt>
+                      <dd className="text-[22px] font-semibold iv-fig text-white">{summary.cspm.toFixed(1)}</dd>
+                    </div>
+                  )}
+                </dl>
+                {winLine.length >= 2 && (
+                  <div className="flex flex-col gap-1 pt-1">
+                    <p className="flex justify-between text-[11px] text-white/45">
+                      <span>{t("trends.winLine")}</span>
+                      <span className="iv-fig">
+                        {t("trends.winLineFrom", {
+                          from: Math.round(winLine[0]),
+                          now: Math.round(winLine[winLine.length - 1]),
+                        })}
+                      </span>
+                    </p>
+                    <SparkLine
+                      data={winLine}
+                      width={900}
+                      height={64}
+                      baseline={50}
+                      color="var(--color-accent)"
+                      className="w-full"
+                      ariaLabel={t("trends.ariaWinrate")}
                     />
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          weakest && (
-            <div className="mb-3 p-3 rounded border border-bad/60 bg-bad/10">
-              <p className="text-xs uppercase text-white/50 tracking-wide">
-                {role !== "ALL"
-                  ? t("trends.weakestIn", {
-                      role: ROLE_KEY[role] ? t(`trends.role.${ROLE_KEY[role]}`) : role,
-                    })
-                  : t("trends.weakestWeek")}
-              </p>
-              <p className="font-medium text-white mt-1">{weakest.category}</p>
-              <p className="text-sm text-white/80">{weakest.detail}</p>
-            </div>
-          )
-        )}
+                )}
+              </section>
 
-        {benchmarks && benchmarks.list.length > 0 && (
-          <div className="mb-3 p-3 rounded border border-border-subtle bg-bg-card/40">
-            <p className="text-xs uppercase text-white/50 tracking-wide">
-              {t("trends.vsRank")} · {bracketLabel(benchmarks.bracket)} ·{" "}
-              {ROLE_KEY[benchmarks.role] ? t(`trends.role.${ROLE_KEY[benchmarks.role]}`) : benchmarks.role}{" "}
-              <span className="text-white/30 normal-case">{t("trends.estimated")}</span>
-            </p>
-            <div className="mt-2 space-y-1">
-              {benchmarks.list.map((b) => (
-                <div
-                  key={b.key}
-                  className="flex items-center justify-between text-[11px]"
-                >
-                  <span className="text-white/70">{b.label}</span>
-                  <span className="flex items-center gap-2 tabular-nums">
-                    <span className="text-white/85">{fmtBench(b.key, b.value)}</span>
-                    <span className="text-white/35">
-                      vs {fmtBench(b.key, b.expected)}
-                    </span>
-                    <span className={`${benchColor(b.verdict)} w-3 text-center`}>
-                      {benchArrow(b.verdict)}
-                    </span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+              {/* 2. What makes you lose. */}
+              {leak ? (
+                <section className={`${SECTION} border border-accent/40`} data-testid="trends-leak">
+                  <p className={LABEL}>{t("trends.leakHeader")}</p>
+                  <p className="font-medium text-white">
+                    {t(leak.headlineKey, {
+                      label: leak.macro ? "" : t(leak.topLeak.labelKey),
+                      wr: leak.wrPct,
+                      games: leak.games,
+                    })}
+                  </p>
+                  {leakProgress && <p className="text-[11px] text-good">📈 {leakProgress}</p>}
+                  {!leak.macro && <p className="text-sm text-white/80">{t(leak.topLeak.adviceKey)}</p>}
+                  <div className="mt-1 space-y-1.5">
+                    {leak.leaks.map((l) => (
+                      <div key={l.key}>
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="text-white/80">
+                            {t("trends.leakInsight", { label: t(l.labelKey), loss: l.lossFmt, win: l.winFmt })}
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-white/5 rounded overflow-hidden mt-0.5">
+                          <div
+                            className={
+                              l.severity === "bad" ? "h-full bg-bad/70" : l.severity === "warn" ? "h-full bg-meh/70" : "h-full bg-white/30"
+                            }
+                            style={{ width: `${Math.min(100, l.effect * 60)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-white/45">{t("trends.leakBars")}</p>
+                </section>
+              ) : (
+                weakest && (
+                  <section className={`${SECTION} border border-bad/60`}>
+                    <p className={LABEL}>
+                      {role !== "ALL"
+                        ? t("trends.weakestIn", { role: ROLE_KEY[role] ? t(`trends.role.${ROLE_KEY[role]}`) : role })
+                        : t("trends.weakestWeek")}
+                    </p>
+                    <p className="font-medium text-white">{weakest.category}</p>
+                    <p className="text-sm text-white/80">{weakest.detail}</p>
+                  </section>
+                )
+              )}
 
-        {progress && (
-          <div className="mb-3 p-3 rounded border border-border-subtle bg-bg-card/40">
-            <p className="text-xs uppercase text-white/50 tracking-wide">
-              {t("trends.evolution")} ·{" "}
-              <span
-                className={
-                  progress.trend === "improving"
-                    ? "text-good"
-                    : progress.trend === "declining"
-                      ? "text-bad"
-                      : "text-white/60"
-                }
-              >
-                {progress.trend === "improving"
-                  ? t("trends.trendImproving")
-                  : progress.trend === "declining"
-                    ? t("trends.trendDeclining")
-                    : progress.trend === "mixed"
-                      ? t("trends.trendMixed")
-                      : t("trends.trendStable")}
-              </span>
-            </p>
-            <p className="text-sm text-white/85 mt-1">{progress.headline}</p>
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-              {progress.metrics.map((m) => (
-                <div
-                  key={m.key}
-                  className="flex items-center justify-between text-[11px]"
-                >
-                  <span className="text-white/70">{m.label}</span>
-                  <span
-                    className={`tabular-nums ${
-                      m.direction === "up"
-                        ? "text-good"
-                        : m.direction === "down"
-                          ? "text-bad"
-                          : "text-white/40"
-                    }`}
+              {/* 3. Against the rank. */}
+              {benchmarks && benchmarks.list.length > 0 && (
+                <section className={SECTION} data-testid="trends-rank">
+                  <p className={LABEL}>
+                    {t("trends.vsRank")} · {bracketLabel(benchmarks.bracket)} ·{" "}
+                    {ROLE_KEY[benchmarks.role] ? t(`trends.role.${ROLE_KEY[benchmarks.role]}`) : benchmarks.role}{" "}
+                    <span className="text-white/30 normal-case">{t("trends.estimated")}</span>
+                  </p>
+                  <div className="space-y-1">
+                    <div className="flex justify-end text-[10px] text-white/35">{t("trends.youVsRank")}</div>
+                    {benchmarks.list.map((b) => {
+                      const perGame = b.key === "dpm";
+                      const show = (v: number) => (perGame ? (v * benchmarks.avgMin).toFixed(1) : fmtBench(b.key, v));
+                      return (
+                        <div key={b.key} className="flex items-center justify-between text-[12px]">
+                          <span className="text-white/70">{perGame ? t("trends.metric.deaths") : b.label}</span>
+                          <span className="flex items-center gap-2 tabular-nums">
+                            <span className="text-white/85">{show(b.value)}</span>
+                            <span className="text-white/35">vs {show(b.expected)}</span>
+                            <span className={`${benchColor(b.verdict)} w-3 text-center`}>{benchArrow(b.verdict)}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* 4. How you are doing: one comparison, said out loud. */}
+              {progress && (
+                <section className={SECTION} data-testid="trends-progress">
+                  <p className={LABEL}>
+                    {t("trends.evolution")} ·{" "}
+                    <span
+                      className={
+                        progress.trend === "improving"
+                          ? "text-good"
+                          : progress.trend === "declining"
+                            ? "text-bad"
+                            : "text-white/60"
+                      }
+                    >
+                      {progress.trend === "improving"
+                        ? t("trends.trendImproving")
+                        : progress.trend === "declining"
+                          ? t("trends.trendDeclining")
+                          : progress.trend === "mixed"
+                            ? t("trends.trendMixed")
+                            : t("trends.trendStable")}
+                    </span>
+                  </p>
+                  <p className="text-sm text-white/85">{progress.headline}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                    {progress.metrics.map((m) => (
+                      <div key={m.key} className="flex items-center justify-between text-[12px]">
+                        <span className="text-white/70">{m.label}</span>
+                        <span
+                          className={`tabular-nums ${
+                            m.direction === "up" ? "text-good" : m.direction === "down" ? "text-bad" : "text-white/40"
+                          }`}
+                        >
+                          {/* Before → now; the mark says if that is good (fewer deaths ✓). */}
+                          {m.olderFmt} → {m.newerFmt} {m.direction === "up" ? "✓" : m.direction === "down" ? "✗" : "≈"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* 5. AI coach: the reply opens in its own window. */}
+              {aiEnabled && (
+                <section className={`${SECTION} sm:flex-row sm:items-center`}>
+                  <div className="flex-1 min-w-0">
+                    <p className={LABEL}>{t("trends.aiCoach")}</p>
+                    <p className="text-[12px] text-white/55">{t("trends.aiIntro", { n: aiGames })}</p>
+                  </div>
+                  {(aiText || aiErr) && !aiLoading && (
+                    <button
+                      type="button"
+                      onClick={() => setAiOpen(true)}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-md text-accent-soft bg-accent/10 hover:bg-accent/20"
+                    >
+                      {t("coach.aiReopen")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={runAi}
+                    disabled={aiLoading || !aiUsable}
+                    className="iv-primary text-xs font-semibold px-3 py-1.5 disabled:opacity-50"
                   >
-                    {/* The number keeps its real sign; the mark says if that
-                      * is good (fewer deaths = −9 % ✓). */}
-                    {m.pctChange >= 0 ? "+" : ""}
-                    {Math.round(m.pctChange * 100)}%{" "}
-                    {m.direction === "up" ? "✓" : m.direction === "down" ? "✗" : "≈"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+                    {aiLoading ? t("trends.analyzing") : t("trends.analyzeLast", { n: aiGames })}
+                  </button>
+                </section>
+              )}
 
-        {aiEnabled && filtered.length >= 5 && (
-          <div className="mb-3 p-3 rounded border border-accent/40 bg-accent/5">
-            <div className="flex items-baseline justify-between mb-2">
-              <h3 className="text-sm uppercase text-accent tracking-wide">
-                {t("trends.aiCoach")}
-              </h3>
-              <button
-                onClick={runAi}
-                disabled={aiLoading || !aiUsable}
-                className="text-xs px-2 py-1 bg-accent text-white rounded disabled:opacity-50"
-              >
-                {aiLoading
-                  ? t("trends.analyzing")
-                  : t("trends.analyzeLast", { n: filtered.slice(0, 15).length })}
-              </button>
-            </div>
-            {aiErr && <p className="text-sm text-bad">{aiErr}</p>}
-            {aiText && (
-              <Markdown source={aiText} className="text-sm text-white/90" />
-            )}
-          </div>
-        )}
-
-        {sparkData && (
-          // Visual trend curves: winrate (baseline 50%), KDA (baseline
-          // 2.0 — "decent"), CS/min. Each chart is a tiny rolling
-          // average window, chronological left-to-right, so the user
-          // sees if they're trending up or down at a glance.
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            <div className="p-2 rounded bg-bg-card/40 border border-border-subtle">
-              <p className="text-[10px] uppercase tracking-wide text-white/45 mb-1">
-                {t("trends.sparkWinrate")}
-              </p>
-              <SparkLine
-                data={sparkData.winrate}
-                baseline={50}
-                color="#94d09b"
-                width={140}
-                height={32}
-                ariaLabel={t("trends.ariaWinrate")}
-              />
-            </div>
-            <div className="p-2 rounded bg-bg-card/40 border border-border-subtle">
-              <p className="text-[10px] uppercase tracking-wide text-white/45 mb-1">
-                {t("trends.sparkKda")}
-              </p>
-              <SparkLine
-                data={sparkData.kda}
-                baseline={2}
-                color="#e6cf8a"
-                width={140}
-                height={32}
-                ariaLabel={t("trends.ariaKda")}
-              />
-            </div>
-            <div className="p-2 rounded bg-bg-card/40 border border-border-subtle">
-              <p className="text-[10px] uppercase tracking-wide text-white/45 mb-1">
-                {t("trends.sparkCspm")}
-              </p>
-              <SparkLine
-                data={sparkData.cspm}
-                color="#9eb8d0"
-                width={140}
-                height={32}
-                ariaLabel={t("trends.ariaCspm")}
-              />
-            </div>
-          </div>
-        )}
-
-        <DraftAdherencePanel />
-
-        {trends.length === 0 ? (
-          <EmptyState
-            icon={TrendingUp}
-            title={t("trends.emptyTitle")}
-            detail={t("trends.emptyDetail")}
-          />
-        ) : (
-          <div className="space-y-2">
-            {trends.map((tr, i) => (
-              <div
-                key={i}
-                className={`p-2 rounded border text-sm ${
-                  tr.severity === "good"
-                    ? "border-good/60 bg-good/10 text-good"
-                    : tr.severity === "warn"
-                      ? "border-meh/60 bg-meh/10 text-meh"
-                      : tr.severity === "bad"
-                        ? "border-bad/60 bg-bad/10 text-bad"
-                        : "border-border-subtle bg-bg-card text-white/80"
-                }`}
-              >
-                {tr.insight}
-              </div>
-            ))}
-          </div>
-        )}
+              <DraftAdherencePanel />
+            </>
+          )}
         </div>
       </div>
+      {aiOpen && (
+        <AiCoachDialog
+          subtitle={t("trends.aiSubtitle", { n: aiGames })}
+          loading={aiLoading}
+          error={aiErr}
+          response={aiText}
+          onRetry={runAi}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
     </div>
   );
 }

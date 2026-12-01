@@ -32,6 +32,9 @@ export interface ProgressMetric {
   direction: "up" | "down" | "flat";
   /** prompt/UI-ready one-liner, e.g. "Muertes 6.2 → 4.8 (mejora)". */
   display: string;
+  /** older / newer as shown on screen, e.g. "6.2" and "4.8". */
+  olderFmt: string;
+  newerFmt: string;
 }
 
 export interface ProgressReport {
@@ -84,7 +87,7 @@ const METRICS: MetricDef[] = [
     // CS is meaningless for supports — exclude UTILITY so a support streak
     // doesn't read as a farming regression.
     value: (m) => (m.position === "UTILITY" ? null : cspm(m)),
-    format: (v) => `${v.toFixed(1)} CS/m`,
+    format: (v) => `${v.toFixed(1)}/min`,
   },
   {
     key: "deaths",
@@ -109,19 +112,20 @@ const METRICS: MetricDef[] = [
 
 /** Build the progress report. `matches` may be in any order; we sort by
  *  end-timestamp internally. Returns null when there aren't enough games to
- *  form two comparable windows. */
-export function analyzeProgress(matches: MatchRow[]): ProgressReport | null {
+ *  form two comparable windows. `maxWindow` caps each side (e.g. last 20 vs
+ *  the 20 before) so the comparison stays about recent play. */
+export function analyzeProgress(matches: MatchRow[], maxWindow = Infinity): ProgressReport | null {
   if (matches.length < MIN_TOTAL) return null;
 
   // Chronological ascending so the split is older-half vs newer-half.
   const sorted = [...matches].sort(
     (a, b) => a.gameEndTimestampMs - b.gameEndTimestampMs
   );
-  const half = Math.floor(sorted.length / 2);
+  const half = Math.min(maxWindow, Math.floor(sorted.length / 2));
   if (half < MIN_PER_SIDE) return null;
-  // When odd, the middle game is dropped so both windows are equal size.
-  const olderSet = sorted.slice(0, half);
+  // Equal windows ending at the newest game (odd counts drop the middle one).
   const newerSet = sorted.slice(sorted.length - half);
+  const olderSet = sorted.slice(sorted.length - 2 * half, sorted.length - half);
 
   const metrics: ProgressMetric[] = [];
   for (const def of METRICS) {
@@ -151,6 +155,8 @@ export function analyzeProgress(matches: MatchRow[]): ProgressReport | null {
       improving,
       direction,
       display: `${label} ${def.format(older)} → ${def.format(newer)} (${tag})`,
+      olderFmt: def.format(older).replace("/min", ""),
+      newerFmt: def.format(newer).replace("/min", ""),
     });
   }
 

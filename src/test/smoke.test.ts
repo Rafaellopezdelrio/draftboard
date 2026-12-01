@@ -17,7 +17,6 @@ describe("smoke: module imports", () => {
 
   it("trends engine loads", async () => {
     const m = await import("../engine/trendsEngine");
-    expect(typeof m.computeTrends).toBe("function");
     expect(typeof m.detectWeakestArea).toBe("function");
   });
 

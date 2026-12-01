@@ -103,14 +103,9 @@
     "aiCoach": "Consejos del coach",
     "analyzing": "Analizando...",
     "analyzeLast": "Analizar últimas {{n}}",
-    "sparkWinrate": "Victorias",
-    "sparkKda": "KDA medio",
-    "sparkCspm": "Súbditos por minuto",
-    "ariaWinrate": "Tendencia de winrate",
-    "ariaKda": "Tendencia de KDA",
-    "ariaCspm": "Tendencia de CS por minuto",
+    "ariaWinrate": "Victorias de 10 en 10 partidas",
     "emptyTitle": "Aún no hay tendencias",
-    "emptyDetail": "Necesitas al menos 6 partidas con los filtros actuales. Sigue jugando y vuelve.",
+    "emptyDetail": "Necesitas al menos 5 partidas con los filtros actuales. Sigue jugando y vuelve.",
     "leakInsight": "{{label}}: {{win}} cuando ganas · {{loss}} cuando pierdes",
     "leakHeadlineMacro": "Juegas tu campeón igual de bien cuando ganas que cuando pierdes: lo que falla son las decisiones de la partida o el campeón que eliges. Ganas el {{wr}}% ({{games}} partidas).",
     "leakHeadlineMetric": "Lo que más cambia cuando pierdes: {{label}}. Ganas el {{wr}}% ({{games}} partidas).",
@@ -161,11 +156,6 @@
       "something": "algo",
       "stable": "Sin cambios ({{span}}). Elige una cosa concreta y trabájala."
     },
-    "trendText": {
-      "flat": "{{metric}}: {{now}} (antes {{before}})",
-      "better": "{{metric}} {{arrow}} {{now}} — mejorando",
-      "worse": "{{metric}} {{arrow}} {{now}} — empeorando"
-    },
     "weak": {
       "farming": "Farming",
       "farmingDetail": "Tu CS/min medio es {{v}} — el principal limitador.",
@@ -174,7 +164,15 @@
       "dpmDetail": "Mueres {{v}} veces/min — juega más seguro."
     },
     "leakChanged": "Tu fallo principal ha cambiado: {{from}} → {{to}}.",
-    "leakMacroShort": "decisiones y elección de campeón"
+    "leakMacroShort": "decisiones y elección de campeón",
+    "summary": "Resumen",
+    "games": "Partidas",
+    "winLine": "Victorias de 10 en 10 partidas",
+    "winLineFrom": "de {{from}}% a {{now}}% ahora",
+    "leakBars": "Cuanto más larga la barra, más pesa eso en tus derrotas (en rojo, lo que más).",
+    "aiIntro": "El coach lee tus últimas {{n}} partidas y te dice qué trabajar.",
+    "aiSubtitle": "Tus últimas {{n}} partidas",
+    "youVsRank": "tú · tu rango"
   },
   "liveCoach": {
     "header": "Coach en vivo",
