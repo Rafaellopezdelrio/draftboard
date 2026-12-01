@@ -52,9 +52,9 @@ describe("BuyOrderTimeline", () => {
       />
     );
 
-    expect(screen.getByText("Orden de compra · timeline")).toBeInTheDocument();
+    expect(screen.getByText("Orden de compra")).toBeInTheDocument();
     const times = ["0:00", "~6:00", "~22:00", "~28:00", "~35:00", "~40:00+"];
-    const labels = ["Inicio", "Botas", "Core 3", "4º", "5º", "6º"];
+    const labels = ["Inicio", "Botas", "Objetos clave", "4º", "5º", "6º"];
     times.forEach((time, i) => {
       const cell = screen.getByText(time).parentElement as HTMLElement;
       expect(cell).toHaveTextContent(labels[i]);
@@ -83,7 +83,7 @@ describe("BuyOrderTimeline", () => {
     const starter = screen.getByText("0:00").parentElement as HTMLElement;
     expect(core.className).toContain("ring-accent/40");
     expect(starter.className).not.toContain("ring-accent/40");
-    expect(screen.getByText("Core 3").className).toContain("text-accent");
+    expect(screen.getByText("Objetos clave").className).toContain("text-accent");
     expect(screen.getByText("Inicio").className).not.toContain("text-accent");
   });
 

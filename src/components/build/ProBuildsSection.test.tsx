@@ -81,7 +81,7 @@ function itemIdsShown(): string[] {
 async function renderOpen(data: ProBuildsResponse = RESPONSE) {
   vi.mocked(pro.fetchProBuilds).mockResolvedValue(data);
   render(<ProBuildsSection championId={266} role="TOP" patch={PATCH} />);
-  const header = await screen.findByRole("button", { name: /Pro builds/ });
+  const header = await screen.findByRole("button", { name: /Builds de pros/ });
   fireEvent.click(header);
   return header;
 }
@@ -111,11 +111,11 @@ describe("ProBuildsSection — states", () => {
       })
     );
     render(<ProBuildsSection championId={266} role="TOP" patch={PATCH} />);
-    expect(screen.getByText("Cargando pro builds…")).toBeInTheDocument();
+    expect(screen.getByText("Cargando builds de pros…")).toBeInTheDocument();
     expect(pro.fetchProBuilds).toHaveBeenCalledWith(266, "TOP");
 
     await act(async () => resolve(null));
-    expect(screen.queryByText("Cargando pro builds…")).toBeNull();
+    expect(screen.queryByText("Cargando builds de pros…")).toBeNull();
   });
 
   it("shows the empty state with the role when the proxy returns nothing", async () => {
@@ -124,7 +124,7 @@ describe("ProBuildsSection — states", () => {
     expect(
       await screen.findByText("Sin partidas pro recientes para este campeón en JUNGLE.")
     ).toBeInTheDocument();
-    expect(screen.getByText("Pro builds")).toBeInTheDocument();
+    expect(screen.getByText("Builds de pros")).toBeInTheDocument();
   });
 
   it("treats a payload with zero variants as empty", async () => {
@@ -141,7 +141,7 @@ describe("ProBuildsSection — data", () => {
   it("starts collapsed with the total match count as summary", async () => {
     vi.mocked(pro.fetchProBuilds).mockResolvedValue(RESPONSE);
     render(<ProBuildsSection championId={266} role="TOP" patch={PATCH} />);
-    const header = await screen.findByRole("button", { name: /Pro builds/ });
+    const header = await screen.findByRole("button", { name: /Builds de pros/ });
     expect(header).toHaveAttribute("aria-expanded", "false");
     expect(header).toHaveTextContent("42 partidas");
     expect(screen.queryByText(/#1 ·/)).toBeNull();
@@ -219,7 +219,7 @@ describe("ProBuildsSection — data", () => {
     rerender(<ProBuildsSection championId={4} role="MIDDLE" patch={PATCH} />);
     expect(pro.fetchProBuilds).toHaveBeenLastCalledWith(4, "MIDDLE");
 
-    const header = await screen.findByRole("button", { name: /Pro builds/ });
+    const header = await screen.findByRole("button", { name: /Builds de pros/ });
     expect(header).toHaveTextContent("7 partidas");
 
     // Old fetch resolves late — must not clobber the new champion's data.
@@ -233,7 +233,7 @@ describe("ProBuildsSection — data", () => {
   it("goes back to the first variant tab when the champion changes", async () => {
     vi.mocked(pro.fetchProBuilds).mockResolvedValue(RESPONSE);
     const { rerender } = render(<ProBuildsSection championId={266} role="TOP" patch={PATCH} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pro builds/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Builds de pros/ }));
     fireEvent.click(screen.getByRole("button", { name: "#2 · 5 pros" }));
     expect(screen.getByText("Pros:")).toHaveTextContent("Pros: Bin");
 

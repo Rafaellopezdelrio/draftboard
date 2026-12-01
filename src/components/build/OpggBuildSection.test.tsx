@@ -99,7 +99,7 @@ const FULL: OpggBuild = {
   ...EMPTY,
   starterItems: [
     p([1055, 2003], 1000, 500, 0.6),
-    p([1083], 200, 120, 0.1), // best WR among >= 3% pick rate → chosen
+    p([1083], 200, 120, 0.1), // best WR among >= la usa el 3 % → chosen
     p([1054], 10, 9, 0.01), // higher WR but below the sample threshold
   ],
   boots: [p([3006], 900, 470, 0.7)],
@@ -124,8 +124,8 @@ const COPY_FULL = [
   "Build escalado a late game. Stack crit + AS para DPS sostenido. Posiciona y kitea.",
   "Inicio: 1083",
   "Botas: 3006",
-  "Core 3: 3031, 3094, 3157, 3065",
-  "4º item: 3046",
+  "Objetos clave: 3031, 3094, 3157, 3065",
+  "4º objeto: 3046",
   "Runas: Precision (Lethal Tempo, Triumph, Legend: Alacrity, Coup de Grace) / Inspiration (Magical Footwear, Biscuit Delivery)",
   "Habilidades: QEWQQRQEQERWWEERWW",
   "Patch 16.21.1",
@@ -211,7 +211,7 @@ describe("OpggBuildSection — full payload", () => {
 
   it("renders every build-path row, the buy-order timeline and the best skill order", async () => {
     renderSection();
-    for (const label of ["4º item", "5º item", "6º item"]) {
+    for (const label of ["4º objeto", "5º objeto", "6º objeto"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     // Starter row shows the best-WR significant path (Doran's Shield id 1083).
@@ -220,7 +220,7 @@ describe("OpggBuildSection — full payload", () => {
       "src",
       `https://ddragon.leagueoflegends.com/cdn/${PATCH}/img/item/1083.png`
     );
-    expect(screen.getByText("Orden de compra · timeline")).toBeInTheDocument();
+    expect(screen.getByText("Orden de compra")).toBeInTheDocument();
     expect(screen.getByText("~40:00+")).toBeInTheDocument();
 
     expect(screen.getByText("Subida de habilidades")).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe("OpggBuildSection — sparse payloads", () => {
 
     expect(screen.getByText("Build óptima")).toBeInTheDocument();
     expect(screen.queryByText(/k partidas/)).toBeNull();
-    expect(screen.queryByText("Orden de compra · timeline")).toBeNull();
+    expect(screen.queryByText("Orden de compra")).toBeNull();
     expect(screen.queryByText("Subida de habilidades")).toBeNull();
     expect(screen.queryByText("Runas recomendadas")).toBeNull();
     expect(screen.queryByText(/Counters live/)).toBeNull();

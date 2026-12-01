@@ -47,6 +47,15 @@ describe("LolvvvProBuild", () => {
     expect(lolvvv.fetchLolvvvBuild).toHaveBeenCalledWith("Aatrox");
   });
 
+  it("hides the shares when there are too few pro games to mean anything", async () => {
+    vi.mocked(lolvvv.fetchLolvvvBuild).mockResolvedValue({ ...BUILD, games: 6, regions: [{ id: "KR", games: 6 }] });
+    render(<LolvvvProBuild championId="Aatrox" championName="Aatrox" role="TOP" patch="16.21.1" />);
+
+    expect(await screen.findByText("6 partidas · KR")).toBeTruthy();
+    expect(screen.getByText("Runas de pros")).toBeTruthy();
+    expect(screen.queryByText(/\d+%/)).toBeNull();
+  });
+
   it("renders nothing on an off-role pick", async () => {
     vi.mocked(lolvvv.fetchLolvvvBuild).mockResolvedValue(BUILD);
     const { container } = render(

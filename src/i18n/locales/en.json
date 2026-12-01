@@ -226,7 +226,7 @@
     "optimal": "Optimal build",
     "pathStarter": "Starter",
     "pathBoots": "Boots",
-    "pathCore3": "Core 3",
+    "pathCore3": "Key items",
     "pathFourth": "4th item",
     "pathFifth": "5th item",
     "pathSixth": "6th item",
@@ -275,7 +275,8 @@
       "title": "Pro build",
       "summary": "{{count}} games · {{regions}}",
       "items": "Start → 1st · 2nd · 3rd item + boots",
-      "runes": "Pro runes · {{pct}} run them"
+      "runes": "Pro runes · {{pct}} run them",
+      "runesFew": "Pro runes"
     },
     "games": "{{count}} games",
     "pros": "Pros:",
@@ -293,7 +294,7 @@
     "maxOrder": "Max order:",
     "patchImpact": "Patch impact",
     "buyOrder": {
-      "heading": "Buy order · timeline",
+      "heading": "Buy order",
       "fourth": "4th",
       "fifth": "5th",
       "sixth": "6th",
@@ -304,7 +305,7 @@
       "levelHint": "{{letter}}: level {{lvl}}",
       "levelAt": "Level {{n}}: {{skill}}"
     },
-    "pickRate": "{{pct}}% pick rate",
+    "pickRate": "{{pct}}% use it",
     "itemFallback": "Item {{id}}",
     "perkFallback": "Perk {{id}}",
     "spellFallback": "Spell {{id}}",

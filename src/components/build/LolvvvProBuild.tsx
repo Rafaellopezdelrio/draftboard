@@ -28,6 +28,8 @@ interface Props {
 }
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
+/** Under this many pro games a share like "27%" says nothing; it's hidden. */
+export const MIN_PRO_GAMES_FOR_PCT = 10;
 
 export function LolvvvProBuild({ championId, championName, role, patch }: Props) {
   const { t } = useTranslation();
@@ -81,6 +83,8 @@ export function LolvvvProBuild({ championId, championName, role, patch }: Props)
     });
   };
 
+  const showPct = data.games >= MIN_PRO_GAMES_FOR_PCT;
+
   return (
     <Panel
       padding="sm"
@@ -112,7 +116,7 @@ export function LolvvvProBuild({ championId, championName, role, patch }: Props)
             {data.items.map((it, i) => (
               <span key={i} className="flex flex-col items-center gap-0.5">
                 <ItemIcon patch={patch} id={it.id} />
-                <span className="text-[9px] tabular-nums text-white/45">{pct(it.pickRate)}</span>
+                {showPct && <span className="text-[9px] tabular-nums text-white/45">{pct(it.pickRate)}</span>}
               </span>
             ))}
             {data.boots && (
@@ -139,7 +143,7 @@ export function LolvvvProBuild({ championId, championName, role, patch }: Props)
           <div>
             <div className="flex items-baseline justify-between mb-1">
               <p className="text-[9px] uppercase tracking-widest text-white/40">
-                {t("build.lolvvv.runes", { pct: pct(page.pickRate) })}
+                {showPct ? t("build.lolvvv.runes", { pct: pct(page.pickRate) }) : t("build.lolvvv.runesFew")}
               </p>
               {showRuneButton && (
                 <button
