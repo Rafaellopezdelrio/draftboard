@@ -19,6 +19,7 @@ import {
   lpChanges,
   monsterEvents,
   playerSeries,
+  seriesWithData,
   runeStyleIconUrl,
   runesOf,
   scoreAll,
@@ -144,6 +145,28 @@ describe("playerSeries", () => {
     expect(playerSeries(TL, "xp").get(6)).toEqual([0, 250]);
     expect(playerSeries(TL, "cs").get(1)).toEqual([0, 9]);
     expect(playerSeries(null, "gold").size).toBe(0);
+  });
+
+  it("kills and wards add up the events up to each minute; damage reads Riot's running totals", () => {
+    expect(playerSeries(TL, "kills").get(1)).toEqual([0, 2]);
+    expect(playerSeries(TL, "kills").get(6)).toEqual([0, 1]);
+    const withMore = {
+      ...TL,
+      frames: TL.frames.map((f, i) => ({
+        ...f,
+        events: i === 1 ? [...f.events, { type: "WARD_PLACED", timestamp: 30_000, creatorId: 6, wardType: "YELLOW_TRINKET" }, { type: "WARD_PLACED", timestamp: 31_000, creatorId: 6, wardType: "UNDEFINED" }] : f.events,
+        participantFrames: Object.fromEntries(
+          Object.entries(f.participantFrames).map(([id, pf]) => [id, { ...pf, damageStats: { totalDamageDoneToChampions: i * 1000, totalDamageTaken: i * 400 } }])
+        ),
+      })),
+    } as unknown as MatchTimeline;
+    expect(playerSeries(withMore, "wards").get(6)).toEqual([0, 1]); // "UNDEFINED" is not a ward
+    expect(playerSeries(withMore, "damage").get(1)).toEqual([0, 1000]);
+    expect(playerSeries(withMore, "taken").get(6)).toEqual([0, 400]);
+  });
+
+  it("only offers the numbers the game has (no damage on old games)", () => {
+    expect(seriesWithData(TL)).toEqual(["gold", "xp", "cs", "kills"]);
   });
 });
 

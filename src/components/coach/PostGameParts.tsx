@@ -20,6 +20,7 @@ import {
   killShare,
   monsterEvents,
   playerSeries,
+  seriesWithData,
   runeStyleIconUrl,
   runesOf,
   type MonsterKind,
@@ -499,6 +500,7 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
   const [metric, setMetric] = useState<SeriesMetric>("gold");
   const [pinned, setPinned] = useState<number | null>(me?.participantId ?? null);
   const series = playerSeries(timeline, metric);
+  const metrics = seriesWithData(timeline);
   const frames = Math.max(...[...series.values()].map((s) => s.length), 0);
   if (frames < 2) return <p className="iv-panel p-6 text-sm text-white/55 text-center">{t("coach.noTimeline")}</p>;
   const myTeam = me?.teamId ?? 100;
@@ -521,7 +523,8 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
   const ly = (v: number) => LH / 2 - (v / lmax) * (LH / 2 - 3);
   const leadLine = lead.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${ly(v).toFixed(1)}`).join(" ");
   const leadArea = `${leadLine} L${W},${LH / 2} L0,${LH / 2} Z`;
-  const fmt = (v: number) => (metric === "cs" ? String(Math.round(v)) : kilo(v));
+  const counts = metric === "cs" || metric === "kills" || metric === "wards";
+  const fmt = (v: number) => (counts ? String(Math.round(v)) : kilo(v));
   const diffEnd = lead[lead.length - 1];
   const monsters = monsterEvents(timeline, match.participants);
   const minutesTicks = [5, 10, 15, 20, 25, 30, 35, 40, 45].filter((m) => m < frames);
@@ -545,7 +548,7 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h3 className="text-[14px] font-semibold text-white">{t("coach.over.title")}</h3>
         <div className="iv-seg" role="group" aria-label={t("coach.over.title")}>
-          {(["gold", "xp", "cs"] as const).map((k) => (
+          {metrics.map((k) => (
             <button key={k} type="button" aria-pressed={metric === k} className="iv-seg-key" onClick={() => setMetric(k)}>
               {t(`coach.over.metric.${k}`)}
             </button>
@@ -555,7 +558,7 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
       <p className="text-[12px] text-white/50">
         {t("coach.over.end")} · {t("coach.myTeam")}{" "}
         <span className={`iv-fig ${diffEnd >= 0 ? "text-good" : "text-bad"}`}>
-          {metric === "cs" ? `${diffEnd >= 0 ? "+" : "−"}${Math.abs(Math.round(diffEnd))}` : signed(diffEnd)}
+          {counts ? `${diffEnd >= 0 ? "+" : "−"}${Math.abs(Math.round(diffEnd))}` : signed(diffEnd)}
         </span>{" "}
         {t(`coach.over.metric.${metric}`).toLowerCase()}
       </p>

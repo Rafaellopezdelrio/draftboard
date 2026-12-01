@@ -127,21 +127,44 @@ export function killMatrix(timeline: MatchTimeline | null, participants: MatchPa
   return { rows, cols, kills, deaths };
 }
 
-export type SeriesMetric = "gold" | "xp" | "cs";
+export type SeriesMetric = "gold" | "xp" | "cs" | "damage" | "taken" | "kills" | "wards";
+export const SERIES_METRICS: SeriesMetric[] = ["gold", "xp", "cs", "damage", "taken", "kills", "wards"];
 
-/** Value per minute for each player (participantId → one number per frame). */
+/** Value per minute for each player (participantId → one number per frame).
+ *  Kills and wards are counted from the events up to each frame. */
 export function playerSeries(timeline: MatchTimeline | null, metric: SeriesMetric): Map<number, number[]> {
   const out = new Map<number, number[]>();
   if (!timeline) return out;
+  const counted = new Map<number, number>();
   for (const f of timeline.frames) {
+    if (metric === "kills" || metric === "wards") {
+      for (const e of f.events ?? []) {
+        const who =
+          metric === "kills" && e.type === "CHAMPION_KILL" ? (e as { killerId: number }).killerId
+          : metric === "wards" && e.type === "WARD_PLACED" && (e as { wardType: string }).wardType !== "UNDEFINED" ? (e as { creatorId: number }).creatorId
+          : 0;
+        if (who > 0) counted.set(who, (counted.get(who) ?? 0) + 1);
+      }
+    }
     for (const [id, pf] of Object.entries(f.participantFrames ?? {})) {
-      const v = metric === "gold" ? pf.totalGold : metric === "xp" ? pf.xp : (pf.minionsKilled ?? 0) + (pf.jungleMinionsKilled ?? 0);
+      const v =
+        metric === "gold" ? pf.totalGold
+        : metric === "xp" ? pf.xp
+        : metric === "cs" ? (pf.minionsKilled ?? 0) + (pf.jungleMinionsKilled ?? 0)
+        : metric === "damage" ? pf.damageStats?.totalDamageDoneToChampions
+        : metric === "taken" ? pf.damageStats?.totalDamageTaken
+        : counted.get(Number(id)) ?? 0;
       const list = out.get(Number(id)) ?? [];
       list.push(v ?? 0);
       out.set(Number(id), list);
     }
   }
   return out;
+}
+
+/** The metrics this game has numbers for (old games lack damage). */
+export function seriesWithData(timeline: MatchTimeline | null): SeriesMetric[] {
+  return SERIES_METRICS.filter((m) => [...playerSeries(timeline, m).values()].some((s) => s.some((v) => v > 0)));
 }
 
 export type MonsterKind = "dragon" | "elder" | "baron" | "herald" | "grubs" | "atakhan";

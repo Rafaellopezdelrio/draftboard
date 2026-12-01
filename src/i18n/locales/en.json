@@ -687,7 +687,11 @@
       "metric": {
         "gold": "Gold",
         "xp": "XP",
-        "cs": "CS"
+        "cs": "CS",
+        "damage": "Damage",
+        "taken": "Damage taken",
+        "kills": "Kills",
+        "wards": "Wards"
       },
       "end": "End of game",
       "lead": "Your team's lead",

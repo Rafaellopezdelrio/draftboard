@@ -519,6 +519,8 @@ export interface ParticipantFrame {
   minionsKilled: number;
   jungleMinionsKilled: number;
   position: { x: number; y: number };
+  /** Running totals Riot sends with each frame; missing on some old games. */
+  damageStats?: { totalDamageDoneToChampions?: number; totalDamageTaken?: number };
 }
 
 export type TimelineEvent =

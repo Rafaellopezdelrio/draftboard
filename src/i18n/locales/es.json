@@ -684,7 +684,11 @@
       "metric": {
         "gold": "Oro",
         "xp": "Experiencia",
-        "cs": "Súbditos"
+        "cs": "Súbditos",
+        "damage": "Daño",
+        "taken": "Daño recibido",
+        "kills": "Asesinatos",
+        "wards": "Guardianes"
       },
       "end": "Al final",
       "lead": "Ventaja de tu equipo",
