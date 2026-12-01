@@ -64,7 +64,7 @@ describe("WinConditionsPanel", () => {
       allyKeys,
       enemyKeys,
     });
-    expect(screen.getByText("Game plan")).toBeInTheDocument();
+    expect(screen.getByText("Plan de partida")).toBeInTheDocument();
   });
 
   it("renders each condition with phase, priority, icon and tooltip", () => {
@@ -79,28 +79,29 @@ describe("WinConditionsPanel", () => {
       <WinConditionsPanel db={db} myChampionKey={null} myRole={null} allyKeys={[]} enemyKeys={["9"]} />
     );
 
-    const hyper = itemOf(
-      "Jinx es hypercarry. Tu equipo debe peelearte. Pídeles peel y mantente atrás en teamfights."
-    );
-    expect(hyper).toHaveTextContent("Late · #1");
-    expect(hyper).toHaveAttribute("title", "Fase Late · prioridad 1");
+    const hyper = itemOf("Jinx gana la partida al final. Pide a tu equipo que te proteja y quédate atrás en las peleas.");
+    expect(hyper).toHaveTextContent("Al final · Lo más importante");
+    expect(hyper).toHaveAttribute("title", "Cuándo: Al final");
     expect(hyper.className).toContain("bg-accent/10");
     expect(hyper.querySelector("p")!.className).toContain("font-medium");
     expect(hyper.querySelector(".lucide-hourglass")).not.toBeNull();
 
-    const early = itemOf(/Eres más fuerte ahora/);
-    expect(early).toHaveTextContent("Early · #2");
-    expect(early).toHaveAttribute("title", "Fase Early · prioridad 2");
+    const early = itemOf(/Ahora sois más fuertes/);
+    expect(early).toHaveTextContent("Al principio");
+    expect(early).not.toHaveTextContent("Lo más importante");
+    expect(early).toHaveAttribute("title", "Cuándo: Al principio");
     expect(early.className).not.toContain("bg-accent/10");
     expect(early.querySelector("p")!.className).not.toContain("font-medium");
     expect(early.querySelector(".lucide-flame")).not.toBeNull();
 
-    const mid = itemOf(/Mid: tras shovear/);
-    expect(mid).toHaveTextContent("Mid · #3");
+    const mid = itemOf(/Medio: cuando empujes la oleada/);
+    expect(mid).toHaveTextContent("A mitad");
     expect(mid.querySelector(".lucide-target")).not.toBeNull();
 
-    const any = itemOf(/Comp equilibrada/);
-    expect(any).toHaveTextContent("Any · #2");
+    const any = itemOf(/Equipos parejos/);
+    expect(any).toHaveTextContent("Toda la partida");
+    // No "#2" or English phase names left.
+    expect(any).not.toHaveTextContent(/#|Any/);
     expect(any.querySelector(".lucide-sparkles")).not.toBeNull();
 
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
@@ -113,6 +114,6 @@ describe("WinConditionsPanel", () => {
     render(
       <WinConditionsPanel db={db} myChampionKey={null} myRole={null} allyKeys={["5"]} enemyKeys={[""]} />
     );
-    expect(screen.getByText(/Tu equipo tiene engage hard/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu equipo sabe empezar peleas/)).toBeInTheDocument();
   });
 });

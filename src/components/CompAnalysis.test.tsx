@@ -55,19 +55,19 @@ describe("CompAnalysis — archetype checklist", () => {
     // Darius = frontline. Unknown key "999" is ignored.
     render(<CompAnalysis db={db} allyKeys={["2", "999"]} />);
     expect(screen.getByText("Composición")).toBeInTheDocument();
-    expect(item("Frontline").className).toContain("text-good");
-    expect(item("Engage").className).toContain("text-bad");
-    expect(item("Peel").className).toContain("text-bad");
+    expect(item("Aguanta delante").className).toContain("text-good");
+    expect(item("Inicia peleas").className).toContain("text-bad");
+    expect(item("Protege a los suyos").className).toContain("text-bad");
     // Burst isn't an engine goal -> neutral, never "missing".
-    expect(item("Burst").className).toContain("text-white/60");
-    expect(item("Frontline").querySelector(".lucide-check")).not.toBeNull();
-    expect(item("Engage").querySelector(".lucide-x")).not.toBeNull();
-    expect(item("Burst").querySelector(".lucide-minus")).not.toBeNull();
+    expect(item("Mata de golpe").className).toContain("text-white/60");
+    expect(item("Aguanta delante").querySelector(".lucide-check")).not.toBeNull();
+    expect(item("Inicia peleas").querySelector(".lucide-x")).not.toBeNull();
+    expect(item("Mata de golpe").querySelector(".lucide-minus")).not.toBeNull();
   });
 
   it("all four green for a complete comp", () => {
     render(<CompAnalysis db={db} allyKeys={["1", "3"]} />);
-    for (const l of ["Engage", "Frontline", "Peel", "Burst"]) {
+    for (const l of ["Inicia peleas", "Aguanta delante", "Protege a los suyos", "Mata de golpe"]) {
       expect(item(l).className).toContain("text-good");
     }
   });
@@ -81,7 +81,7 @@ describe("CompAnalysis — archetype checklist", () => {
     fireEvent.click(header);
     expect(header).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("2/4")).toBeInTheDocument();
-    expect(screen.queryByText("Engage")).toBeNull();
+    expect(screen.queryByText("Inicia peleas")).toBeNull();
     expect(store.get("panel-open:comp")).toBe("0");
   });
 
@@ -103,9 +103,9 @@ describe("CompAnalysis — damage profile", () => {
     // Darius (AD) + Lux (AP) + Leona (Support -> AP) = 33% AD / 67% AP.
     render(<CompAnalysis db={db} allyKeys={["2", "3", "1"]} />);
     expect(screen.getByText("Tu equipo")).toBeInTheDocument();
-    expect(screen.getByText("AD 33%")).toBeInTheDocument();
-    expect(screen.getByText("AP 67%")).toBeInTheDocument();
-    expect(screen.getByTitle("AD 33% · AP 67%")).toBeInTheDocument();
+    expect(screen.getByText("Físico 33%")).toBeInTheDocument();
+    expect(screen.getByText("Mágico 67%")).toBeInTheDocument();
+    expect(screen.getByTitle("Físico 33% · Mágico 67%")).toBeInTheDocument();
     expect(screen.queryByText("Enemigos")).toBeNull();
     expect(screen.queryByText(/daño verdadero/)).toBeNull();
   });
@@ -115,8 +115,8 @@ describe("CompAnalysis — damage profile", () => {
     render(<CompAnalysis db={db} allyKeys={[]} enemyKeys={["4", "5", "6", "7"]} />);
     expect(screen.getByText("Enemigos")).toBeInTheDocument();
     expect(screen.queryByText("Tu equipo")).toBeNull();
-    expect(screen.getByText("AD 75%")).toBeInTheDocument();
-    expect(screen.getByText("AP 25%")).toBeInTheDocument();
+    expect(screen.getByText("Físico 75%")).toBeInTheDocument();
+    expect(screen.getByText("Mágico 25%")).toBeInTheDocument();
     const trueBadge = screen.getByText("⚔ 2 con daño verdadero");
     expect(trueBadge).toHaveAttribute(
       "title",
@@ -129,7 +129,7 @@ describe("CompAnalysis — damage profile", () => {
     render(<CompAnalysis db={db} allyKeys={["8"]} enemyKeys={["3"]} />);
     expect(screen.queryByText("Tu equipo")).toBeNull();
     expect(screen.getByText("Enemigos")).toBeInTheDocument();
-    expect(screen.getByText("AD 0%")).toBeInTheDocument();
-    expect(screen.getByText("AP 100%")).toBeInTheDocument();
+    expect(screen.getByText("Físico 0%")).toBeInTheDocument();
+    expect(screen.getByText("Mágico 100%")).toBeInTheDocument();
   });
 });

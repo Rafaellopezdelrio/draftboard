@@ -35,15 +35,6 @@ function phaseIcon(phase: WinCondition["phase"]) {
   }
 }
 
-function phaseLabel(phase: WinCondition["phase"]) {
-  return {
-    early: "Early",
-    mid: "Mid",
-    late: "Late",
-    any: "Any",
-  }[phase];
-}
-
 function WinConditionsPanelInner({
   db,
   myChampionKey,
@@ -90,18 +81,16 @@ function WinConditionsPanelInner({
                 ? "bg-accent/10 border border-accent/30"
                 : "bg-bg-card/40 border border-border-subtle/40"
             }`}
-            title={t("winConditions.phaseTooltip", {
-              phase: phaseLabel(c.phase),
-              priority: c.priority,
-            })}
+            title={t("winConditions.phaseTooltip", { phase: t(`winConditions.phase.${c.phase}`) })}
           >
             {phaseIcon(c.phase)}
             <div className="flex-1 min-w-0">
               <p className={c.priority === 1 ? "text-white font-medium" : "text-white/80"}>
                 {t(c.key, c.params)}
               </p>
-              <span className="text-[9px] uppercase tracking-wider text-white/35">
-                {phaseLabel(c.phase)} · #{c.priority}
+              <span className="text-[10px] text-white/40">
+                {t(`winConditions.phase.${c.phase}`)}
+                {c.priority === 1 && <> · {t("winConditions.top")}</>}
               </span>
             </div>
           </li>
