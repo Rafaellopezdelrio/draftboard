@@ -3,10 +3,20 @@
 // right how the recent games went (trends, champions) plus what the app will
 // do once the player queues up. Reads only the locally stored match summaries.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
+import type { Region } from "../services/riotApi";
+import { loadSettings } from "../services/settingsRepo";
+import { lcuFlexRank, type LcuRankInfo } from "../services/lcuPersonalData";
+import { ladderValue, loadLpHistory } from "../services/lpHistory";
+import { cachedMatch } from "../services/matchCache";
+import { killShare, lpChanges } from "../engine/matchDetail";
+import { mainRole } from "../engine/profileStats";
+import { bracketForTier, bracketLabel } from "../engine/rankBenchmarks";
+import { perfScore, perfTargets } from "../engine/perfScore";
+import { ScoreRing } from "./ui/ScoreRing";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 import type { RankState } from "../hooks/useLcuPersonalData";
@@ -31,6 +41,9 @@ const RECENT = 10;
 /** Read more than RECENT so the record still has ten ranked games when some
  * recent ones are normals, Arena or ARAM. */
 const FETCH = 30;
+/** Games read for the season's most played champion (behind the rank). */
+const SEASON_FETCH = 200;
+const DAY_MS = 86_400_000;
 /** Ranked Solo/Duo: the queue the shown rank belongs to. */
 const SOLO_QUEUE = 420;
 /** Roles where the coach is measured well enough to put its points first
@@ -218,7 +231,10 @@ export const kdaTone = (r: number) =>
 
 export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat, onShowDetails }: Props) {
   const { t, i18n } = useTranslation();
-  const [matches, setMatches] = useState<MatchRow[] | null>(null);
+  const [all, setAll] = useState<MatchRow[] | null>(null);
+  const matches = useMemo(() => (all ? all.slice(0, FETCH) : null), [all]);
+  const [account, setAccount] = useState<{ puuid: string; region: Region } | null>(null);
+  const [flex, setFlex] = useState<LcuRankInfo | null>(null);
   const [keyPoints, setKeyPoints] = useState<{ matchId: string; points: Insight[] } | null>(null);
   const [queue, setQueue] = useState<QueueFilter>("all");
   /** The emblem URL that failed to load (offline): hidden, the text stays. */
@@ -237,13 +253,24 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   }, []);
   useEffect(() => {
     let stale = false;
-    void recentMatches(FETCH)
+    void recentMatches(SEASON_FETCH)
       .then((m) => {
-        if (!stale) setMatches(m);
+        if (!stale) setAll(m);
       })
       .catch(() => {
-        if (!stale) setMatches([]);
+        if (!stale) setAll([]);
       });
+    // The account (for the LP points this PC kept) and the Flex rank.
+    loadSettings()
+      .then((c) => {
+        if (!stale && c?.puuid) setAccount({ puuid: c.puuid, region: c.region });
+      })
+      .catch(() => {});
+    lcuFlexRank()
+      .then((r) => {
+        if (!stale) setFlex(r);
+      })
+      .catch(() => {});
     return () => {
       stale = true;
     };
@@ -275,11 +302,73 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   dayStart.setHours(0, 0, 0, 0);
   const today = ranked.filter((m) => m.gameEndTimestampMs >= dayStart.getTime());
   const todayWins = today.filter((m) => m.win).length;
+  const todaySec = today.reduce((s, m) => s + m.durationSec, 0);
 
-  const shown = byQueue(matches ?? [], queue);
+  // Behind the rank: the champion played most in ranked this season (this year).
+  const heroChamp = useMemo(() => {
+    const yearStart = new Date(new Date().getFullYear(), 0, 1).getTime();
+    const thisYear = (all ?? []).filter((m) => m.gameEndTimestampMs >= yearStart);
+    // Early January: no games yet this year, so last season's main stays.
+    const season = thisYear.length ? thisYear : (all ?? []);
+    const solo = season.filter((m) => m.queueId === SOLO_QUEUE);
+    const top = champLines(solo.length ? solo : season, 1)[0];
+    return top ? db.champions[String(top.championId)] : undefined;
+  }, [all, db]);
+  const flexTier = flex?.tier.toUpperCase() ?? "";
+  const flexLine = flex
+    ? `${t(`simpleHome.tiers.${flexTier}`, { defaultValue: flex.tier })}${NO_DIVISION.has(flexTier) ? "" : ` ${flex.division}`}`
+    : null;
+
+  // LP over the last 30 days, from the points this PC recorded (Riot keeps no history).
+  // Read again when the games are (a finished game may have moved the LP).
+  const lpPoints = useMemo(() => (account && matches ? loadLpHistory(account.puuid, "solo") : []), [account, matches]);
+  const now = Date.now();
+  const windowStart = now - 30 * DAY_MS;
+  const before = [...lpPoints].reverse().find((p) => p.t < windowStart);
+  const lpSeries = [...(before ? [before] : []), ...lpPoints.filter((p) => p.t >= windowStart)];
+  const lpDelta = lpSeries.length >= 2 ? ladderValue(lpSeries[lpSeries.length - 1]) - ladderValue(lpSeries[0]) : null;
+  const lpDays = lpSeries.length >= 2 ? Math.min(30, Math.max(1, Math.ceil((now - lpSeries[0].t) / DAY_MS))) : 0;
+  const lpByGame = lpChanges(lpPoints, ranked);
+  const lastLp = ranked
+    .map((m) => ({ id: m.matchId, d: lpByGame.get(m.matchId) }))
+    .filter((x): x is { id: string; d: number } => x.d != null)
+    .slice(0, 5);
+  const dayBase = [...lpPoints].reverse().find((p) => p.t < dayStart.getTime());
+  const latestLp = lpPoints[lpPoints.length - 1];
+  const lpToday = dayBase && latestLp && latestLp.t >= dayStart.getTime() ? ladderValue(latestLp) - ladderValue(dayBase) : null;
+  const signedLp = (d: number) => `${d >= 0 ? "+" : "−"}${Math.abs(d)}`;
+
+  const shown = useMemo(() => byQueue(matches ?? [], queue), [matches, queue]);
   const shownWins = shown.filter((m) => m.win).length;
   const perf = perfStats(shown);
   const champs = champLines(shown);
+  // Kill participation needs the whole team: only from games kept on this PC.
+  const kpSeries = useMemo(() => {
+    if (!account) return [];
+    return [...shown]
+      .reverse()
+      .map((m) => {
+        const full = cachedMatch(account, m.matchId);
+        const me = full?.participants.find((p) => p.puuid === account.puuid);
+        return full && me ? killShare(full, me) * 100 : null;
+      })
+      .filter((v): v is number => v != null);
+  }, [shown, account]);
+  const bracket = bracketForTier(solo?.tier);
+  const role = mainRole(shown);
+  const score = perfScore(shown, bracket);
+  const targets = perfTargets(bracket, role);
+  const statRows: Array<{ key: PerfStat["key"] | "kp"; avg: number; series: number[]; target: number | null }> = [];
+  const byKey = new Map(perf.map((s) => [s.key, s]));
+  const pushStat = (key: PerfStat["key"], target: number | null) => {
+    const s = byKey.get(key);
+    if (s) statRows.push({ ...s, target });
+  };
+  pushStat("csMin", targets?.csMin ?? null);
+  if (kpSeries.length >= 3) statRows.push({ key: "kp", avg: kpSeries.reduce((s, v) => s + v, 0) / kpSeries.length, series: kpSeries, target: null });
+  pushStat("visionMin", targets?.visionMin ?? null);
+  pushStat("kda", targets?.kda ?? null);
+  pushStat("goldMin", null);
 
   const tip = last ? nextTip(last) : null;
   const keyMatchId = last && KEY_POINT_ROLES.has(last.position) ? last.matchId : null;
@@ -305,7 +394,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
     return t("simpleHome.agoDays", { n: Math.round(min / (60 * 24)) });
   };
   const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
-  const fmt = (key: PerfStat["key"], v: number) => (key === "goldMin" ? Math.round(v).toString() : v.toFixed(key === "visionMin" ? 2 : 1));
+  const fmt = (key: PerfStat["key"] | "kp", v: number) =>
+    key === "kp" ? `${Math.round(v)}%` : key === "goldMin" ? Math.round(v).toString() : v.toFixed(key === "visionMin" ? 2 : 1);
 
   return (
     <div className="flex flex-col gap-4" data-testid="simple-home">
@@ -330,8 +420,13 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
           {(rank || rift.length > 0) && (
             <section
               className="iv-panel p-5 flex flex-col gap-4 min-w-0"
-              style={{ background: "var(--light), var(--sheen), var(--surface-1)" }}
+              style={{
+                background: heroChamp
+                  ? `linear-gradient(90deg, var(--surface-1) 30%, rgb(17 19 28 / 0.75) 60%, rgb(17 19 28 / 0.35)), url(${heroChamp.splashUrl}) right 20% / 60% auto no-repeat, var(--surface-1)`
+                  : "var(--light), var(--sheen), var(--surface-1)",
+              }}
               aria-label={t("simpleHome.recentStep")}
+              data-splash={heroChamp?.id}
             >
               <div className="flex items-center gap-4 flex-wrap">
                 {emblem && badEmblem !== emblem && (
@@ -363,6 +458,11 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                         style={{ width: `${Math.min(100, solo.lp)}%`, background: TIER_COLOR[tierKey] }}
                       />
                     </div>
+                  )}
+                  {flex && flexLine && (
+                    <p className="mt-1.5 text-[12px] text-white/60 iv-fig" data-testid="home-flex">
+                      {t("simpleHome.flexLine", { rank: flexLine, lp: flex.leaguePoints, wins: flex.wins, losses: flex.losses })}
+                    </p>
                   )}
                 </div>
                 {/* The squares show the last ten: here goes the whole season,
@@ -415,11 +515,42 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                   })}
                 </ol>
                 {today.length > 0 && (
-                  <span className="ml-auto text-[12px] text-white/55 iv-fig">
+                  <span className="ml-auto text-[12px] text-white/55 iv-fig" data-testid="home-today">
                     {t("simpleHome.today", { wins: todayWins, losses: today.length - todayWins })}
+                    {lpToday != null && (
+                      <span className={lpToday >= 0 ? "text-good" : "text-bad"}>
+                        {" · "}
+                        {t("simpleHome.lp", { lp: signedLp(lpToday) })}
+                      </span>
+                    )}
+                    {" · "}
+                    {t("simpleHome.todayTime", { count: today.length, time: clock(todaySec) })}
                   </span>
                 )}
               </div>
+              {lpDelta != null && (
+                <div className="flex items-center gap-3 flex-wrap" data-testid="home-lp">
+                  <Sparkline values={lpSeries.map(ladderValue)} />
+                  <p className="text-[13px] iv-fig">
+                    <span className={`font-semibold ${lpDelta >= 0 ? "text-good" : "text-bad"}`}>
+                      {t("simpleHome.lp", { lp: signedLp(lpDelta) })}
+                    </span>{" "}
+                    <span className="text-white/45">{t("simpleHome.lpDays", { count: lpDays })}</span>
+                  </p>
+                  {lastLp.length > 0 && (
+                    <ol className="flex gap-1 ml-auto" aria-label={t("simpleHome.lastLp")}>
+                      {lastLp.map((c) => (
+                        <li
+                          key={c.id}
+                          className={`text-[11px] iv-fig rounded-[3px] px-1.5 py-0.5 ${c.d >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}
+                        >
+                          {signedLp(c.d)}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
               {best && bestChamp && (
                 <p className="text-[13px] text-white/60">
                   {t("simpleHome.best", { name: bestChamp.name, wins: best.wins, games: best.games })}
@@ -553,30 +684,60 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
           {shown.length > 0 && (
             <section className={PANEL} aria-label={t("simpleHome.perfTitle")} data-testid="home-perf">
               <div className="flex items-center gap-3">
-                <Ring
-                  value={shownWins}
-                  max={shown.length}
-                  label={`${Math.round((shownWins / shown.length) * 100)}%`}
-                  tone="var(--color-good)"
-                  size={52}
-                />
-                <div>
+                {score ? (
+                  <ScoreRing score={score.score} size={56} help={t("simpleHome.scoreHelp")} />
+                ) : (
+                  <Ring
+                    value={shownWins}
+                    max={shown.length}
+                    label={`${Math.round((shownWins / shown.length) * 100)}%`}
+                    tone="var(--color-good)"
+                    size={52}
+                  />
+                )}
+                <div className="min-w-0">
                   <p className={LABEL}>{t("simpleHome.perfTitle")}</p>
                   <p className="text-[15px] iv-fig text-white">
-                    {t("simpleHome.seasonRecord", { wins: shownWins, losses: shown.length - shownWins })}
+                    {t("simpleHome.recordPct", {
+                      wins: shownWins,
+                      losses: shown.length - shownWins,
+                      pct: Math.round((shownWins / shown.length) * 100),
+                    })}
                   </p>
+                  {score && (
+                    <p className="text-[11px] text-white/45">
+                      {t(role ? "simpleHome.vsRankRole" : "simpleHome.vsRank", {
+                        rank: solo ? tierName : bracketLabel(bracket),
+                        role: role ? t(`coach.roles.${role}`) : "",
+                      })}
+                    </p>
+                  )}
                 </div>
               </div>
               <ul className="flex flex-col gap-2">
-                {perf.map((s) => (
-                  <li key={s.key} className="flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[11px] text-white/45">{t(`simpleHome.stats.${s.key}`)}</p>
-                      <p className="text-[15px] iv-fig text-white">{fmt(s.key, s.avg)}</p>
-                    </div>
-                    <Sparkline values={s.series} />
-                  </li>
-                ))}
+                {statRows.map((s) => {
+                  const diff = s.target != null ? s.avg - s.target : null;
+                  return (
+                    <li key={s.key} className="flex items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[11px] text-white/45">{t(`simpleHome.stats.${s.key}`)}</p>
+                        <p className="text-[15px] iv-fig text-white">
+                          {fmt(s.key, s.avg)}
+                          {diff != null && (
+                            <span className={`ml-1.5 text-[11px] ${diff >= 0 ? "text-good" : "text-bad"}`}>
+                              {diff >= 0 ? "+" : "−"}
+                              {fmt(s.key, Math.abs(diff))}
+                            </span>
+                          )}
+                        </p>
+                        {s.target != null && (
+                          <p className="text-[10px] text-white/35 iv-fig">{t("simpleHome.target", { v: fmt(s.key, s.target) })}</p>
+                        )}
+                      </div>
+                      <Sparkline values={s.series} />
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

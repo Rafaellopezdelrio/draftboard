@@ -2,7 +2,7 @@
 // the one plain tip, the recent record and the empty state.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import {
   SimpleHomeView,
   nextTip,
@@ -16,6 +16,9 @@ import { loadMatchInsights } from "../services/matchInsights";
 import type { Insight } from "../engine/coachEngine";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
+import { loadSettings } from "../services/settingsRepo";
+import { lcuFlexRank } from "../services/lcuPersonalData";
+import { loadLpHistory } from "../services/lpHistory";
 
 vi.mock("../services/matchRepo", () => ({ recentMatches: vi.fn(async () => []) }));
 vi.mock("../services/matchInsights", async (orig) => ({
@@ -26,6 +29,18 @@ vi.mock("../services/matchInsights", async (orig) => ({
   }),
 }));
 vi.mock("../services/personalDataSync", () => ({ MATCHES_SYNCED_EVENT: "draftboard:matches-synced" }));
+vi.mock("../services/settingsRepo", async (orig) => ({
+  ...(await orig<typeof import("../services/settingsRepo")>()),
+  loadSettings: vi.fn(async () => null),
+}));
+vi.mock("../services/lcuPersonalData", async (orig) => ({
+  ...(await orig<typeof import("../services/lcuPersonalData")>()),
+  lcuFlexRank: vi.fn(async () => null),
+}));
+vi.mock("../services/lpHistory", async (orig) => ({
+  ...(await orig<typeof import("../services/lpHistory")>()),
+  loadLpHistory: vi.fn(() => []),
+}));
 
 const db = {
   patch: "16.1.1",
@@ -63,6 +78,10 @@ const base = {
 };
 
 beforeEach(() => {
+  vi.useRealTimers();
+  vi.mocked(loadSettings).mockReset().mockResolvedValue(null);
+  vi.mocked(lcuFlexRank).mockReset().mockResolvedValue(null);
+  vi.mocked(loadLpHistory).mockReset().mockReturnValue([]);
   vi.mocked(recentMatches).mockReset().mockResolvedValue([]);
   vi.mocked(loadMatchInsights).mockClear();
   __testOnly_resetKeyPoints();
@@ -256,7 +275,53 @@ describe("SimpleHomeView", () => {
     rerender(<SimpleHomeView {...base} refreshKey="None" />);
     expect(vi.mocked(recentMatches)).toHaveBeenCalledTimes(2);
   });
-// Council 24/11: the home card shows the coach's own points instead of a
+
+  it("behind the rank: the season's most played Solo/Duo champion; Flex under the rank", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([
+      match(),
+      match({ championId: 238 }),
+      match({ championId: 238 }),
+      match({ championId: 64, queueId: 440 }),
+      match({ championId: 64, queueId: 440 }),
+    ]);
+    vi.mocked(lcuFlexRank).mockResolvedValue({ tier: "SILVER", division: "II", leaguePoints: 45, wins: 12, losses: 10, hotStreak: false });
+    const { container } = render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-flex")).toHaveTextContent("Flex: Plata II · 45 LP · 12V 10D");
+    expect(container.querySelector("[data-splash]")).toHaveAttribute("data-splash", "Zed");
+  });
+
+  it("LP over 30 days from the points this PC kept, the last changes and today's total", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2026, 5, 15, 15, 0).getTime();
+    vi.setSystemTime(now);
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { t: now - 40 * 86_400_000, tier: "GOLD", division: "II", lp: 10 },
+      { t: now - 3 * 86_400_000, tier: "GOLD", division: "II", lp: 50 },
+      { t: now - 10 * 60_000, tier: "GOLD", division: "II", lp: 74 },
+    ]);
+    vi.mocked(recentMatches).mockResolvedValue([match({ matchId: "g1", gameEndTimestampMs: now - 20 * 60_000 })]);
+    render(<SimpleHomeView {...base} />);
+    const lp = await screen.findByTestId("home-lp");
+    expect(lp).toHaveTextContent("+64 LP en 30 días");
+    expect(within(lp).getByRole("list")).toHaveTextContent("+24");
+    expect(screen.getByTestId("home-today")).toHaveTextContent("Hoy 1V 0D · +24 LP · 1 partida, 31:00");
+  });
+
+  it("scores the games against the rank and role, with the target under each number", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([match(), match({ win: false }), match()]);
+    render(<SimpleHomeView {...base} />);
+    const perf = await screen.findByTestId("home-perf");
+    expect(perf).toHaveTextContent("2V 1D, 67%");
+    expect(perf).toHaveTextContent("frente a Oro, jungla");
+    expect(within(perf).getByTitle(/Nota de 0 a 100/)).toBeInTheDocument();
+    // CS, vision and KDA have a baseline; gold doesn't.
+    expect(within(perf).getAllByText(/^objetivo /)).toHaveLength(3);
+    // Kill participation needs the whole game kept on this PC: none here.
+    expect(perf).not.toHaveTextContent("Participación en asesinatos");
+  });
+
+  // Council 24/11: the home card shows the coach's own points instead of a
   // generic line, only where the coach is measured (jungle for now).
   describe("key points from the coach", () => {
     const ins = (severity: Insight["severity"], title: string, action?: string): Insight => ({

@@ -2681,13 +2681,25 @@
       "kda": "KDA",
       "csMin": "CS per minute",
       "visionMin": "Vision per minute",
-      "goldMin": "Gold per minute"
+      "goldMin": "Gold per minute",
+      "kp": "Kill participation"
     },
     "champsTitle": "Champions",
     "champGames_one": "{{count}} game · {{kda}} KDA",
     "champGames_other": "{{count}} games · {{kda}} KDA",
     "cs": "{{n}} CS",
-    "today": "Today {{wins}}W {{losses}}L"
+    "today": "Today {{wins}}W {{losses}}L",
+    "flexLine": "Flex: {{rank}} · {{lp}} LP · {{wins}}W {{losses}}L",
+    "todayTime_one": "{{count}} game, {{time}}",
+    "todayTime_other": "{{count}} games, {{time}}",
+    "lpDays_one": "in {{count}} day",
+    "lpDays_other": "in {{count}} days",
+    "lastLp": "LP from the last games",
+    "scoreHelp": "0-100 score against the average player of your rank and role (50 = average). Counts CS, vision, deaths and KDA from Summoner's Rift games with a role.",
+    "recordPct": "{{wins}}W {{losses}}L, {{pct}}%",
+    "vsRank": "vs {{rank}}",
+    "vsRankRole": "vs {{rank}}, {{role}}",
+    "target": "target {{v}}"
   },
   "systemToast": {
     "fetchFailedTitle": "Couldn't get fresh data",

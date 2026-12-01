@@ -2681,13 +2681,25 @@
       "kda": "KDA",
       "csMin": "Súbditos por minuto",
       "visionMin": "Visión por minuto",
-      "goldMin": "Oro por minuto"
+      "goldMin": "Oro por minuto",
+      "kp": "Participación en asesinatos"
     },
     "champsTitle": "Campeones",
     "champGames_one": "{{count}} partida · {{kda}} KDA",
     "champGames_other": "{{count}} partidas · {{kda}} KDA",
     "cs": "{{n}} súbditos",
-    "today": "Hoy {{wins}}V {{losses}}D"
+    "today": "Hoy {{wins}}V {{losses}}D",
+    "flexLine": "Flex: {{rank}} · {{lp}} LP · {{wins}}V {{losses}}D",
+    "todayTime_one": "{{count}} partida, {{time}}",
+    "todayTime_other": "{{count}} partidas, {{time}}",
+    "lpDays_one": "en {{count}} día",
+    "lpDays_other": "en {{count}} días",
+    "lastLp": "LP de las últimas partidas",
+    "scoreHelp": "Nota de 0 a 100 frente al jugador medio de tu rango y rol (50 = como la media). Cuenta súbditos, visión, muertes y KDA de las partidas de la Grieta con rol.",
+    "recordPct": "{{wins}}V {{losses}}D, {{pct}}%",
+    "vsRank": "frente a {{rank}}",
+    "vsRankRole": "frente a {{rank}}, {{role}}",
+    "target": "objetivo {{v}}"
   },
   "systemToast": {
     "fetchFailedTitle": "No hemos podido traer datos nuevos",

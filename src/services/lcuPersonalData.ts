@@ -243,6 +243,16 @@ export interface LcuRankInfo {
 }
 
 export async function lcuRank(): Promise<LcuRankInfo | null> {
+  return lcuQueueRank("RANKED_SOLO_5x5");
+}
+
+/** Ranked Flex of the logged-in player; null when unranked there. */
+export async function lcuFlexRank(): Promise<LcuRankInfo | null> {
+  const r = await lcuQueueRank("RANKED_FLEX_SR");
+  return r && r.tier && !["NONE", "UNRANKED"].includes(r.tier.toUpperCase()) ? r : null;
+}
+
+async function lcuQueueRank(queueType: string): Promise<LcuRankInfo | null> {
   const data = await lcuGet<{
     queues: Array<{
       queueType: string;
@@ -254,7 +264,7 @@ export async function lcuRank(): Promise<LcuRankInfo | null> {
       hotStreak: boolean;
     }>;
   }>("/lol-ranked/v1/current-ranked-stats");
-  const soloq = data?.queues.find((q) => q.queueType === "RANKED_SOLO_5x5");
+  const soloq = data?.queues.find((q) => q.queueType === queueType);
   if (!soloq) return null;
   return {
     tier: soloq.tier,
