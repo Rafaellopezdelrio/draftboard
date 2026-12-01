@@ -28,7 +28,7 @@ interface Props {
 
 /** Enough to cover every stored game. */
 const READ_LIMIT = 5000;
-const QUEUE_ORDER: QueueGroup[] = ["ranked", "solo", "flex", "clash"];
+const QUEUE_ORDER: QueueGroup[] = ["ranked", "solo", "flex", "fives", "clash"];
 
 const plain = (s: string) =>
   s

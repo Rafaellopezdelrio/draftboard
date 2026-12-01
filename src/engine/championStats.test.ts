@@ -83,6 +83,11 @@ describe("pickGames / seasonsIn", () => {
     expect(pickGames(games, QUEUE_GROUPS.ranked, null).map((m) => m.queueId)).toEqual([420, 440]);
     expect(pickGames(games, QUEUE_GROUPS.clash, null).map((m) => m.queueId)).toEqual([700]);
   });
+  it("Ranked 5s (710) has its own option and is part of ranked", () => {
+    const withFives = [...games, match({ queueId: 710, gameEndTimestampMs: at(2026) })];
+    expect(pickGames(withFives, QUEUE_GROUPS.fives, null).map((m) => m.queueId)).toEqual([710]);
+    expect(pickGames(withFives, QUEUE_GROUPS.ranked, null).map((m) => m.queueId)).toEqual([420, 440, 710]);
+  });
   it("season = calendar year of the game", () => {
     expect(pickGames(games, QUEUE_GROUPS.ranked, 2026).map((m) => m.queueId)).toEqual([420]);
     expect(seasonsIn(games, QUEUE_GROUPS.ranked)).toEqual([2026, 2025]);

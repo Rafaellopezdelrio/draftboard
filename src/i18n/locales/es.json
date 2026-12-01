@@ -2587,9 +2587,10 @@
     "seasonYear": "Temporada {{year}}",
     "allSeasons": "Todas las temporadas",
     "queues": {
-      "ranked": "Clasificatorias (Solo/Dúo y Flexible)",
+      "ranked": "Clasificatorias (Solo/Dúo, Flexible y de 5)",
       "solo": "Solo/Dúo",
       "flex": "Flexible",
+      "fives": "Clasificatoria de 5",
       "clash": "Clash"
     },
     "search": "Busca un campeón",

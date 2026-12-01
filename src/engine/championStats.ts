@@ -28,6 +28,7 @@ export const QUEUE_GROUPS = {
   ranked: [420, 440, 710], // 710 = Ranked 5s
   solo: [420],
   flex: [440],
+  fives: [710],
   clash: [700],
 } as const;
 export type QueueGroup = keyof typeof QUEUE_GROUPS;

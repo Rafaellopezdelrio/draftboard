@@ -2587,9 +2587,10 @@
     "seasonYear": "Season {{year}}",
     "allSeasons": "All seasons",
     "queues": {
-      "ranked": "Ranked (Solo/Duo and Flex)",
+      "ranked": "Ranked (Solo/Duo, Flex and 5s)",
       "solo": "Solo/Duo",
       "flex": "Flex",
+      "fives": "Ranked 5s",
       "clash": "Clash"
     },
     "search": "Search a champion",
