@@ -29,6 +29,7 @@ import { Tabs } from "./ui/Tabs";
 import { Panel } from "./ui/Panel";
 import { Sparkles, Calendar, Check, Target, BookOpen } from "lucide-react";
 import { EmptyState } from "./ui/EmptyState";
+import { played } from "../engine/remake";
 
 interface Props {
   db: ChampionDb;
@@ -96,7 +97,7 @@ export function LessonPlanView({ db, onClose }: Props) {
     setLoading(true);
     setText("");
     try {
-      const matches = await recentMatches(50);
+      const matches = played(await recentMatches(50));
       if (matches.length < 5) {
         throw new Error(t("lessonPlan.errMinGames"));
       }

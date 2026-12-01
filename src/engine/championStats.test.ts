@@ -88,6 +88,10 @@ describe("pickGames / seasonsIn", () => {
     expect(pickGames(withFives, QUEUE_GROUPS.fives, null).map((m) => m.queueId)).toEqual([710]);
     expect(pickGames(withFives, QUEUE_GROUPS.ranked, null).map((m) => m.queueId)).toEqual([420, 440, 710]);
   });
+  it("leaves out remade games (under 5 minutes)", () => {
+    const withRemake = [match({ queueId: 440, durationSec: 190, win: false }), match({ queueId: 440 })];
+    expect(pickGames(withRemake, QUEUE_GROUPS.flex, null)).toHaveLength(1);
+  });
   it("season = calendar year of the game", () => {
     expect(pickGames(games, QUEUE_GROUPS.ranked, 2026).map((m) => m.queueId)).toEqual([420]);
     expect(seasonsIn(games, QUEUE_GROUPS.ranked)).toEqual([2026, 2025]);

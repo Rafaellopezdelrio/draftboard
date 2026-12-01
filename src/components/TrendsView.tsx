@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isRemake } from "../engine/remake";
 import { useTranslation } from "react-i18next";
 import { Markdown } from "./ui/Markdown";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
@@ -91,6 +92,7 @@ const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label: string }> = [
   { value: "ALL", label: "Todas las colas" },
   { value: 420, label: "Ranked SoloQ" },
   { value: 440, label: "Ranked Flex" },
+  { value: 710, label: "Ranked 5s" },
   { value: 400, label: "Normal Draft" },
   { value: 430, label: "Normal Blind" },
   { value: 490, label: "Quickplay" },
@@ -131,6 +133,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
   const filtered = useMemo(() => {
     return matches.filter(
       (m) =>
+        !isRemake(m) &&
         (role === "ALL" || m.position === role) &&
         (queue === "ALL" || m.queueId === queue)
     );

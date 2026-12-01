@@ -37,6 +37,7 @@ import { lcuMasteries, lcuRank } from "../services/lcuPersonalData";
 import { aiReady } from "../services/aiProvider";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import type { ChampionDb } from "../types/champion";
+import { played } from "../engine/remake";
 
 interface Props {
   db: ChampionDb;
@@ -104,7 +105,7 @@ export function AiChatView({ db, onClose }: Props) {
         championNamesById[Number(c.key)] = c.name;
       }
       const [matches, stats, masteries, rank] = await Promise.all([
-        recentMatches(20),
+        recentMatches(20).then(played),
         personalStatsByChampion(),
         lcuMasteries(),
         lcuRank(),

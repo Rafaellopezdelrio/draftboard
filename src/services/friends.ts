@@ -1,9 +1,15 @@
-// Players who queue with you: teammates seen in two or more of your recent
+// Players who queue with you: teammates seen again and again in your recent
 // games. Read from match-v5 (official API) through matchCache, so each game
-// is only asked for once.
+// is only asked for once. Riot does not say who was in your group, so a
+// random met twice in one evening (requeue after a remake, a dodge) must not
+// count: a friend shows up on two different sittings or in three games.
 
 import type { MatchFull, RiotConfig } from "./riotApi";
 import { loadMatches } from "./matchCache";
+import { isRemake } from "../engine/remake";
+
+/** Games closer than this belong to the same sitting. */
+const SITTING_GAP_MS = 3 * 60 * 60 * 1000;
 
 export interface Mate {
   puuid: string;
@@ -36,20 +42,25 @@ export interface FriendsReport {
   alone: { games: number; wins: number };
 }
 
-/** Teammates in `minGames` or more of the games; the rest counts as alone. */
-export function groupFriends(games: GameMates[], minGames = 2): FriendsReport {
+/** Teammates seen on two sittings or in three games; the rest counts as alone. */
+export function groupFriends(games: GameMates[]): FriendsReport {
   const by = new Map<string, Friend>();
+  const sittings = new Map<string, Set<number>>();
   const newestFirst = [...games].sort((a, b) => b.endTs - a.endTs);
-  for (const g of newestFirst) {
+  let sitting = 0;
+  newestFirst.forEach((g, i) => {
+    if (i > 0 && newestFirst[i - 1].endTs - g.endTs > SITTING_GAP_MS) sitting += 1;
     for (const m of g.mates) {
+      sittings.set(m.puuid, (sittings.get(m.puuid) ?? new Set()).add(sitting));
       const f = by.get(m.puuid) ?? { puuid: m.puuid, riotId: m.riotId, profileIcon: m.profileIcon, games: 0, wins: 0, lastTs: g.endTs, champions: [] };
       f.games += 1;
       if (g.win) f.wins += 1;
       if (!f.champions.includes(m.championId)) f.champions.push(m.championId);
       by.set(m.puuid, f);
     }
-  }
-  const friends = [...by.values()].filter((f) => f.games >= minGames).sort((a, b) => b.games - a.games || b.lastTs - a.lastTs);
+  });
+  const friends = [...by.values()]
+    .filter((f) => f.games >= 3 || (sittings.get(f.puuid)?.size ?? 0) >= 2).sort((a, b) => b.games - a.games || b.lastTs - a.lastTs);
   const ids = new Set(friends.map((f) => f.puuid));
   const withFriends = { games: 0, wins: 0 };
   const alone = { games: 0, wins: 0 };
@@ -61,10 +72,10 @@ export function groupFriends(games: GameMates[], minGames = 2): FriendsReport {
   return { friends, withFriends, alone };
 }
 
-/** My teammates in one game; null when I am not in it. */
+/** My teammates in one game; null when I am not in it or it was remade. */
 export function matesIn(full: MatchFull, puuid: string): GameMates | null {
   const me = full.participants.find((p) => p.puuid === puuid);
-  if (!me) return null;
+  if (!me || isRemake(full)) return null;
   return {
     matchId: full.matchId,
     win: me.win,

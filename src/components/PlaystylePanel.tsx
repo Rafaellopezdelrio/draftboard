@@ -8,6 +8,7 @@ import {
 import { recentMatches } from "../services/matchRepo";
 import { Panel } from "./ui/Panel";
 import { Compass } from "lucide-react";
+import { played } from "../engine/remake";
 
 // playstyleEngine emits its traits as Spanish text; map each to an i18n id so
 // the panel follows the UI language. An unmapped trait is shown as-is.
@@ -29,7 +30,7 @@ export function PlaystylePanel() {
   const [profile, setProfile] = useState<PlaystyleProfile | null>(null);
 
   useEffect(() => {
-    recentMatches(50).then((m) => setProfile(buildPlaystyleProfile(m)));
+    recentMatches(50).then((m) => setProfile(buildPlaystyleProfile(played(m))));
   }, []);
 
   if (!profile) return null;

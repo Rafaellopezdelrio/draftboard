@@ -14,6 +14,7 @@ import {
 } from "../engine/championPoolEngine";
 import { Panel } from "./ui/Panel";
 import { Layers } from "lucide-react";
+import { played } from "../engine/remake";
 
 interface Props {
   db: ChampionDb;
@@ -27,7 +28,7 @@ export function ChampionPoolPanel({ db, masteries }: Props) {
   useEffect(() => {
     (async () => {
       const [matches, stats] = await Promise.all([
-        recentMatches(50) as Promise<MatchRow[]>,
+        recentMatches(50).then(played) as Promise<MatchRow[]>,
         personalStatsByChampion() as Promise<ChampionPersonalStat[]>,
       ]);
       setInsights(

@@ -165,7 +165,8 @@ describe("ProfileView", () => {
     vi.mocked(recentMatches).mockResolvedValue([match(), match(), match()]);
     vi.mocked(loadGameMates).mockResolvedValue([
       { matchId: "1", win: true, endTs: Date.now(), mates: [{ puuid: "ana", riotId: "Ana#EUW", championId: 238 }] },
-      { matchId: "2", win: true, endTs: Date.now(), mates: [{ puuid: "ana", riotId: "Ana#EUW", championId: 238 }] },
+      // Another day: a friend comes back, a random from one evening does not.
+      { matchId: "2", win: true, endTs: Date.now() - 2 * 86_400_000, mates: [{ puuid: "ana", riotId: "Ana#EUW", championId: 238 }] },
       { matchId: "3", win: false, endTs: Date.now(), mates: [{ puuid: "solo1", championId: 64 }] },
     ]);
     render(<ProfileView {...props} />);

@@ -2,6 +2,7 @@ import { getDb, isTauri } from "../db/client";
 import { choosePosition } from "./positionFix";
 import type { MatchSummary } from "./riotApi";
 import { loadSettings } from "./settingsRepo";
+import { REMAKE_SEC } from "../engine/remake";
 
 /**
  * Personal stats only read the games of the account the app is on (the one
@@ -180,8 +181,9 @@ export async function personalStatsByChampion(
   if (!isTauri()) return [];
   const db = await getDb();
   const params: unknown[] = [];
+  // Remade games (under REMAKE_SEC) are not real games: left out.
   let sql = `SELECT champion_id, COUNT(*) as games, SUM(win) as wins
-     FROM matches WHERE 1=1` + (await accountFilter(params));
+     FROM matches WHERE NOT (duration_sec > 0 AND duration_sec < ${REMAKE_SEC})` + (await accountFilter(params));
   if (filters?.position) {
     params.push(filters.position);
     sql += ` AND position = $${params.length}`;

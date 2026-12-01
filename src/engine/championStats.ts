@@ -3,6 +3,7 @@
 // lane opponent. Pure: the view picks the games (queue, season) and passes them.
 
 import type { MatchRow } from "../services/matchRepo";
+import { isRemake } from "./remake";
 
 export interface ChampionLine {
   /** 0 for the "all champions" total. */
@@ -100,10 +101,12 @@ export function opponentLines(matches: MatchRow[], championId: number): Champion
   );
 }
 
-/** Games in the given queues, optionally from one season (calendar year of the game). */
+/** Games in the given queues, optionally from one season (calendar year of the game).
+ *  Remade games are left out: nobody really played them. */
 export function pickGames(matches: MatchRow[], queues: readonly number[], season: number | null): MatchRow[] {
   return matches.filter(
     (m) =>
+      !isRemake(m) &&
       queues.includes(m.queueId) &&
       (season === null || new Date(m.gameEndTimestampMs).getFullYear() === season)
   );

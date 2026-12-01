@@ -732,7 +732,10 @@
       "cc": "Time CCing others",
       "spree": "Killing spree",
       "multikill": "Largest multikill"
-    }
+    },
+    "aiReopen": "View analysis",
+    "aiClose": "Close",
+    "aiRetry": "Analyze again"
   },
   "lobby": {
     "title": "Lobby scout",
@@ -2850,7 +2853,7 @@
     "friendsFrom_other": "From your last {{count}} games",
     "withFriends": "With friends",
     "alone": "Alone",
-    "noFriends": "Nobody played with you two or more times in these games.",
+    "noFriends": "Nobody shows up with you on different days (or in 3 games). Someone you only met one evening counts as a stranger.",
     "unknownPlayer": "Player",
     "vsAlone": "{{n}} pts vs alone",
     "agoYesterday": "yesterday",

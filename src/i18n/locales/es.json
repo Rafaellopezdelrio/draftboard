@@ -732,7 +732,10 @@
     },
     "place_ordinal_one": "{{count}}º",
     "place_ordinal_two": "{{count}}º",
-    "place_ordinal_few": "{{count}}º"
+    "place_ordinal_few": "{{count}}º",
+    "aiReopen": "Ver análisis",
+    "aiClose": "Cerrar",
+    "aiRetry": "Volver a analizar"
   },
   "lobby": {
     "title": "Lobby scout",
@@ -2850,7 +2853,7 @@
     "friendsFrom_other": "De tus últimas {{count}} partidas",
     "withFriends": "Con amigos",
     "alone": "Solo",
-    "noFriends": "Nadie ha jugado contigo dos o más veces en estas partidas.",
+    "noFriends": "Nadie se repite contigo en días distintos (o en 3 partidas). Quien coincide contigo una sola noche cuenta como desconocido.",
     "unknownPlayer": "Jugador",
     "vsAlone": "{{n}} pts frente a solo",
     "agoYesterday": "ayer",

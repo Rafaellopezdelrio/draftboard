@@ -443,6 +443,28 @@ describe("CoachView — AI Coach", () => {
     expect(vi.mocked(aiCoachAnalysis).mock.calls[0][0].opponentChampionName).toBe("#8888");
   });
 
+  it("opens the reply in a window on top; Esc closes only that window and it can be reopened", async () => {
+    setPrefs({ aiCoachEnabled: true, groqApiKey: "gsk" });
+    vi.mocked(aiCoachAnalysis).mockResolvedValue("Juega más seguro en el carril.");
+    const { onClose } = await renderView();
+    await act(async () => {
+      fireEvent.click(aiButton());
+    });
+    const dialog = screen.getByRole("dialog", { name: "AI Coach" });
+    expect(within(dialog).getByText("Juega más seguro en el carril.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Aatrox")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "AI Coach" })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver análisis" }));
+    expect(screen.getByRole("dialog", { name: "AI Coach" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Cerrar" })[1]);
+    expect(screen.queryByRole("dialog", { name: "AI Coach" })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("shows the AI error", async () => {
     setPrefs({ aiCoachEnabled: true, groqApiKey: "gsk" });
     vi.mocked(aiCoachAnalysis).mockRejectedValue(new Error("quota exceeded"));

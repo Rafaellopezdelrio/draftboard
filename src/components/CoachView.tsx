@@ -1,7 +1,7 @@
 import { aiReady } from "../services/aiProvider";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Markdown } from "./ui/Markdown";
+import { AiCoachDialog } from "./coach/AiCoachDialog";
 import type { Insight } from "../engine/coachEngine";
 import { trackFeature } from "../services/reports";
 import { computeGpi, type GpiScore } from "../engine/gpiEngine";
@@ -43,7 +43,9 @@ interface Props {
 
 export function CoachView({ db, onClose }: Props) {
   const { t } = useTranslation();
-  useEscape(onClose);
+  const [aiOpen, setAiOpen] = useState(false);
+  // Esc closes the AI window first, not the whole coach.
+  useEscape(onClose, !aiOpen);
   const [matchId, setMatchId] = useState<string | null>(null);
   const [matchFull, setMatchFull] = useState<MatchFull | null>(null);
   const [matchTimeline, setMatchTimeline] = useState<MatchTimeline | null>(null);
@@ -201,6 +203,7 @@ export function CoachView({ db, onClose }: Props) {
     const opp = matchFull.participants.find(
       (p) => p.teamId !== me.teamId && p.position === me.position && me.position !== ""
     );
+    setAiOpen(true);
     setAiLoading(true);
     setAiErr(null);
     try {
@@ -241,7 +244,7 @@ export function CoachView({ db, onClose }: Props) {
   const me = matchFull?.participants.find((p) => p.puuid && true);
   const mine = matchFull?.participants.find((p) => p.puuid === myPuuid) ?? null;
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, true);
+  useFocusTrap(dialogRef, !aiOpen);
 
   return (
     <div
@@ -427,9 +430,13 @@ export function CoachView({ db, onClose }: Props) {
                     {t("coach.apiKeyHint", { provider: aiProvider })}
                   </p>
                 )}
-                {aiErr && <p className="text-sm text-bad">{aiErr}</p>}
-                {aiResponse && (
-                  <Markdown source={aiResponse} className="text-sm text-white/90" />
+                {(aiResponse || aiErr) && !aiLoading && (
+                  <button
+                    onClick={() => setAiOpen(true)}
+                    className="w-full text-xs font-semibold px-3 py-1.5 rounded-md text-accent-soft bg-accent/10 hover:bg-accent/20"
+                  >
+                    {t("coach.aiReopen")}
+                  </button>
                 )}
               </div>
             )}
@@ -439,6 +446,16 @@ export function CoachView({ db, onClose }: Props) {
           </div>
         )}
       </div>
+      {aiOpen && (
+        <AiCoachDialog
+          subtitle={mine ? (db.champions[String(mine.championId)]?.name ?? null) : null}
+          loading={aiLoading}
+          error={aiErr}
+          response={aiResponse}
+          onRetry={runAi}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
     </div>
   );
 }
