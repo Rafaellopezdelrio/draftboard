@@ -527,6 +527,15 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
           style={{ background: "linear-gradient(to top, rgb(12 12 18 / 0.97), rgb(12 12 18 / 0.45) 55%, rgb(12 12 18 / 0.15))" }}
           aria-hidden="true"
         />
+        {live && (
+          <span
+            className="absolute left-3 top-3 text-[11px] iv-fig px-1.5 rounded bg-black/75 text-white/85"
+            title={t("liveView.champLevel")}
+            data-testid="live-champ-level"
+          >
+            {live.level}
+          </span>
+        )}
         <div className="absolute top-2 right-2 flex gap-1">
           <button type="button" onClick={onPrev} className="iv-btn p-1.5" aria-label={t("liveView.prev")}>
             <ChevronLeft className="w-4 h-4" />
@@ -695,7 +704,14 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
           <section className="flex flex-col gap-2" aria-label={t("liveView.recent")}>
             <div className="flex items-baseline justify-between">
               <h3 className="text-[13px] font-semibold text-white">{t("liveView.recent")}</h3>
-              <span className="text-[12px] iv-fig text-white/60">{t("liveView.recentRecord", { wins: sum.wins, losses: sum.games - sum.wins })}</span>
+              <span className="text-[12px] iv-fig text-white/60">
+                {t("liveView.recentSummary", {
+                  wins: sum.wins,
+                  losses: sum.games - sum.wins,
+                  pct: Math.round((sum.wins / sum.games) * 100),
+                  kda: (hist.reduce((s, g) => s + g.kills + g.assists, 0) / Math.max(1, hist.reduce((s, g) => s + g.deaths, 0))).toFixed(1),
+                })}
+              </span>
             </div>
             <ul className="flex gap-1" data-testid="recent-games">
               {hist.map((g) => {

@@ -272,6 +272,7 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank, ra
   const { t } = useTranslation();
   const myTeam = me?.teamId ?? 100;
   const maxDmg = Math.max(1, ...match.participants.map((p) => n(p.totalDamageDealtToChampions)));
+  const avgDmg = match.participants.reduce((s, p) => s + n(p.totalDamageDealtToChampions), 0) / Math.max(1, match.participants.length);
   const minutes = match.durationSec / 60;
   const grid = "grid grid-cols-[minmax(0,2.3fr)_auto_minmax(0,1fr)_64px_minmax(0,1.2fr)_48px_44px] gap-3 items-center";
   return (
@@ -366,10 +367,17 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank, ra
                     </span>
                     <span className="min-w-0">
                       <span className="block text-[12px] iv-fig text-white">{kilo(n(p.totalDamageDealtToChampions))}</span>
-                      <span className="block mt-1 h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                      <span className="relative block mt-1 h-1.5 rounded-full bg-white/[0.07]">
                         <span
                           className={`block h-full rounded-full ${isMe ? "bg-accent" : teamId === myTeam ? "bg-good/70" : "bg-bad/70"}`}
                           style={{ width: `${(n(p.totalDamageDealtToChampions) / maxDmg) * 100}%` }}
+                        />
+                        {/* The game's average damage, the same mark on every row. */}
+                        <span
+                          className="absolute -top-0.5 -bottom-0.5 w-[2px] rounded-full bg-white/80"
+                          style={{ left: `${(avgDmg / maxDmg) * 100}%` }}
+                          title={t("coach.avgDamage", { n: kilo(avgDmg) })}
+                          data-testid="dmg-avg"
                         />
                       </span>
                     </span>
@@ -491,6 +499,18 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
   const minutesTicks = [5, 10, 15, 20, 25, 30, 35, 40, 45].filter((m) => m < frames);
   const strokeFor = (p: MatchParticipant) => (p.teamId === myTeam ? "var(--color-accent-soft)" : "var(--color-bad)");
   const isHot = (p: MatchParticipant) => p.participantId === pinned || p.participantId === laneOpp?.participantId;
+  // Value lines at a round step (5k, 10k, 15k…).
+  const rawStep = max / 3;
+  const pow = 10 ** Math.floor(Math.log10(rawStep));
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * pow >= rawStep) ?? 10) * pow;
+  const yTicks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+  // Each player's champion where their line ends, nudged apart so none overlap.
+  const GAP = 15;
+  const ends = match.participants.map((p) => ({ p, at: y(end(p)) })).sort((a, b) => a.at - b.at);
+  ends.forEach((e, i) => {
+    if (i > 0) e.at = Math.max(e.at, ends[i - 1].at + GAP);
+  });
+  for (let i = ends.length - 1; i >= 0; i--) ends[i].at = Math.min(ends[i].at, H - 7 - (ends.length - 1 - i) * GAP);
 
   return (
     <section className="iv-panel p-3 flex flex-col gap-2 min-w-0" data-testid="over-game" aria-label={t("coach.over.title")}>
@@ -513,11 +533,20 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
       </p>
       <div className="flex gap-3 min-w-0">
         <div className="flex-1 min-w-0">
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={t(`coach.over.metric.${metric}`)}>
+          <div className="flex gap-1">
+          <div className="flex-1 min-w-0">
+          <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto" role="img" aria-label={t(`coach.over.metric.${metric}`)}>
             {minutesTicks.map((m) => (
               <line key={m} x1={x(m)} x2={x(m)} y1={0} y2={H} stroke="rgb(255 255 255 / 0.05)" />
             ))}
-            <text x={2} y={10} fontSize="10" fill="rgb(255 255 255 / 0.4)">{fmt(max)}</text>
+            {yTicks.map((v) => (
+              <g key={v}>
+                <line x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="rgb(255 255 255 / 0.06)" />
+                <text x={2} y={y(v) - 3} fontSize="10" fill="rgb(255 255 255 / 0.4)">
+                  {fmt(v)}
+                </text>
+              </g>
+            ))}
             {match.participants
               .filter((p) => !isHot(p))
               .map((p) => (
@@ -527,7 +556,23 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
               <path key={p.participantId} d={path(series.get(p.participantId) ?? [])} fill="none" stroke={strokeFor(p)} strokeWidth="2.4" strokeLinejoin="round" />
             ))}
           </svg>
-          <div className="relative h-5 mt-1" aria-hidden="true">
+          </div>
+          <div className="relative w-4 shrink-0" aria-hidden="true" data-testid="line-ends">
+            {ends.map(({ p, at }) => {
+              const c = champOf(champs, p.championId);
+              return c ? (
+                <img
+                  key={p.participantId}
+                  src={c.iconUrl}
+                  alt=""
+                  className={`absolute left-0 w-4 h-4 rounded-full -translate-y-1/2 ring-1 ${isHot(p) ? "opacity-100" : "opacity-55"}`}
+                  style={{ top: `${(at / H) * 100}%`, ["--tw-ring-color" as string]: strokeFor(p) }}
+                />
+              ) : null;
+            })}
+          </div>
+          </div>
+          <div className="relative h-5 mt-1 mr-5" aria-hidden="true">
             {monsters.map((ev, i) => {
               const icon = ev.kind === "grubs" ? `${MH}/right_icons_grub.png` : MONSTER_ICON[ev.kind] ? `${MH}/${MONSTER_ICON[ev.kind]}-${ev.teamId === 100 ? "100" : "200"}.png` : null;
               if (!icon) return null;
@@ -544,7 +589,7 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
             })}
           </div>
           <p className="text-[11px] text-white/40 mt-1">{t("coach.over.lead")}</p>
-          <svg viewBox={`0 0 ${W} ${LH}`} className="w-full h-auto" aria-hidden="true">
+          <svg viewBox={`0 0 ${W} ${LH}`} className="block w-[calc(100%-20px)] h-auto" aria-hidden="true">
             <defs>
               <clipPath id={`${uid}-up`}><rect x="0" y="0" width={W} height={LH / 2} /></clipPath>
               <clipPath id={`${uid}-down`}><rect x="0" y={LH / 2} width={W} height={LH / 2} /></clipPath>
@@ -553,8 +598,10 @@ function OverGame({ match, timeline, me, champs }: { match: MatchFull; timeline:
             <path d={leadArea} fill="var(--color-good)" fillOpacity="0.25" clipPath={`url(#${uid}-up)`} />
             <path d={leadArea} fill="var(--color-bad)" fillOpacity="0.25" clipPath={`url(#${uid}-down)`} />
             <path d={leadLine} fill="none" stroke="rgb(255 255 255 / 0.75)" strokeWidth="1.4" />
+            <text x={2} y={9} fontSize="9" fill="rgb(255 255 255 / 0.4)">+{fmt(lmax)}</text>
+            <text x={2} y={LH - 2} fontSize="9" fill="rgb(255 255 255 / 0.4)">−{fmt(lmax)}</text>
           </svg>
-          <div className="relative h-4 text-[10px] text-white/40" aria-hidden="true">
+          <div className="relative h-4 mr-5 text-[10px] text-white/40" aria-hidden="true">
             {minutesTicks.map((m) => (
               <span key={m} className="absolute -translate-x-1/2" style={{ left: `${(m / (frames - 1)) * 100}%` }}>
                 {m}:00

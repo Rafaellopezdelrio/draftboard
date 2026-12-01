@@ -3,16 +3,16 @@
 // Riot has no LP history), champions, the stored games grouped by day, and
 // the players you queue with (match-v5, official API).
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { lcuPreviousSeason, type LcuSeasonEnd } from "../services/lcuPersonalData";
 import { cachedMatch, loadMatches } from "../services/matchCache";
-import { gameTags, killShare, lpChanges, scoreAll } from "../engine/matchDetail";
+import { gameTags, killShare, lpChanges, scoreAll, type PlayerScore } from "../engine/matchDetail";
 import { bracketForTier } from "../engine/rankBenchmarks";
 import { perfTargets } from "../engine/perfScore";
-import { ItemSlots, RuneImgs, SpellImg } from "./coach/PostGameParts";
+import { ItemSlots, RuneImgs, Scoreboard, SpellImg, type HeroRank } from "./coach/PostGameParts";
 import { ScoreRing } from "./ui/ScoreRing";
 import { GlowEmblem } from "./ui/GlowEmblem";
 import { SplashFade } from "./ui/SplashFade";
@@ -28,6 +28,7 @@ import {
   summaryOf,
   type ChampionMasteryDto,
   type LeagueEntryDto,
+  type MatchFull,
   type Region,
 } from "../services/riotApi";
 import { getCurrentSummoner } from "../services/lcuService";
@@ -39,8 +40,9 @@ import { Ring, Sparkline, byQueue, champLines, kdaTone, perfStats, type PerfStat
 import { queueLabel } from "../data/queueNames";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
+import { loadMyAccounts, rememberAccount, type MyAccount } from "../services/myAccounts";
 import { Tabs } from "./ui/Tabs";
-import { Check, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react";
+import { Check, ChevronDown, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react";
 
 interface Props {
   db: ChampionDb;
@@ -51,7 +53,7 @@ interface Props {
   /** Another player (e.g. from the live game): their games come from Riot
    *  and stay in memory, and what only exists for the user (LP history,
    *  last season, friends) is left out. */
-  player?: { puuid: string; name: string; tag: string };
+  player?: { puuid: string; name: string; tag: string; region?: Region };
   onClose: () => void;
 }
 
@@ -99,11 +101,34 @@ export const profileIconUrl = (id: number) =>
   `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/profile-icons/${id}.jpg`;
 
 const kdaRatio = (k: number, d: number, a: number) => (k + a) / Math.max(1, d);
+
+// Every player's score in a game, worked out once per game kept in memory.
+const scoreMemo = new WeakMap<MatchFull, { tier: string | null; scores: Map<string, PlayerScore> }>();
+function scoresOf(full: MatchFull, tier: string | null): Map<string, PlayerScore> {
+  const hit = scoreMemo.get(full);
+  if (hit && hit.tier === tier) return hit.scores;
+  const scores = scoreAll(full, tier);
+  scoreMemo.set(full, { tier, scores });
+  return scores;
+}
+/** The profile owner's score in a game, when its details are kept. */
+function scoreIn(account: Account | null, m: MatchRow, tier: string | null): PlayerScore | null {
+  const full = account ? cachedMatch(account, m.matchId) : null;
+  return (full && account && scoresOf(full, tier).get(account.puuid)) || null;
+}
+const NONE = new Set<string>();
+const NO_RANKS = new Map<string, HeroRank>();
+const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
 const pct = (w: number, g: number) => (g > 0 ? Math.round((w / g) * 100) : 0);
 
-export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose }: Props) {
+export function ProfileView({ db, rank, masteries: ownMasteries, player: playerProp, onClose }: Props) {
   const { t, i18n } = useTranslation();
   useEscape(onClose);
+  // The user's other accounts on this PC (the Accounts switcher): viewing one
+  // shows it like another player's profile.
+  const [accounts, setAccounts] = useState<MyAccount[]>(() => loadMyAccounts());
+  const [viewing, setViewing] = useState<MyAccount | null>(null);
+  const player = playerProp ?? viewing ?? undefined;
   const [matches, setMatches] = useState<MatchRow[] | null>(null);
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [ident, setIdent] = useState<{ name: string; tag: string; level: number | null; icon: number | null } | null>(null);
@@ -142,7 +167,9 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
     setFriends(null);
     if (player) {
       void (async () => {
-        const c = await loadSettings().catch(() => null);
+        const saved = await loadSettings().catch(() => null);
+        // Another of the user's accounts may be on another server.
+        const c = saved && player.region ? { ...saved, region: player.region } : saved;
         if (stale) return;
         setCfg(c);
         let rows: MatchRow[] = [];
@@ -213,7 +240,10 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
           }
         }
       }
-      setIdent({ name: lcu?.gameName || c?.riotIdName || "", tag: lcu?.tagLine || c?.riotIdTag || "", level, icon });
+      const name = lcu?.gameName || c?.riotIdName || "";
+      const tag = lcu?.tagLine || c?.riotIdTag || "";
+      setIdent({ name, tag, level, icon });
+      if (c?.puuid && name) setAccounts(rememberAccount({ puuid: c.puuid, name, tag, region: c.region }));
       setLoading(false);
     })();
     return () => {
@@ -276,6 +306,9 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
     : rank && rank !== "unranked"
       ? rank
       : null;
+  /** Average score on a champion, from its games whose details are kept. */
+  const champScore = (id: number) =>
+    mean(all.filter((m) => m.championId === id).map((m) => scoreIn(account, m, solo?.tier ?? null)?.score).filter((v): v is number => v != null));
   /** Tier colour (hex) for the emblem's light and the card's glow. */
   const soloColor = solo ? TIER_COLOR[solo.tier.toUpperCase()] : undefined;
 
@@ -318,6 +351,27 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
             <User className="w-5 h-5 text-accent-soft" />
             <h2 className="text-[20px] font-semibold text-white">{t("profile.title")}</h2>
           </div>
+          <div className="flex items-center gap-2">
+          {!playerProp && accounts.length > 1 && (
+            <select
+              aria-label={t("profile.accounts")}
+              title={t("profile.accounts")}
+              value={viewing?.puuid ?? cfg?.puuid ?? ""}
+              onChange={(e) => {
+                const a = accounts.find((x) => x.puuid === e.target.value) ?? null;
+                setViewing(a && a.puuid !== cfg?.puuid ? a : null);
+                setTab("games");
+              }}
+              className="bg-bg text-white text-xs px-2 py-1.5 rounded border border-border-subtle"
+              data-testid="profile-accounts"
+            >
+              {accounts.map((a) => (
+                <option key={a.puuid} value={a.puuid}>
+                  {a.name}#{a.tag}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             onClick={() => setTick((n) => n + 1)}
@@ -327,6 +381,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
             <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
             {t("profile.update")}
           </button>
+          </div>
         </div>
 
         {/* Hero: who you are and your rank, over your most played champion. */}
@@ -458,7 +513,10 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
                           {ch && <img src={ch.iconUrl} alt="" className="w-9 h-9 rounded-full shrink-0" />}
                           <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold text-white truncate">{ch?.name ?? "—"}</p>
-                            <p className="text-[11px] text-white/45 iv-fig">{t("simpleHome.champGames", { count: c.games, kda: c.kda.toFixed(2) })}</p>
+                            <p className="text-[11px] text-white/45 iv-fig">
+                              {t("simpleHome.champGames", { count: c.games, kda: c.kda.toFixed(2) })}
+                              {champScore(c.championId) != null && <> · {t("profile.scoreShort", { n: champScore(c.championId) })}</>}
+                            </p>
                           </div>
                           <div className="text-right">
                             <p className={`text-[13px] iv-fig ${pct(c.wins, c.games) >= 50 ? "text-good" : "text-bad"}`}>{pct(c.wins, c.games)}%</p>
@@ -533,6 +591,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose
                 tier={solo?.tier ?? null}
                 patch={db.patch}
                 lpByMatch={lpByMatch}
+                champs={db.champions}
               />
             ) : tab === "champions" ? (
               <ChampionsTab rows={top} total={all} champById={champById} hours={hours} />
@@ -669,7 +728,9 @@ function GamesTab({
   tier,
   patch,
   lpByMatch,
+  champs,
 }: {
+  champs: ChampionDb["champions"];
   matches: MatchRow[];
   /** The games after the queue, role and champion filters, in the chosen order. */
   shown: MatchRow[];
@@ -690,8 +751,12 @@ function GamesTab({
   const recent = shown.slice(0, PERF_GAMES);
   const recentWins = recent.filter((m) => m.win).length;
   const perf = perfStats(recent);
+  const role = filters.role !== "all" ? filters.role : mainRole(recent);
+  // Our score of the recent games whose details are kept: the average and the best.
+  const recentScores = recent.map((m) => scoreIn(account, m, tier)?.score).filter((s): s is number => s != null);
+  const avgScore = mean(recentScores);
   // The average player of the rank in this role: the target for each number.
-  const targets = perfTargets(bracketForTier(tier), filters.role !== "all" ? filters.role : mainRole(recent));
+  const targets = perfTargets(bracketForTier(tier), role);
   const targetOf = (key: PerfStat["key"]) =>
     key === "csMin" ? (targets?.csMin ?? null) : key === "visionMin" ? (targets?.visionMin ?? null) : key === "kda" ? (targets?.kda ?? null) : null;
   const wins = shown.filter((m) => m.win).length;
@@ -710,9 +775,15 @@ function GamesTab({
         ? t("profile.yesterday")
         : new Date(day).toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" });
   const page = shown.slice(0, shownRows);
+  const pageAvgScore = mean(page.map((m) => scoreIn(account, m, tier)?.score).filter((s): s is number => s != null));
   // By day when newest first; one plain list when sorted by a number.
   const groups = filters.sort === "recent" ? dayGroups(page) : [{ day: 0, games: page, wins: page.filter((m) => m.win).length }];
   const champOptions = champLines(byQueue(matches, queue), 200);
+  /** LP won or lost over a day's ranked games, when the app kept the points. */
+  const dayLp = (games: MatchRow[]) => {
+    const lp = games.map((m) => lpByMatch.get(m.matchId)).filter((v): v is number => v != null);
+    return lp.length ? lp.reduce((s, v) => s + v, 0) : null;
+  };
   const filtered = filters.role !== "all" || filters.champ !== 0;
 
   return (
@@ -720,14 +791,24 @@ function GamesTab({
       {recent.length > 0 && (
         <section className="iv-panel p-4 flex items-center gap-6 flex-wrap" aria-label={t("profile.perfTitle")} data-testid="profile-perf">
           <div className="flex items-center gap-3">
-            <Ring value={recentWins} max={recent.length} label={`${pct(recentWins, recent.length)}%`} tone="var(--color-good)" size={60} />
+            {avgScore != null ? (
+              <ScoreRing score={avgScore} size={60} help={t("profile.avgScoreHelp", { count: recentScores.length })} />
+            ) : (
+              <Ring value={recentWins} max={recent.length} label={`${pct(recentWins, recent.length)}%`} tone="var(--color-good)" size={60} />
+            )}
             <div>
               <p className="text-[14px] font-semibold text-white">{t("profile.perfTitle")}</p>
               <p className="text-[12px] text-white/45">{t("profile.perfLast", { count: recent.length })}</p>
               <p className="text-[13px] iv-fig">
                 <span className="text-good">{t("profile.winsShort", { n: recentWins })}</span>{" "}
                 <span className="text-bad">{t("profile.lossesShort", { n: recent.length - recentWins })}</span>
+                <span className="text-white/55"> · {pct(recentWins, recent.length)}%</span>
               </p>
+              {avgScore != null && (
+                <p className="text-[11px] text-white/45 iv-fig" data-testid="profile-peak-score">
+                  {t("profile.peakScore", { n: Math.max(...recentScores) })}
+                </p>
+              )}
             </div>
           </div>
           <ul className="flex gap-5 flex-wrap">
@@ -752,6 +833,14 @@ function GamesTab({
               );
             })}
           </ul>
+          {tier && (
+            <p className="ml-auto self-start text-[11px] text-white/45">
+              {t(role ? "simpleHome.vsRankRole" : "simpleHome.vsRank", {
+                rank: t(`simpleHome.tiers.${tier.toUpperCase()}`, { defaultValue: tier }),
+                role: role ? t(`coach.roles.${role}`) : "",
+              })}
+            </p>
+          )}
         </section>
       )}
 
@@ -763,6 +852,7 @@ function GamesTab({
           <span className="text-bad">{t("profile.lossesShort", { n: shown.length - wins })}</span> {pct(wins, shown.length)}% ·{" "}
           {t("profile.kdaValue", { n: kdaRatio(k, d, a).toFixed(2) })}
           {csMin != null && <> · {t("profile.csMin", { n: csMin.toFixed(1) })}</>}
+          {pageAvgScore != null && <> · {t("profile.avgScore", { n: pageAvgScore })}</>}
         </p>
         <ol className="ml-auto flex gap-0.5" aria-hidden="true">
           {shown.slice(0, 15).map((m) => (
@@ -821,7 +911,14 @@ function GamesTab({
             {g.day > 0 && (
               <div className="flex items-center justify-between text-[12px] pt-1">
                 <span className="font-semibold text-white/70 first-letter:uppercase">{dayName(g.day)}</span>
-                <span className="text-white/45 iv-fig">{t("profile.record", { wins: g.wins, losses: g.games.length - g.wins })}</span>
+                <span className="text-white/45 iv-fig">
+                  {t("profile.record", { wins: g.wins, losses: g.games.length - g.wins })}
+                  {dayLp(g.games) != null && (
+                    <span className={`ml-1.5 ${dayLp(g.games)! >= 0 ? "text-good" : "text-bad"}`}>
+                      {t("simpleHome.lp", { lp: `${dayLp(g.games)! >= 0 ? "+" : "−"}${Math.abs(dayLp(g.games)!)}` })}
+                    </span>
+                  )}
+                </span>
               </div>
             )}
             <ul className="flex flex-col gap-1.5">
@@ -834,6 +931,7 @@ function GamesTab({
                   patch={patch}
                   lpChange={lpByMatch.get(m.matchId) ?? null}
                   champById={champById}
+                  champs={champs}
                   ago={ago}
                 />
               ))}
@@ -852,8 +950,9 @@ function GamesTab({
 
 /** One game: what the stored summary has, plus items, spells, runes, kill
  *  participation, damage, labels and our score when the details are kept. */
-function GameRow({ m, account, tier, patch, lpChange, champById, ago }: {
+function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: {
   m: MatchRow;
+  champs: ChampionDb["champions"];
   account: Account | null;
   tier: string | null;
   patch: string;
@@ -862,9 +961,10 @@ function GameRow({ m, account, tier, patch, lpChange, champById, ago }: {
   ago: (ms: number) => string;
 }) {
   const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
   const full = account ? cachedMatch(account, m.matchId) : null;
   const me = (account && full?.participants.find((p) => p.puuid === account.puuid)) || null;
-  const scores = useMemo(() => (full && me ? scoreAll(full, tier) : null), [full, me, tier]);
+  const scores = full && me ? scoresOf(full, tier) : null;
   const mine = me ? scores?.get(me.puuid) : undefined;
   // The ring already says MVP.
   const tags = full && me && scores ? gameTags(full, me, scores).filter((x) => x !== "mvp") : [];
@@ -876,14 +976,20 @@ function GameRow({ m, account, tier, patch, lpChange, champById, ago }: {
   const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
   const thousands = (n: number) => `${(n / 1000).toLocaleString(i18n.language, { maximumFractionDigits: 1 })}k`;
   return (
+    <>
     <li
-      className="relative grid grid-cols-[92px_minmax(0,1fr)_minmax(0,1fr)_150px_minmax(0,0.9fr)_56px_48px] items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
+      className="relative grid grid-cols-[92px_minmax(0,1fr)_minmax(0,1fr)_150px_minmax(0,0.9fr)_56px_48px_16px] items-center gap-3 rounded-lg pl-4 pr-3 py-2 overflow-hidden"
       style={{ background: `linear-gradient(90deg, rgb(${tone} / 0.14), rgb(${tone} / 0) 50%), var(--surface-1)` }}
       data-testid="profile-game"
     >
       <span className={`absolute left-0 inset-y-0 w-[3px] ${m.win ? "bg-good" : "bg-bad"}`} aria-hidden="true" />
       <span className="flex items-center gap-1">
-        {ch ? <img src={ch.iconUrl} alt={ch.name} className="w-10 h-10 rounded-lg" /> : <span className="w-10 h-10" />}
+        <span className="relative shrink-0">
+          {ch ? <img src={ch.iconUrl} alt={ch.name} className="w-10 h-10 rounded-lg" /> : <span className="block w-10 h-10" />}
+          {me?.champLevel != null && (
+            <span className="absolute -left-1 -bottom-1 text-[9px] iv-fig px-1 rounded bg-black/80 text-white/80">{me.champLevel}</span>
+          )}
+        </span>
         {me && (
           <>
             <span className="flex flex-col gap-0.5">
@@ -947,7 +1053,27 @@ function GameRow({ m, account, tier, patch, lpChange, champById, ago }: {
       ) : (
         <Ring value={ratio} max={5} label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)} tone={kdaTone(ratio)} size={42} />
       )}
+      {full && me ? (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={t(open ? "profile.hideGame" : "profile.showGame")}
+          className="text-white/40 hover:text-white"
+        >
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      ) : (
+        <span />
+      )}
     </li>
+    {/* The whole game: both teams, as on the post-game page. */}
+    {open && full && me && (
+      <li data-testid="profile-game-detail">
+        <Scoreboard match={full} me={me} champs={champs} patch={patch} scores={scores ?? new Map()} friends={NONE} rank={null} ranks={NO_RANKS} />
+      </li>
+    )}
+    </>
   );
 }
 

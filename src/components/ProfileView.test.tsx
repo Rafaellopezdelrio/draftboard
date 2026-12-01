@@ -210,7 +210,20 @@ describe("ProfileView", () => {
     recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 20 }, end - 10 * 60_000);
     recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 41 }, end + 5 * 60_000);
     render(<ProfileView {...props} />);
-    expect(await screen.findByText("+21 LP")).toBeInTheDocument();
+    // once on the game, once on its day header
+    expect(await screen.findAllByText("+21 LP")).toHaveLength(2);
+    expect(within(screen.getByTestId("profile-game")).getByText("+21 LP")).toBeInTheDocument();
+  });
+
+  it("lists the accounts used on this PC and switches between them", async () => {
+    localStorage.setItem(
+      "draftboard:my-accounts",
+      JSON.stringify([{ puuid: "smurf", name: "Smurfy", tag: "EUW", region: "euw1" }]),
+    );
+    render(<ProfileView {...props} />);
+    const pick = await screen.findByRole("combobox", { name: "Cuentas" });
+    expect(within(pick).getByText("Smurfy#EUW")).toBeInTheDocument();
+    expect(within(pick).getByText("Rafa#EUW")).toBeInTheDocument();
   });
 
   it("last season's rank from the client, with its peak", async () => {
