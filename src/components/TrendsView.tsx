@@ -292,11 +292,11 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
       onClick={onClose}
     >
       <div
-        className="animate-fade-in iv-panel p-4 w-[680px] max-h-[calc(100vh-40px)] flex flex-col"
+        className="animate-fade-in iv-panel p-4 w-[1040px] max-w-full max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-[20px] font-semibold text-white">{t("trends.title")}</h2>
+          <h2 className="text-[22px] font-semibold text-white tracking-tight">{t("trends.title")}</h2>
           <span className="text-xs text-white/40">
             {t("trends.matchCount", { count: filtered.length })}
           </span>

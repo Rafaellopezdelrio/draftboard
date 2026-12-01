@@ -160,13 +160,13 @@ export function LessonPlanView({ db, onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel w-[680px] max-h-[calc(100vh-40px)] flex flex-col"
+        className="animate-fade-in iv-panel w-[880px] max-w-full max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 pt-5 pb-2 border-b border-border-subtle">
           <div className="flex items-center gap-2 mb-3">
             <Calendar className="w-5 h-5 text-accent" />
-            <h2 id={LESSONPLAN_TITLE_ID} className="text-xl font-bold gold-text">{t("lessonPlan.title")}</h2>
+            <h2 id={LESSONPLAN_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight">{t("lessonPlan.title")}</h2>
           </div>
           <Tabs<Tab>
             tabs={[

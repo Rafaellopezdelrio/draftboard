@@ -230,7 +230,7 @@ export function AiChatView({ db, onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel w-[680px] h-[80vh] flex flex-col"
+        className="animate-fade-in iv-panel w-[880px] max-w-full h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-4 border-b border-border-subtle">
@@ -239,7 +239,7 @@ export function AiChatView({ db, onClose }: Props) {
               <Bot className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 id={AI_CHAT_TITLE_ID} className="text-lg font-bold text-white leading-tight">
+              <h2 id={AI_CHAT_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight leading-tight">
                 AI Coach
               </h2>
               <p className="text-[10px] uppercase tracking-widest text-accent/70">

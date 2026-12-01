@@ -269,10 +269,10 @@ export function DataPrivacyView({ onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-4 w-[560px] max-h-[calc(100vh-40px)] overflow-y-auto"
+        className="animate-fade-in iv-panel p-4 w-[760px] max-w-full max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id={DATAPRIVACY_TITLE_ID} className="text-[20px] font-semibold text-white mb-3">
+        <h2 id={DATAPRIVACY_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight mb-3">
           🔐 {t("dataPrivacy.title")}
         </h2>
 

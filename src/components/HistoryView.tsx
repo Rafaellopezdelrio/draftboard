@@ -138,13 +138,13 @@ export function HistoryView({ db, onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel w-[820px] max-h-[calc(100vh-40px)] flex flex-col"
+        className="animate-fade-in iv-panel w-[1080px] max-w-full max-h-[calc(100vh-40px)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-5 pt-5 pb-2 border-b border-border-subtle">
           <div className="flex items-center justify-between mb-3">
-            <h2 id={TITLE_ID} className="text-xl font-bold gold-text">{t("history.title")}</h2>
+            <h2 id={TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight">{t("history.title")}</h2>
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
               <input

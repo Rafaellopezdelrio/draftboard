@@ -302,7 +302,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel w-[720px] max-h-[calc(100vh-40px)] flex flex-col overflow-hidden"
+        className="animate-fade-in iv-panel w-[1040px] max-w-full max-h-[calc(100vh-40px)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -310,7 +310,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-accent" />
-              <h2 id={SUMMONER_TITLE_ID} className="text-xl font-bold gold-text">
+              <h2 id={SUMMONER_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight">
                 {t("summonerLookup.title")}
               </h2>
             </div>

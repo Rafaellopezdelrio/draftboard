@@ -290,6 +290,44 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Older screens still use the first theme's utilities (flat card colour,
+ * 1px outline on four sides, bordered inputs). Give them the same finish
+ * as the recipes above so every screen reads as one app:
+ * - a box with a full outline becomes a lit sheet (no 4-side outline);
+ * - flat card / raised fills get the sheen;
+ * - bordered text fields and selects look like .iv-btn.
+ * One-side dividers (border-b, border-t…) are left as they are. */
+.border.border-border-subtle,
+.ring-1.ring-border-subtle {
+  border-color: transparent;
+  --tw-ring-color: transparent;
+  box-shadow: var(--lit);
+}
+.bg-bg-card { background: var(--sheen), var(--surface-2); }
+.bg-bg-elev { background: var(--sheen), var(--surface-1); }
+.bg-bg-hover,
+.hover\:bg-bg-hover:hover,
+.hover\:bg-bg-card:hover { background: var(--btn-hover); }
+:is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea):is(.border-border-subtle, .ring-border-subtle) {
+  background: var(--btn);
+  box-shadow: var(--btn-shadow);
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-1);
+}
+:is(select, input, textarea):is(.border-border-subtle, .ring-border-subtle):focus {
+  box-shadow: var(--btn-shadow), 0 0 0 1px var(--color-accent);
+}
+select option { background: var(--solid-2); color: var(--text-1); }
+/* Old primary buttons (flat accent fill) get the .iv-primary finish. */
+button.bg-accent.text-white,
+a.bg-accent.text-white {
+  background: var(--primary);
+  box-shadow: var(--primary-shadow);
+}
+button.bg-accent.text-white:not(:disabled):hover,
+a.bg-accent.text-white:hover { background: var(--primary-hover); }
+
 /* Full-screen views open as pages beside the left navigation: the
  * backdrop is the page itself, the sidebar stays visible. */
 .iv-page {

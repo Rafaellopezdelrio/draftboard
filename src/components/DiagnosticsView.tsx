@@ -293,11 +293,11 @@ export function DiagnosticsView({ onClose }: Props) {
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-4 w-[560px] max-h-[calc(100vh-40px)] overflow-y-auto"
+        className="animate-fade-in iv-panel p-4 w-[760px] max-w-full max-h-[calc(100vh-40px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
-          <h2 id={DIAG_TITLE_ID} className="text-[20px] font-semibold text-white">{t("diagnostics.title")}</h2>
+          <h2 id={DIAG_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight">{t("diagnostics.title")}</h2>
           <div className="flex gap-2">
             <button
               onClick={copyReport}

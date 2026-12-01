@@ -56,12 +56,8 @@ export function FeedbackModal({ contextTag, prefill, onClose }: Props) {
     }
   };
 
-  const kindBtn = (k: "suggestion" | "bug") =>
-    `flex-1 px-3 py-1.5 rounded text-sm border transition ${
-      kind === k
-        ? "bg-accent/15 border-accent text-accent"
-        : "bg-bg-elev border-border-subtle text-white/70 hover:text-white"
-    }`;
+  const kindBtn =
+    "iv-seg-key flex-1 h-8 text-[13px]";
 
   return (
     <div
@@ -89,11 +85,11 @@ export function FeedbackModal({ contextTag, prefill, onClose }: Props) {
           </button>
         </header>
 
-        <div className="flex gap-2" role="radiogroup" aria-label={t("feedback.kindLabel")}>
-          <button type="button" role="radio" aria-checked={kind === "suggestion"} onClick={() => setKind("suggestion")} className={kindBtn("suggestion")}>
+        <div className="iv-seg w-full" role="radiogroup" aria-label={t("feedback.kindLabel")}>
+          <button type="button" role="radio" aria-checked={kind === "suggestion"} aria-pressed={kind === "suggestion"} onClick={() => setKind("suggestion")} className={kindBtn}>
             {t("feedback.kindSuggestion")}
           </button>
-          <button type="button" role="radio" aria-checked={kind === "bug"} onClick={() => setKind("bug")} className={kindBtn("bug")}>
+          <button type="button" role="radio" aria-checked={kind === "bug"} aria-pressed={kind === "bug"} onClick={() => setKind("bug")} className={kindBtn}>
             {t("feedback.kindBug")}
           </button>
         </div>
