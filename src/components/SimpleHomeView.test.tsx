@@ -125,6 +125,7 @@ describe("perfStats / champLines / byQueue", () => {
     expect(byQueue(ms, "aram")).toHaveLength(1);
     expect(byQueue(ms, "solo")).toHaveLength(3);
     expect(byQueue(ms, "all")).toHaveLength(4);
+    expect(byQueue([...ms, match({ queueId: 710 })], "fives").map((m) => m.queueId)).toEqual([710]);
   });
 });
 

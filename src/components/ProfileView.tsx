@@ -73,7 +73,7 @@ const OTHER_GAMES = 20;
 /** Games whose full details (items, runes, score) are asked to Riot when the
  *  games tab shows them; the rest show what is kept on this PC. */
 const DETAIL_GAMES = 20;
-const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "normal", "aram"];
+const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "fives", "normal", "aram"];
 const ROLE_FILTERS = ["all", "TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 const SORTS = ["recent", "kda", "csMin"] as const;
 type Account = { region: Region; puuid: string };

@@ -97,11 +97,12 @@ const DOT: Record<Insight["severity"], string> = {
 };
 
 
-export type QueueFilter = "all" | "solo" | "flex" | "normal" | "aram";
+export type QueueFilter = "all" | "solo" | "flex" | "fives" | "normal" | "aram";
 const QUEUE_FILTERS: QueueFilter[] = ["all", "solo", "flex", "normal", "aram"];
 const QUEUE_IDS: Record<Exclude<QueueFilter, "all">, number[]> = {
   solo: [420],
   flex: [440],
+  fives: [710],
   normal: [400, 430, 480, 490],
   aram: [450],
 };
