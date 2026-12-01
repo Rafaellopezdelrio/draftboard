@@ -17,6 +17,9 @@ import {
 import { loadSettings } from "../services/settingsRepo";
 import { resolveAccount } from "../services/accountResolve";
 import { scoutLivePlayer, liveTags, type LivePlayerInfo, type LiveTag } from "../services/liveScout";
+import { opggProfileUrl, recentGamesOf, standOuts, summarizeHistory, type RecentGame } from "../services/livePlayerHistory";
+import { runeStyleIconUrl } from "../engine/matchDetail";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { liveChampionKey, type LiveGamePlayer } from "../services/liveClient";
 import { getItemMeta, loadItemMeta, subscribeToItemMeta } from "../services/itemMeta";
@@ -24,8 +27,8 @@ import { SUMMONER_SPELL_META } from "../services/opggBuilds";
 import { queueLabel } from "../data/queueNames";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
-import { summonerSpellName } from "./build/icons";
-import { Radio, Clock, RefreshCw, X } from "lucide-react";
+import { PerkIcon, summonerSpellName } from "./build/icons";
+import { Radio, Clock, RefreshCw, X, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Props {
   db: ChampionDb;
@@ -161,6 +164,14 @@ export function LiveGameView({ db, onClose }: Props) {
   const team200 = game?.participants.filter((p) => p.teamId === 200) ?? [];
   const elapsedMin = game ? Math.max(0, Math.floor(game.gameLength / 60)) : 0;
   const sel = game?.participants.find((p) => p.puuid === selected) ?? null;
+  // Card order for the arrows: blue team, then red.
+  const order = [...team100, ...team200].filter((p) => p.puuid);
+  const step = (by: number) => {
+    const i = order.findIndex((p) => p.puuid === selected);
+    if (i >= 0 && order.length) setSelected(order[(i + by + order.length) % order.length].puuid);
+  };
+  const queueId = game?.gameQueueConfigId;
+  const historyQueue = queueId === 420 || queueId === 440 ? queueId : undefined;
 
   const team = (players: CurrentGameParticipant[], side: 100 | 200) => {
     const mine = players.some((p) => p.puuid === cfg?.puuid);
@@ -269,6 +280,7 @@ export function LiveGameView({ db, onClose }: Props) {
 
       {sel && (
         <PlayerDrawer
+          key={sel.puuid}
           p={sel}
           champ={champById(sel.championId)}
           info={info[sel.puuid]}
@@ -276,6 +288,12 @@ export function LiveGameView({ db, onClose }: Props) {
           gap={showLive ? laneGap(sel) : null}
           patch={db.patch}
           champById={champById}
+          cfg={cfg}
+          queue={historyQueue}
+          gameTime={live.snapshot?.gameData.gameTime ?? game?.gameLength ?? 0}
+          isMe={sel.puuid === cfg?.puuid}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
           onClose={() => setSelected(null)}
         />
       )}
@@ -416,7 +434,9 @@ function PlayerRow({ p, champ, info, isMe, live, gap, patch, grid, selected, onS
   );
 }
 
-function PlayerDrawer({ p, champ, info, live, gap, patch, champById, onClose }: {
+const MOST_COLORS = ["var(--color-accent-soft)", "var(--color-good)", "var(--color-meh)", "var(--color-bad)"];
+
+function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue, gameTime, isMe, onPrev, onNext, onClose }: {
   p: CurrentGameParticipant;
   champ: Champ | null;
   info: LivePlayerInfo | null | undefined;
@@ -424,6 +444,13 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, onClose }: 
   gap: number | null;
   patch: string;
   champById: (id: number) => Champ | null;
+  cfg: RiotConfig | null;
+  /** Queue of this game when ranked (their recent games of that queue); else all queues. */
+  queue: number | undefined;
+  gameTime: number;
+  isMe: boolean;
+  onPrev: () => void;
+  onNext: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -431,121 +458,283 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, onClose }: 
   const r = info?.rank;
   const tier = r?.tier.toUpperCase() ?? "";
   const emblem = r ? rankEmblemUrl(tier) : null;
-  const games = r ? r.wins + r.losses : 0;
   const tags = info ? liveTags(info) : [];
+  const canRead = !!cfg && !!p.puuid && !p.bot;
+  // undefined = reading; the parent keys this card by player, so it starts fresh.
+  const [hist, setHist] = useState<RecentGame[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!cfg || !p.puuid || p.bot) return;
+    let alive = true;
+    void recentGamesOf(cfg, p.puuid, queue).then((g) => {
+      if (alive) setHist(g);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [cfg, p.puuid, p.bot, queue]);
+  const sum = hist ? summarizeHistory(hist, p.championId) : null;
+  const notes = sum ? standOuts(sum) : [];
+  const shownTags = notes.some((n) => n.key === "winStreak") ? tags.filter((tg) => tg !== "streak") : tags;
+  const profile = cfg ? opggProfileUrl(cfg.region, p.riotId) : null;
+  const champName = champ?.name ?? `#${p.championId}`;
+  const minutes = gameTime / 60;
+  const keystone = p.perks?.perkIds?.[0];
+  const subStyle = p.perks ? runeStyleIconUrl(p.perks.perkSubStyle) : null;
+  const most = sum ? sum.mostPlayed.slice(0, 4) : [];
+  const others = sum ? sum.games - most.reduce((s, c) => s + c.games, 0) : 0;
+
   return (
     <aside
-      className="fixed right-4 top-4 bottom-4 w-[340px] max-w-[calc(100vw-32px)] z-50 iv-float p-4 flex flex-col gap-4 overflow-y-auto animate-fade-in"
+      className="fixed right-4 top-4 bottom-4 w-[380px] max-w-[calc(100vw-32px)] z-50 iv-float flex flex-col overflow-y-auto animate-fade-in"
       onClick={(e) => e.stopPropagation()}
       aria-label={t("liveView.drawer", { name })}
       data-testid="live-player-drawer"
     >
-      <div className="flex items-start gap-3">
-        {champ && <img src={champ.iconUrl} alt="" className="w-14 h-14 rounded-lg shrink-0" />}
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-semibold text-white truncate">
-            {name}
-            {tag && <span className="text-white/35 font-normal">#{tag}</span>}
-          </p>
-          <p className="text-[12px] text-white/50">{champ?.name ?? `#${p.championId}`}</p>
+      <header
+        className="relative h-[150px] shrink-0 bg-cover bg-white/[0.03]"
+        style={champ ? { backgroundImage: `url(${champ.splashUrl})`, backgroundPosition: "center 20%" } : undefined}
+      >
+        <div
+          className="absolute inset-0"
+          style={{ background: "linear-gradient(to top, rgb(12 12 18 / 0.97), rgb(12 12 18 / 0.45) 55%, rgb(12 12 18 / 0.15))" }}
+          aria-hidden="true"
+        />
+        <div className="absolute top-2 right-2 flex gap-1">
+          <button type="button" onClick={onPrev} className="iv-btn p-1.5" aria-label={t("liveView.prev")}>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button type="button" onClick={onNext} className="iv-btn p-1.5" aria-label={t("liveView.next")}>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <button type="button" onClick={onClose} className="iv-btn p-1.5" aria-label={t("liveView.close")}>
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button type="button" onClick={onClose} className="iv-btn p-1.5" aria-label={t("liveView.close")}>
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      <section className="iv-panel p-3 flex items-center gap-3">
-        {emblem && <img src={emblem} alt="" className="rank-emblem w-14 h-14 shrink-0" />}
-        <div className="min-w-0">
-          {info === undefined ? (
-            <p className="text-sm text-white/40">…</p>
-          ) : !info ? (
-            <p className="text-sm text-white/55">{t("liveView.noData")}</p>
-          ) : r ? (
-            <>
-              <p className="text-[18px] font-bold" style={{ color: TIER_COLOR[tier] }}>
-                {t(`simpleHome.tiers.${tier}`, { defaultValue: r.tier })}
-                {!NO_DIVISION.has(tier) && ` ${r.division}`}
-                <span className="ml-2 text-[13px] text-white/70 iv-fig">{t("simpleHome.lp", { lp: r.lp })}</span>
-              </p>
-              <p className="text-[12px] text-white/55 iv-fig">
-                {t("simpleHome.seasonRecord", { wins: r.wins, losses: r.losses })} ·{" "}
-                {games > 0 ? Math.round((r.wins / games) * 100) : 0}%
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-white/55">{t("liveView.unranked")}</p>
+        <div className="absolute left-4 right-4 bottom-3 flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[18px] font-bold text-white truncate">
+              {name}
+              {tag && <span className="text-[14px] font-medium text-white/45">#{tag}</span>}
+              {isMe && <span className="ml-2 text-[11px] font-semibold text-accent-soft">{t("liveView.you")}</span>}
+            </p>
+            <p className="mt-0.5 text-[12px] text-white/70 flex items-center gap-1.5 flex-wrap">
+              <span>{champName}</span>
+              <span className="text-white/25" aria-hidden="true">|</span>
+              {info === undefined ? (
+                <span className="text-white/40">…</span>
+              ) : r ? (
+                <span className="inline-flex items-center gap-1 iv-fig">
+                  {emblem && <img src={emblem} alt="" className="rank-emblem w-4 h-4" />}
+                  <span className="font-semibold" style={{ color: TIER_COLOR[tier] }}>
+                    {t(`simpleHome.tiers.${tier}`, { defaultValue: r.tier })}
+                    {!NO_DIVISION.has(tier) && ` ${r.division}`}
+                  </span>
+                  {t("simpleHome.lp", { lp: r.lp })} · {t("liveView.recentRecord", { wins: r.wins, losses: r.losses })}
+                </span>
+              ) : (
+                <span>{info ? t("liveView.unranked") : t("liveView.noData")}</span>
+              )}
+            </p>
+          </div>
+          {profile && (
+            <button
+              type="button"
+              onClick={() => void openUrl(profile).catch(() => {})}
+              className="iv-btn shrink-0 text-[12px] pl-2.5 pr-1.5 py-1 inline-flex items-center gap-0.5"
+              title={profile}
+            >
+              {t("liveView.profileLink")}
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
-      </section>
+      </header>
 
-      {tags.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
-          {tags.map((tg) => (
-            <li key={tg} className="flex gap-2 items-start">
-              <span className={`text-[10px] font-semibold rounded-[3px] px-1.5 py-0.5 shrink-0 ${TAG_TONE[tg]}`}>
-                {t(`liveView.tags.${tg}`)}
+      <div className="p-4 flex flex-col gap-3">
+        <section className="iv-panel p-3 flex flex-col gap-2.5" aria-label={t("liveView.thisGame")}>
+          <h3 className="text-[13px] font-semibold text-white">{t("liveView.thisGame")}</h3>
+          {live ? (
+            <>
+              <dl className="grid grid-cols-3 gap-2">
+                <div>
+                  <dt className="text-[11px] text-white/45">{t("liveView.cols.kda")}</dt>
+                  <dd className="text-[15px] iv-fig text-white">
+                    {live.scores.kills}/<span className="text-bad">{live.scores.deaths}</span>/{live.scores.assists}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-white/45">{t("liveView.csLabel")}</dt>
+                  <dd className="text-[15px] iv-fig text-white">
+                    {live.scores.creepScore}
+                    {minutes >= 1 && (
+                      <span className="ml-1 text-[11px] text-white/45">{t("liveView.perMin", { n: (live.scores.creepScore / minutes).toFixed(1) })}</span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-white/45">{t("liveView.cols.gold")}</dt>
+                  <dd className="text-[15px] iv-fig text-tier-a">{kilo(itemGold(live, patch))}</dd>
+                </div>
+              </dl>
+              {gap != null && (
+                <p className={`text-[12px] iv-fig ${gap >= 0 ? "text-good" : "text-bad"}`}>
+                  {t("liveView.vsLaneGap", { gap: `${gap >= 0 ? "+" : "−"}${kilo(Math.abs(gap))}` })}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-[12px] text-white/40">{t("liveView.liveHint")}</p>
+          )}
+          <div className="flex items-center gap-2">
+            {live && (
+              <span className="flex flex-wrap gap-1" aria-label={t("liveView.items")}>
+                {live.items.map((it) => (
+                  <img
+                    key={`${it.slot}-${it.itemID}`}
+                    src={`https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${it.itemID}.png`}
+                    alt={it.displayName}
+                    title={it.displayName}
+                    className="w-7 h-7 rounded-[4px] ring-1 ring-white/10"
+                  />
+                ))}
               </span>
-              <span className="text-[12px] text-white/65 leading-snug">{t(`liveView.tagHelp.${tg}`)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+            <span className="ml-auto flex items-center gap-1 shrink-0">
+              <SpellImg id={p.spell1Id} patch={patch} />
+              <SpellImg id={p.spell2Id} patch={patch} />
+              {keystone ? (
+                <span className="w-5 h-5 rounded-full bg-black/40 inline-flex">
+                  <PerkIcon id={keystone} small />
+                </span>
+              ) : null}
+              {subStyle && <img src={subStyle} alt="" className="w-4 h-4" />}
+            </span>
+          </div>
+        </section>
 
-      {info?.masteryKnown && (
-        <section className="flex flex-col gap-2">
-          <p className="text-[12px] font-semibold text-white/50">{t("liveView.topChamps")}</p>
-          <ul className="flex flex-col gap-1.5">
-            {info.top.map((m) => {
-              const c = champById(m.championId);
-              return (
-                <li key={m.championId} className="flex items-center gap-2">
-                  {c && <img src={c.iconUrl} alt="" className="w-7 h-7 rounded-md" />}
-                  <span className={`text-[13px] flex-1 truncate ${m.championId === p.championId ? "text-accent-soft font-semibold" : "text-white"}`}>
-                    {c?.name ?? `#${m.championId}`}
-                  </span>
-                  <span className="text-[12px] text-white/55 iv-fig">{t("liveView.points", { n: kilo(m.championPoints) })}</span>
-                </li>
-              );
-            })}
-          </ul>
-          {!info.top.some((m) => m.championId === p.championId) && (
-            <p className="text-[12px] text-meh">
-              {info.mastery
-                ? t("liveView.masteryOn", { champ: champ?.name ?? "", n: kilo(info.mastery.championPoints) })
-                : t("liveView.tagHelp.newOnChamp")}
+        <section className="iv-panel p-3 flex flex-col gap-2" aria-label={t("liveView.onChamp", { champ: champName })}>
+          <h3 className="text-[13px] font-semibold text-white">{t("liveView.onChamp", { champ: champName })}</h3>
+          {!canRead || hist === null ? (
+            <p className="text-[12px] text-white/45">{t("liveView.historyError")}</p>
+          ) : hist === undefined ? (
+            <p className="text-[12px] text-white/40">{t("liveView.historyLoading")}</p>
+          ) : (
+            <dl className="grid grid-cols-3 gap-2">
+              <div>
+                <dt className="text-[11px] text-white/45">{t("liveView.champGames")}</dt>
+                <dd className="text-[15px] iv-fig text-white">
+                  {sum?.onChamp?.games ?? 0}
+                  <span className="ml-1 text-[11px] text-white/45">{t("liveView.ofGames", { n: sum?.games ?? 0 })}</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-white/45">{t("liveView.cols.winrate")}</dt>
+                <dd className="text-[15px] iv-fig text-white">
+                  {sum?.onChamp ? `${Math.round((sum.onChamp.wins / sum.onChamp.games) * 100)}%` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-white/45">{t("liveView.cols.kda")}</dt>
+                <dd className="text-[15px] iv-fig text-white">{sum?.onChamp ? sum.onChamp.kda.toFixed(2) : "—"}</dd>
+              </div>
+            </dl>
+          )}
+          {info?.masteryKnown && (
+            <p className="text-[12px] text-white/55">
+              {info.mastery ? (
+                t("liveView.masteryLine", { level: info.mastery.championLevel, n: kilo(info.mastery.championPoints) })
+              ) : (
+                <span className="text-meh">{t("liveView.tagHelp.newOnChamp")}</span>
+              )}
             </p>
           )}
         </section>
-      )}
 
-      {live ? (
-        <section className="flex flex-col gap-2">
-          <p className="text-[12px] font-semibold text-white/50">{t("liveView.items")}</p>
-          <div className="flex flex-wrap gap-1">
-            {live.items.map((it) => (
-              <img
-                key={`${it.slot}-${it.itemID}`}
-                src={`https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${it.itemID}.png`}
-                alt={it.displayName}
-                title={it.displayName}
-                className="w-8 h-8 rounded-[5px] ring-1 ring-white/10"
-              />
-            ))}
-          </div>
-          <p className="text-[12px] text-white/60 iv-fig">
-            {t("liveView.teamGold", { gold: kilo(itemGold(live, patch)) })}
-            {gap != null && (
-              <span className={gap >= 0 ? "text-good" : "text-bad"}>
-                {" · "}
-                {t("liveView.vsLaneGap", { gap: `${gap >= 0 ? "+" : "−"}${kilo(Math.abs(gap))}` })}
-              </span>
-            )}
-          </p>
-        </section>
-      ) : (
-        <p className="text-[12px] text-white/40">{t("liveView.liveHint")}</p>
-      )}
+        {sum && hist && sum.games > 0 && (
+          <section className="flex flex-col gap-2" aria-label={t("liveView.recent")}>
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-[13px] font-semibold text-white">{t("liveView.recent")}</h3>
+              <span className="text-[12px] iv-fig text-white/60">{t("liveView.recentRecord", { wins: sum.wins, losses: sum.games - sum.wins })}</span>
+            </div>
+            <ul className="flex gap-1" data-testid="recent-games">
+              {hist.map((g) => {
+                const c = champById(g.championId);
+                return (
+                  <li
+                    key={g.matchId}
+                    title={`${c?.name ?? `#${g.championId}`} · ${g.kills}/${g.deaths}/${g.assists}`}
+                    className={`flex-1 min-w-0 h-8 rounded-[4px] flex items-center justify-center ${g.win ? "bg-good/60" : "bg-bad/60"}`}
+                  >
+                    {c && <img src={c.iconUrl} alt="" className="w-5 h-5 rounded-[3px] opacity-90" />}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <h3 className="mt-1 text-[13px] font-semibold text-white">{t("liveView.mostPlayed")}</h3>
+            <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06]" aria-hidden="true">
+              {most.map((c, i) => (
+                <span key={c.championId} style={{ width: `${(c.games / sum.games) * 100}%`, background: MOST_COLORS[i] }} />
+              ))}
+            </div>
+            <ul className="flex flex-wrap gap-x-3 gap-y-1">
+              {most.map((c, i) => {
+                const ch = champById(c.championId);
+                return (
+                  <li key={c.championId} className="flex items-center gap-1 text-[11px] text-white/70">
+                    <span className="w-2 h-2 rounded-sm" style={{ background: MOST_COLORS[i] }} aria-hidden="true" />
+                    {ch && <img src={ch.iconUrl} alt="" className="w-4 h-4 rounded-sm" />}
+                    <span className={c.championId === p.championId ? "text-accent-soft font-semibold" : ""}>{ch?.name ?? `#${c.championId}`}</span>
+                    <span className="iv-fig text-white/45">{c.games}</span>
+                  </li>
+                );
+              })}
+              {others > 0 && <li className="text-[11px] text-white/45">{t("liveView.others", { n: others })}</li>}
+            </ul>
+          </section>
+        )}
+
+        {(shownTags.length > 0 || notes.length > 0 || sum) && (
+          <section className="flex flex-col gap-2" aria-label={t("liveView.standsOut")}>
+            <h3 className="text-[13px] font-semibold text-white">{t("liveView.standsOut")}</h3>
+            <ul className="flex flex-col gap-1.5">
+              {shownTags.map((tg) => (
+                <li key={tg} className="flex gap-2 items-start">
+                  <span className={`text-[10px] font-semibold rounded-[3px] px-1.5 py-0.5 shrink-0 ${TAG_TONE[tg]}`}>{t(`liveView.tags.${tg}`)}</span>
+                  <span className="text-[12px] text-white/65 leading-snug">{t(`liveView.tagHelp.${tg}`)}</span>
+                </li>
+              ))}
+              {notes.map((n) => (
+                <li key={n.key} className="flex gap-2 items-start">
+                  <span className={`mt-[5px] w-1.5 h-1.5 rounded-full shrink-0 ${n.tone === "strong" ? "bg-meh" : "bg-accent-soft"}`} aria-hidden="true" />
+                  <span className="text-[12px] text-white/75 leading-snug">{t(`liveView.standOut.${n.key}`, { n: n.n, of: n.of, champ: champName })}</span>
+                </li>
+              ))}
+              {shownTags.length === 0 && notes.length === 0 && <li className="text-[12px] text-white/45">{t("liveView.noStandOut")}</li>}
+            </ul>
+          </section>
+        )}
+
+        {info?.masteryKnown && info.top.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[12px] font-semibold text-white/50">{t("liveView.topChamps")}</h3>
+            <ul className="flex flex-col gap-1.5">
+              {info.top.map((m) => {
+                const c = champById(m.championId);
+                return (
+                  <li key={m.championId} className="flex items-center gap-2">
+                    {c && <img src={c.iconUrl} alt="" className="w-6 h-6 rounded-md" />}
+                    <span className={`text-[12px] flex-1 truncate ${m.championId === p.championId ? "text-accent-soft font-semibold" : "text-white"}`}>
+                      {c?.name ?? `#${m.championId}`}
+                    </span>
+                    <span className="text-[11px] text-white/55 iv-fig">{t("liveView.points", { n: kilo(m.championPoints) })}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
     </aside>
   );
 }

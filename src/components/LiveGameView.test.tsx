@@ -8,7 +8,9 @@
 //     chars of PUUID; summoner spell icons).
 //   - Each player's rank, win rate, mastery and tags come from liveScout;
 //     with the game running on this PC, KDA, item gold and the lane gap.
-//   - Clicking a player opens the side card; its close button hides it.
+//   - Clicking a player opens the side card: rank line, this game, record on
+//     the champion and last games (match-v5), most played, what stands out,
+//     arrows to the next/previous player, op.gg link; close hides it.
 //   - Refresh button re-queries; Escape / backdrop close.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -29,6 +31,11 @@ vi.mock("../services/liveScout", async (orig) => ({
   scoutLivePlayer: vi.fn(async () => null),
 }));
 vi.mock("../hooks/useLiveGame", () => ({ useLiveGame: vi.fn() }));
+vi.mock("../services/livePlayerHistory", async (orig) => ({
+  ...(await orig<typeof import("../services/livePlayerHistory")>()),
+  recentGamesOf: vi.fn(async () => null),
+}));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => {}) }));
 vi.mock("../services/itemMeta", () => ({
   getItemMeta: () => undefined,
   loadItemMeta: async () => {},
@@ -39,6 +46,8 @@ import { loadSettings } from "../services/settingsRepo";
 import { getCurrentGameByPuuid, getRiotProxyUrl } from "../services/riotApi";
 import { scoutLivePlayer } from "../services/liveScout";
 import { useLiveGame } from "../hooks/useLiveGame";
+import { recentGamesOf, type RecentGame } from "../services/livePlayerHistory";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 const db = {
   patch: "16.10.1",
@@ -84,6 +93,7 @@ beforeEach(() => {
   vi.mocked(getRiotProxyUrl).mockReset().mockReturnValue(null);
   vi.mocked(scoutLivePlayer).mockReset().mockResolvedValue(null);
   vi.mocked(useLiveGame).mockReturnValue({ inGame: false, snapshot: null, reason: "not-running" });
+  vi.mocked(recentGamesOf).mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -221,12 +231,52 @@ describe("LiveGameView — players", () => {
     expect(within(blue).getByText("Main")).toBeInTheDocument();
     expect(within(blue).getByText("En racha")).toBeInTheDocument();
 
-    fireEvent.click(within(blue).getByText("Rafa").closest("button")!);
+    const g = (n: number, championId: number, win: boolean, deaths = 2): RecentGame =>
+      ({ matchId: `EUW1_${n}`, championId, win, kills: 5, deaths, assists: 5, endTs: 1000 - n });
+    vi.mocked(recentGamesOf).mockResolvedValue([g(1, 266, true), g(2, 266, true), g(3, 266, true), g(4, 64, false), g(5, 266, false)]);
+    await act(async () => {
+      fireEvent.click(within(blue).getByText("Rafa").closest("button")!);
+    });
     const drawer = screen.getByTestId("live-player-drawer");
+    // Ranked game: their last games of the same queue.
+    expect(recentGamesOf).toHaveBeenCalledWith(expect.objectContaining({ region: "euw1" }), "aaaaaaaa-blue-1", 420);
+    expect(drawer).toHaveTextContent("Oro II");
     expect(drawer).toHaveTextContent("Es su campeón principal");
-    expect(within(drawer).getByText("Lee Sin")).toBeInTheDocument(); // among their top champions
-    fireEvent.click(within(drawer).getByRole("button", { name: "Cerrar" }));
+    const onChamp = within(drawer).getByLabelText("Con Aatrox");
+    expect(onChamp).toHaveTextContent("4de 5"); // 4 of 5 games on Aatrox
+    expect(onChamp).toHaveTextContent("75%");
+    expect(onChamp).toHaveTextContent("5.00"); // (20 + 20) / 8
+    expect(within(drawer).getByTestId("recent-games").children).toHaveLength(5);
+    expect(within(drawer).getByLabelText("Últimas partidas")).toHaveTextContent("3V 2D");
+    expect(drawer).toHaveTextContent("Lleva 3 victorias seguidas.");
+    expect(drawer).toHaveTextContent("Juega casi siempre Aatrox: 4 de sus últimas 5 partidas.");
+    expect(drawer).not.toHaveTextContent("Lleva varias victorias seguidas"); // the rank streak tag says the same
+    fireEvent.click(within(drawer).getByRole("button", { name: /Perfil en op.gg/ }));
+    expect(openUrl).toHaveBeenCalledWith("https://op.gg/lol/summoners/euw/Rafa-EUW");
+
+    // Arrows walk the ten: blue team first, then red, and round again.
+    await act(async () => {
+      fireEvent.click(within(drawer).getByRole("button", { name: "Jugador anterior" }));
+    });
+    expect(screen.getByTestId("live-player-drawer")).toHaveTextContent("Enemy#KR");
+    await act(async () => {
+      fireEvent.click(within(screen.getByTestId("live-player-drawer")).getByRole("button", { name: "Jugador siguiente" }));
+    });
+    expect(screen.getByTestId("live-player-drawer")).toHaveTextContent("Rafa#EUW");
+    fireEvent.click(within(screen.getByTestId("live-player-drawer")).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByTestId("live-player-drawer")).toBeNull();
+  });
+
+  it("card without Riot data says so instead of empty numbers", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
+    await renderView();
+    await act(async () => {
+      fireEvent.click(within(teamPanel("Equipo rojo")).getByText("Enemy").closest("button")!);
+    });
+    const drawer = screen.getByTestId("live-player-drawer");
+    expect(drawer).toHaveTextContent("Riot no ha devuelto datos de este jugador.");
+    expect(drawer).toHaveTextContent("No se han podido leer sus partidas.");
   });
 
   it("in game on this PC: KDA, item gold and the gold gap with the lane opponent", async () => {
