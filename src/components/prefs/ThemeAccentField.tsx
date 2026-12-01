@@ -14,7 +14,7 @@ export function ThemeAccentField() {
   const set = usePrefsStore((s) => s.set);
   const current = parseAccent(saved) ?? DEFAULT_ACCENT;
   const [text, setText] = useState(current);
-  // Follow the saved colour (prefs load late, picker, reset).
+  // Follow the saved colour (prefs load late, picker).
   useEffect(() => setText(current), [current]);
 
   const save = (value: string) => {
