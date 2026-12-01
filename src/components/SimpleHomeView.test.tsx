@@ -353,7 +353,7 @@ describe("SimpleHomeView", () => {
     const perf = await screen.findByTestId("home-perf");
     expect(perf).toHaveTextContent("2V 1D, 67%");
     expect(perf).toHaveTextContent("frente a Oro, jungla");
-    expect(within(perf).getByTitle(/Nota de 0 a 100/)).toBeInTheDocument();
+    expect(within(perf).getByTitle(/Nota de 0 a 10 /)).toBeInTheDocument();
     // CS, vision and KDA have a baseline; gold doesn't.
     expect(within(perf).getAllByText(/^objetivo /)).toHaveLength(3);
     // Kill participation needs the whole game kept on this PC: none here.

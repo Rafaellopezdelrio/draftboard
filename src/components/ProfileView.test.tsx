@@ -199,7 +199,7 @@ describe("ProfileView", () => {
     expect(await within(game).findByText("Más daño")).toBeInTheDocument();
     expect(game).toHaveTextContent("90% KP"); // (7 + 11) / 20 team kills
     expect(game).toHaveTextContent("18,2k de daño");
-    expect(game).toHaveTextContent("82");
+    expect(game).toHaveTextContent("8.2");
     expect(game).toHaveTextContent("MVP");
     expect(game.querySelector('img[src$="/item/3071.png"]')).not.toBeNull();
     expect(getMatchFull).toHaveBeenCalledTimes(1);

@@ -306,7 +306,7 @@ describe("CoachView — report", () => {
     await renderView();
     const card = screen.getByText(/Insight principal/).closest("div.border")!;
     expect(card.className).toContain("border-bad/60");
-    expect(card).toHaveTextContent("Carril · 20/100");
+    expect(card).toHaveTextContent("Carril · 2.0/10");
     expect(card).toHaveTextContent("Perdiste tu carril claro.");
     expect(card).toHaveTextContent(
       "También revisa visión: Más visión preventiva."
@@ -318,7 +318,7 @@ describe("CoachView — report", () => {
     await renderView();
     const card = screen.getByText(/Insight principal/).closest("div.border")!;
     expect(card.className).toContain("border-meh/50");
-    expect(card).toHaveTextContent("Farmeo · 50/100");
+    expect(card).toHaveTextContent("Farmeo · 5.0/10");
     expect(card).toHaveTextContent("Sube tu CS/min.");
     expect(card).not.toHaveTextContent("También revisa");
   });
@@ -328,7 +328,7 @@ describe("CoachView — report", () => {
     await renderView();
     const card = screen.getByText(/Insight principal/).closest("div.border")!;
     expect(card.className).toContain("border-border-subtle");
-    expect(card).toHaveTextContent("Objetivos · 60/100");
+    expect(card).toHaveTextContent("Objetivos · 6.0/10");
   });
 
   it("omits Top Insight and radar when GPI is unavailable", async () => {

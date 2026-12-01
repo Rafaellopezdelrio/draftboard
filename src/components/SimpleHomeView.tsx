@@ -12,7 +12,7 @@ import { loadSettings } from "../services/settingsRepo";
 import { lcuFlexRank, type LcuRankInfo } from "../services/lcuPersonalData";
 import { ladderValue, loadLpHistory } from "../services/lpHistory";
 import { cachedMatch } from "../services/matchCache";
-import { killShare, lpChanges } from "../engine/matchDetail";
+import { killShare, lpChanges, scoreAll } from "../engine/matchDetail";
 import { mainRole } from "../engine/profileStats";
 import { bracketForTier, bracketLabel } from "../engine/rankBenchmarks";
 import { perfScore, perfTargets } from "../engine/perfScore";
@@ -399,6 +399,17 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
       })
       .filter((v): v is number => v != null);
   }, [shown, account]);
+  // Our grade of each listed game whose details are kept on this PC.
+  const rowScores = useMemo(() => {
+    const out = new Map<string, number>();
+    if (!account) return out;
+    for (const m of shown) {
+      const full = cachedMatch(account, m.matchId);
+      const s = full ? scoreAll(full, solo?.tier ?? null).get(account.puuid) : undefined;
+      if (s) out.set(m.matchId, s.score);
+    }
+    return out;
+  }, [shown, account, solo?.tier]);
   const bracket = bracketForTier(solo?.tier);
   const role = mainRole(shown);
   const score = perfScore(shown, bracket);
@@ -436,7 +447,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
     const min = Math.max(1, Math.round((Date.now() - endMs) / 60_000));
     if (min < 60) return t("simpleHome.agoMin", { n: min });
     if (min < 60 * 24) return t("simpleHome.agoHours", { n: Math.round(min / 60) });
-    return t("simpleHome.agoDays", { n: Math.round(min / (60 * 24)) });
+    return t("simpleHome.agoDays", { count: Math.round(min / (60 * 24)) });
   };
   const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
   const longClock = (sec: number) =>
@@ -753,13 +764,15 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                         <span className="ml-auto text-[11px] text-white/40 whitespace-nowrap hidden sm:inline">
                           {ago(m.gameEndTimestampMs)}
                         </span>
-                        <Ring
-                          value={ratio}
-                          max={5}
-                          label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}
-                          tone={kdaTone(ratio)}
-                          size={38}
-                        />
+                        {/* The ring is only ever our grade (0-10); without the game's details, the KDA as text. */}
+                        {rowScores.has(m.matchId) ? (
+                          <ScoreRing score={rowScores.get(m.matchId)!} size={38} />
+                        ) : (
+                          <span className="w-[38px] text-center text-[11px] leading-tight iv-fig" style={{ color: kdaTone(ratio) }}>
+                            {ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}
+                            <span className="block text-[9px] text-white/40">KDA</span>
+                          </span>
+                        )}
                       </li>
                     );
                   })}

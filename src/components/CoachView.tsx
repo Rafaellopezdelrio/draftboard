@@ -2,6 +2,7 @@ import { aiReady } from "../services/aiProvider";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiCoachDialog } from "./coach/AiCoachDialog";
+import { nota } from "./ui/ScoreRing";
 import type { Insight } from "../engine/coachEngine";
 import { trackFeature } from "../services/reports";
 import { computeGpi, type GpiScore } from "../engine/gpiEngine";
@@ -374,7 +375,7 @@ export function CoachView({ db, onClose }: Props) {
                       ⚡ {t("coach.topInsight")}
                     </p>
                     <span className={`text-[10px] uppercase tracking-wider ${sevColor}`}>
-                      {t(insight.labelKey)} · {insight.score}/100
+                      {t(insight.labelKey)} · {nota(insight.score)}/10
                     </span>
                   </div>
                   <p className="text-sm text-white leading-snug mb-1">{t(insight.tipKey)}</p>

@@ -13,7 +13,7 @@ import { gameTags, killShare, lpChanges, scoreAll, type PlayerScore } from "../e
 import { bracketForTier } from "../engine/rankBenchmarks";
 import { perfTargets } from "../engine/perfScore";
 import { ItemSlots, RuneImgs, Scoreboard, SpellImg, type HeroRank } from "./coach/PostGameParts";
-import { ScoreRing } from "./ui/ScoreRing";
+import { ScoreRing, nota } from "./ui/ScoreRing";
 import { GlowEmblem } from "./ui/GlowEmblem";
 import { SplashFade } from "./ui/SplashFade";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
@@ -38,7 +38,7 @@ import { groupFriends, loadGameMates, type FriendsReport } from "../services/fri
 import { champTable, currentStreak, dayGroups, mainRole, rollingWinRate, type ChampRow } from "../engine/profileStats";
 import { SparkLine } from "./ui/SparkLine";
 import { queueName } from "./ui/queueName";
-import { Ring, Sparkline, byQueue, champLines, kdaTone, perfStats, type PerfStat, type QueueFilter } from "./SimpleHomeView";
+import { Ring, Sparkline, byQueue, champLines, perfStats, type PerfStat, type QueueFilter } from "./SimpleHomeView";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { loadMyAccounts, rememberAccount, type MyAccount } from "../services/myAccounts";
@@ -323,7 +323,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
     if (min < 60) return t("simpleHome.agoMin", { n: min });
     if (min < 60 * 24) return t("simpleHome.agoHours", { n: Math.round(min / 60) });
     const days = Math.round(min / (60 * 24));
-    return days === 1 ? t("profile.agoYesterday") : t("simpleHome.agoDays", { n: days });
+    return days === 1 ? t("profile.agoYesterday") : t("simpleHome.agoDays", { count: days });
   };
   const hours = (sec: number) => {
     const m = Math.round(sec / 60);
@@ -815,7 +815,7 @@ function GamesTab({
               </p>
               {avgScore != null && (
                 <p className="text-[11px] text-white/45 iv-fig" data-testid="profile-peak-score">
-                  {t("profile.peakScore", { n: Math.max(...recentScores) })}
+                  {t("profile.peakScore", { n: nota(Math.max(...recentScores)) })}
                 </p>
               )}
             </div>
@@ -861,7 +861,7 @@ function GamesTab({
           <span className="text-bad">{t("profile.lossesShort", { n: counted.length - wins })}</span> {pct(wins, counted.length)}% ·{" "}
           {t("profile.kdaValue", { n: kdaRatio(k, d, a).toFixed(2) })}
           {csMin != null && <> · {t("profile.csMin", { n: csMin.toFixed(1) })}</>}
-          {pageAvgScore != null && <> · {t("profile.avgScore", { n: pageAvgScore })}</>}
+          {pageAvgScore != null && <> · {t("profile.avgScore", { n: nota(pageAvgScore) })}</>}
         </p>
         <ol className="ml-auto flex gap-0.5" aria-hidden="true">
           {shown.slice(0, 15).map((m) => (
@@ -1079,11 +1079,8 @@ function GameRow({ m, account, tier, patch, lpChange, champById, champs, ago }: 
           </>
         )}
       </span>
-      {mine ? (
-        <ScoreRing score={mine.score} place={mine.place} size={40} />
-      ) : (
-        <Ring value={ratio} max={5} label={ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)} tone={kdaTone(ratio)} size={42} />
-      )}
+      {/* Only our grade goes in a ring; the KDA is already in the row. */}
+      {mine ? <ScoreRing score={mine.score} place={mine.place} size={40} /> : <span className="w-10" aria-hidden="true" />}
       {full && me ? (
         <button
           type="button"

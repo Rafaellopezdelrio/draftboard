@@ -53,7 +53,7 @@ function ago(t: TFunction, endMs: number): string {
   const min = Math.max(1, Math.round((Date.now() - endMs) / 60_000));
   if (min < 60) return t("simpleHome.agoMin", { n: min });
   if (min < 60 * 24) return t("simpleHome.agoHours", { n: Math.round(min / 60) });
-  return t("simpleHome.agoDays", { n: Math.round(min / (60 * 24)) });
+  return t("simpleHome.agoDays", { count: Math.round(min / (60 * 24)) });
 }
 
 export function rankLabel(t: TFunction, r: Pick<HeroRank, "tier" | "division">): string {
