@@ -2709,7 +2709,18 @@
     "sessionOn": "Última sesión · {{date}}",
     "formLast_one": "en la última partida",
     "formLast_other": "en las últimas {{count}}",
-    "formHint": "Tu gráfica de LP se irá llenando con cada partida que juegues con la app abierta."
+    "formHint": "Tu gráfica de LP se irá llenando con cada partida que juegues con la app abierta.",
+    "lastStat": {
+      "kda": "K / D / A",
+      "csMin": "Súbditos por min",
+      "damage": "Daño a campeones",
+      "kp": "Participación",
+      "visionMin": "Visión por min",
+      "goldMin": "Oro por min"
+    },
+    "rankAvg": "media de tu rango {{n}}",
+    "showAll": "Ver todas ({{count}})",
+    "showLess": "Ver menos"
   },
   "systemToast": {
     "fetchFailedTitle": "No hemos podido traer datos nuevos",

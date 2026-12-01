@@ -145,6 +145,36 @@ describe("SimpleHomeView", () => {
     expect(screen.queryByTestId("home-perf")).toBeNull();
   });
 
+  it("history shows three games, 'Ver todas' opens the rest and is remembered", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    vi.mocked(recentMatches).mockResolvedValue([match(), match(), match(), match(), match()]);
+    const { unmount } = render(<SimpleHomeView {...base} />);
+    const history = await screen.findByTestId("home-history");
+    expect(history.querySelectorAll("li")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Ver todas (5)" }));
+    expect(screen.getByTestId("home-history").querySelectorAll("li")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Ver menos" })).toHaveAttribute("aria-expanded", "true");
+    unmount();
+    render(<SimpleHomeView {...base} />);
+    expect((await screen.findByTestId("home-history")).querySelectorAll("li")).toHaveLength(5);
+    vi.unstubAllGlobals();
+  });
+
+  it("the last game shows its numbers against the rank's average", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([match({ cs: 300 })]);
+    render(<SimpleHomeView {...base} />);
+    const card = await screen.findByTestId("home-last-game");
+    expect(card).toHaveTextContent("Súbditos por min");
+    expect(card).toHaveTextContent("9.7"); // 300 CS in 31 min
+    expect(card).toHaveTextContent(/▲ media de tu rango/);
+    expect(card).toHaveTextContent("Oro por min");
+  });
+
   it("no stored games: plain empty state, no review button, still offers the coach", async () => {
     render(<SimpleHomeView {...base} />);
     expect(await screen.findByText(/Todavía no hay partidas guardadas/)).toBeInTheDocument();

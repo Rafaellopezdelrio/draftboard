@@ -27,6 +27,8 @@ import { loadMatchInsights, pickKeyPoints } from "../services/matchInsights";
 import { queueLabel } from "../data/queueNames";
 import { isRemake, played, resultOf } from "../engine/remake";
 import { RESULT_BG, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
+import { LastGameCard } from "./home/LastGameCard";
+import { ChevronDown } from "lucide-react";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 
 interface Props {
@@ -40,6 +42,16 @@ interface Props {
 }
 
 const PANEL = "iv-panel p-4 flex flex-col gap-3 min-w-0";
+/** Games shown in the home history before "Show all". */
+const HISTORY_PEEK = 3;
+const HISTORY_OPEN_KEY = "home.historyOpen";
+function readHistoryOpen(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 const LABEL = "text-[12px] font-semibold text-white/50";
 const RECENT = 10;
 /** Games in the history and performance columns. */
@@ -239,6 +251,16 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   const [flex, setFlex] = useState<LcuRankInfo | null>(null);
   const [keyPoints, setKeyPoints] = useState<{ matchId: string; points: Insight[] } | null>(null);
   const [queue, setQueue] = useState<QueueFilter>("all");
+  const [historyOpen, setHistoryOpen] = useState(readHistoryOpen);
+  const toggleHistory = () =>
+    setHistoryOpen((o) => {
+      try {
+        localStorage.setItem(HISTORY_OPEN_KEY, o ? "0" : "1");
+      } catch {
+        /* private window: the choice just isn't remembered */
+      }
+      return !o;
+    });
   /** The emblem URL that failed to load (offline): hidden, the text stays. */
   const [badEmblem, setBadEmblem] = useState<string | null>(null);
   // The first sync often finishes after this screen opens: read again then.
@@ -611,26 +633,16 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
               </p>
             ) : (
               <>
-                <div className="flex items-center gap-4">
-                  {lastChamp && <img src={lastChamp.iconUrl} alt="" className="w-16 h-16 rounded-lg shrink-0" />}
-                  <div className="min-w-0 flex-1">
-                    <h2 className={`text-[20px] font-semibold ${last.win ? "text-good" : "text-bad"}`}>
-                      {t(last.win ? "simpleHome.wonWith" : "simpleHome.lostWith", {
-                        name: lastChamp?.name ?? "—",
-                      })}
-                    </h2>
-                    <p className="text-[13px] text-white/55">
-                      {t("simpleHome.minutes", { n: Math.round(last.durationSec / 60) })} ·{" "}
-                      {ago(last.gameEndTimestampMs)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[22px] iv-fig text-white">
-                      {last.kills} / {last.deaths} / {last.assists}
-                    </p>
-                    <p className="text-[11px] text-white/45">{t("simpleHome.kda")}</p>
-                  </div>
-                </div>
+                <LastGameCard
+                  game={last}
+                  champ={lastChamp}
+                  opponent={last.opponentChampionId ? db.champions[String(last.opponentChampionId)] : undefined}
+                  account={account}
+                  tier={solo?.tier ?? null}
+                  patch={db.patch}
+                  lpChange={lpByGame.get(last.matchId) ?? null}
+                  ago={ago}
+                />
                 {points ? (
                   <div className="rounded-lg bg-accent/[0.08] p-3" data-testid="home-key-points">
                     <p className="text-[13px] font-semibold text-accent-soft">{t("simpleHome.keyTitle")}</p>
@@ -675,7 +687,7 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                 <p className="text-sm text-white/55">{t("simpleHome.noQueueGames")}</p>
               ) : (
                 <ul className="flex flex-col gap-1.5" data-testid="home-history">
-                  {shown.map((m) => {
+                  {(historyOpen ? shown : shown.slice(0, HISTORY_PEEK)).map((m) => {
                     const champ = db.champions[String(m.championId)];
                     const ratio = kdaRatio(m.kills, m.deaths, m.assists);
                     const result = resultOf(m);
@@ -720,6 +732,17 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                     );
                   })}
                 </ul>
+              )}
+              {shown.length > HISTORY_PEEK && (
+                <button
+                  type="button"
+                  onClick={toggleHistory}
+                  aria-expanded={historyOpen}
+                  className="iv-btn self-start h-8 px-3 text-[13px] flex items-center gap-1.5"
+                >
+                  {historyOpen ? t("simpleHome.showLess") : t("simpleHome.showAll", { count: shown.length })}
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${historyOpen ? "rotate-180" : ""}`} />
+                </button>
               )}
             </section>
           )}

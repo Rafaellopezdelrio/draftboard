@@ -2709,7 +2709,18 @@
     "sessionOn": "Last session · {{date}}",
     "formLast_one": "in the last game",
     "formLast_other": "in the last {{count}}",
-    "formHint": "Your LP chart fills in with every game you play with the app open."
+    "formHint": "Your LP chart fills in with every game you play with the app open.",
+    "lastStat": {
+      "kda": "K / D / A",
+      "csMin": "CS per min",
+      "damage": "Damage to champions",
+      "kp": "Kill participation",
+      "visionMin": "Vision per min",
+      "goldMin": "Gold per min"
+    },
+    "rankAvg": "your rank's average {{n}}",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less"
   },
   "systemToast": {
     "fetchFailedTitle": "Couldn't get fresh data",
