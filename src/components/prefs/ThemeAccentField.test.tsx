@@ -31,11 +31,9 @@ describe("ThemeAccentField", () => {
     expect(box()).toHaveValue("#7b6dff");
   });
 
-  it("goes back to violet with its button", () => {
+  it("shows an old saved theme as its colour code", () => {
     usePrefsStore.setState({ prefs: { ...DEFAULT_PREFS, accentTheme: "sapphire" } });
     render(<ThemeAccentField />);
     expect(box()).toHaveValue("#4dabf7");
-    fireEvent.click(screen.getByRole("button", { name: "Volver al violeta" }));
-    expect(set).toHaveBeenCalledWith("accentTheme", "#7b6dff");
   });
 });

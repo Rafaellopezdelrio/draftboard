@@ -1492,7 +1492,6 @@
       "desc": "Type an HTML color code (for example #7b6dff) or click the square to pick one. The change is instant.",
       "code": "HTML color code",
       "picker": "Pick a color",
-      "reset": "Back to violet",
       "invalid": "That code is not a color: use # and 6 digits or letters a to f (for example #ff6b8a)."
     },
     "ai": {

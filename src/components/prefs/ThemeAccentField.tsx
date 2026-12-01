@@ -56,14 +56,6 @@ export function ThemeAccentField() {
             valid ? "border-border-subtle" : "border-bad"
           }`}
         />
-        <button
-          type="button"
-          onClick={() => save(DEFAULT_ACCENT)}
-          disabled={current === DEFAULT_ACCENT}
-          className="iv-btn text-xs px-2.5 py-1.5 disabled:opacity-40"
-        >
-          {t("prefs.theme.reset")}
-        </button>
       </div>
       <p className={`text-[11px] mt-2 ${valid ? "text-white/40" : "text-bad"}`}>
         {valid ? t("prefs.theme.desc") : t("prefs.theme.invalid")}
