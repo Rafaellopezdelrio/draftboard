@@ -288,12 +288,12 @@ export function DiagnosticsView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={DIAG_TITLE_ID}
-      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-16"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-4 w-[560px] max-h-[calc(100vh-40px)] overflow-y-auto"
+        className="animate-fade-in iv-panel p-4 w-[560px] max-h-[calc(100vh-80px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">

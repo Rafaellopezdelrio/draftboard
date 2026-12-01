@@ -370,15 +370,27 @@ describe("App — header", () => {
     ["Tendencias", "TrendsView"],
     ["Historial", "HistoryView"],
     ["Plan 7 días", "LessonPlanView"],
-    ["Preferencias", "PreferencesView"],
-    ["Configuración Riot", "SettingsView"],
-    ["Diagnóstico", "DiagnosticsView"],
   ])("sidebar entry %s opens and closes %s", async (label, view) => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(await screen.findByTestId(view)).toBeInTheDocument();
     fireEvent.click(screen.getByText(`close-${view}`));
     expect(screen.queryByTestId(view)).not.toBeInTheDocument();
+  });
+
+  it("one Configuración entry opens Preferencias, with tabs to Riot config and Diagnóstico", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
+    expect(await screen.findByTestId("PreferencesView")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configuración" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("tab", { name: "Configuración Riot" }));
+    expect(await screen.findByTestId("SettingsView")).toBeInTheDocument();
+    expect(screen.queryByTestId("PreferencesView")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Diagnóstico" }));
+    expect(await screen.findByTestId("DiagnosticsView")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("close-DiagnosticsView"));
+    expect(screen.queryByTestId("DiagnosticsView")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
   it("the sidebar keeps one page open at a time and marks it as current", async () => {
@@ -622,7 +634,7 @@ describe("App — simple view (default)", () => {
     await renderApp();
     expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
-    for (const name of ["Inicio", "Partida en vivo", "AI Coach", "Buscar", "Preferencias"]) {
+    for (const name of ["Inicio", "Partida en vivo", "AI Coach", "Buscar", "Configuración"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
   });

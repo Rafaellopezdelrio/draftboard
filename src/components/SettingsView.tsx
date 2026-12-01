@@ -231,12 +231,12 @@ export function SettingsView({ onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby={SETTINGS_TITLE_ID}
-      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-6"
+      className="fixed inset-0 z-50 iv-page flex items-start justify-center p-4 pt-16"
       onClick={onClose}
     >
       <div
         ref={dialogRef}
-        className="animate-fade-in iv-panel p-6 w-[520px] space-y-3 max-h-[calc(100vh-40px)] overflow-y-auto"
+        className="animate-fade-in iv-panel p-6 w-[520px] space-y-3 max-h-[calc(100vh-80px)] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={SETTINGS_TITLE_ID} className="text-[20px] font-semibold text-white">{t("settings.title")}</h2>
