@@ -52,8 +52,10 @@ export function cachedMatch(cfg: Pick<RiotConfig, "region">, matchId: string): M
   }
 }
 
-/** The game's details: from this PC when kept, otherwise from Riot (then kept). */
-export async function getMatchFullCached(cfg: RiotConfig, matchId: string): Promise<MatchFull> {
+/** The game's details: from this PC when kept, otherwise from Riot (then
+ *  kept; with `keep` false, as for other players' games, only in memory so
+ *  they don't push the player's own games out). */
+export async function getMatchFullCached(cfg: RiotConfig, matchId: string, keep = true): Promise<MatchFull> {
   const id = riotMatchId(cfg, matchId);
   const hit = cachedMatch(cfg, id);
   if (hit) return hit;
@@ -62,7 +64,7 @@ export async function getMatchFullCached(cfg: RiotConfig, matchId: string): Prom
   const p = getMatchFull(cfg, id)
     .then((m) => {
       memo.set(id, m);
-      store(m);
+      if (keep) store(m);
       return m;
     })
     .finally(() => inFlight.delete(id));
@@ -72,10 +74,10 @@ export async function getMatchFullCached(cfg: RiotConfig, matchId: string): Prom
 
 /** Details of several games, a few calls at a time to stay inside Riot's
  *  limits; games that fail are left out (asked again next time). */
-export async function loadMatches(cfg: RiotConfig, matchIds: string[], batch = 4): Promise<MatchFull[]> {
+export async function loadMatches(cfg: RiotConfig, matchIds: string[], batch = 4, keep = true): Promise<MatchFull[]> {
   const out: MatchFull[] = [];
   for (let i = 0; i < matchIds.length; i += batch) {
-    const part = await Promise.all(matchIds.slice(i, i + batch).map((id) => getMatchFullCached(cfg, id).catch(() => null)));
+    const part = await Promise.all(matchIds.slice(i, i + batch).map((id) => getMatchFullCached(cfg, id, keep).catch(() => null)));
     for (const m of part) if (m) out.push(m);
   }
   return out;

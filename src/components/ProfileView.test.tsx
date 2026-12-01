@@ -6,7 +6,7 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { ProfileView, filterGames } from "./ProfileView";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
-import { getLeagueEntriesByPuuid, getMatchFull, getSummonerByPuuid, type MatchFull } from "../services/riotApi";
+import { getLeagueEntriesByPuuid, getMatchFull, getRecentMatchIds, getSummonerByPuuid, getTopMasteries, type MatchFull } from "../services/riotApi";
 import { loadGameMates } from "../services/friends";
 import { recordLp } from "../services/lpHistory";
 import { lcuPreviousSeason } from "../services/lcuPersonalData";
@@ -28,10 +28,13 @@ vi.mock("../services/settingsRepo", () => ({
   loadSettings: vi.fn(async () => ({ apiKey: "", region: "euw1", riotIdName: "Rafa", riotIdTag: "EUW", puuid: "me" })),
 }));
 vi.mock("../services/lcuService", () => ({ getCurrentSummoner: vi.fn(async () => null) }));
-vi.mock("../services/riotApi", () => ({
+vi.mock("../services/riotApi", async (orig) => ({
+  summaryOf: (await orig<typeof import("../services/riotApi")>()).summaryOf,
   getRiotProxyUrl: () => "https://proxy.example",
   getSummonerByPuuid: vi.fn(async () => ({ profileIconId: 29, summonerLevel: 412 })),
   getLeagueEntriesByPuuid: vi.fn(async () => []),
+  getTopMasteries: vi.fn(async () => []),
+  getRecentMatchIds: vi.fn(async () => []),
   getMatchFull: vi.fn(async () => {
     throw new Error("offline");
   }),
@@ -222,6 +225,42 @@ describe("ProfileView", () => {
     expect(season).toHaveTextContent("máx. Oro IV");
     fireEvent.click(screen.getByRole("button", { name: "Flexible" }));
     expect(screen.queryByTestId("lp-last-season")).toBeNull();
+  });
+
+  it("another player's profile: their games and rank from Riot, nothing that is only the user's", async () => {
+    vi.mocked(recentMatches).mockClear();
+    vi.mocked(lcuPreviousSeason).mockClear();
+    vi.mocked(getRecentMatchIds).mockResolvedValue(["EUW1_900"]);
+    vi.mocked(getTopMasteries).mockResolvedValue([{ championId: 238, championLevel: 7, championPoints: 250000 }] as never);
+    vi.mocked(getLeagueEntriesByPuuid).mockResolvedValue([
+      { queueType: "RANKED_SOLO_5x5", tier: "DIAMOND", rank: "IV", leaguePoints: 12, wins: 30, losses: 20 },
+    ] as never);
+    vi.mocked(getMatchFull).mockResolvedValue({
+      matchId: "EUW1_900",
+      durationSec: 1800,
+      endTsMs: Date.now() - 3600_000,
+      queueId: 420,
+      teams: [],
+      participants: [
+        { puuid: "other", championId: 238, teamId: 100, position: "MIDDLE", win: true, kills: 9, deaths: 1, assists: 6, cs: 250, items: [], totalDamageDealtToChampions: 25000, goldEarned: 14000 },
+        { puuid: "opp", championId: 64, teamId: 200, position: "MIDDLE", win: false, kills: 1, deaths: 9, assists: 0, cs: 150, items: [], totalDamageDealtToChampions: 8000, goldEarned: 8000 },
+      ],
+    } as unknown as MatchFull);
+    render(<ProfileView db={db} player={{ puuid: "other", name: "Faker", tag: "KR1" }} onClose={() => {}} />);
+    const hero = await screen.findByTestId("profile-hero");
+    expect(await within(hero).findByText(/Diamante IV/)).toBeInTheDocument();
+    expect(hero).toHaveTextContent("Faker#KR1");
+    expect(within(hero).queryByText("Tú")).toBeNull();
+    const game = await screen.findByTestId("profile-game");
+    expect(game.querySelector('img[src="icon/Zed.png"]')).not.toBeNull();
+    expect(getRecentMatchIds).toHaveBeenCalledWith(expect.anything(), "other", 20);
+    // No LP history, last season or friends: those come from the user's own account.
+    expect(screen.queryByTestId("lp-history")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Amigos/ })).toBeNull();
+    expect(recentMatches).not.toHaveBeenCalled();
+    expect(lcuPreviousSeason).not.toHaveBeenCalled();
+    // Someone else's games stay in memory, not on this PC.
+    expect(localStorage.getItem("draftboard:match:EUW1_900")).toBeNull();
   });
 
   it("copies the Riot ID", async () => {

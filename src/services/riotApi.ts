@@ -556,9 +556,15 @@ export async function getMatch(
   puuid: string,
   matchId: string
 ): Promise<MatchSummary> {
-  const m = await getMatchFull(cfg, matchId);
+  const row = summaryOf(await getMatchFull(cfg, matchId), puuid);
+  if (!row) throw new Error("PUUID not in match");
+  return row;
+}
+
+/** One player's line of a game (the same row the app keeps for its own games). */
+export function summaryOf(m: MatchFull, puuid: string): MatchSummary | null {
   const me = m.participants.find((p) => p.puuid === puuid);
-  if (!me) throw new Error("PUUID not in match");
+  if (!me) return null;
   const opponent = m.participants.find(
     (p) => p.teamId !== me.teamId && p.position === me.position
   );

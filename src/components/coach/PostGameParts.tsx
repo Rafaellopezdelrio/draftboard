@@ -258,7 +258,7 @@ function TeamObjectives({ match, teamId }: { match: MatchFull; teamId: number })
   );
 }
 
-export function Scoreboard({ match, me, champs, patch, scores, friends, rank }: {
+export function Scoreboard({ match, me, champs, patch, scores, friends, rank, ranks }: {
   match: MatchFull;
   me: MatchParticipant | null;
   champs: Champs;
@@ -266,6 +266,8 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank }: 
   scores: Map<string, PlayerScore>;
   friends: Set<string>;
   rank: HeroRank | null;
+  /** The other players' current rank, by PUUID (unranked ones missing). */
+  ranks: Map<string, HeroRank>;
 }) {
   const { t } = useTranslation();
   const myTeam = me?.teamId ?? 100;
@@ -316,6 +318,7 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank }: 
               {players.map((p) => {
                 const c = champOf(champs, p.championId);
                 const isMe = p.puuid === me?.puuid;
+                const pRank = isMe ? rank : (ranks.get(p.puuid) ?? null);
                 const [pName, pTag] = (p.riotId ?? "").split("#");
                 const sc = scores.get(p.puuid);
                 const support = p.position === "UTILITY";
@@ -340,8 +343,11 @@ export function Scoreboard({ match, me, champs, patch, scores, friends, rank }: 
                             <span className="text-[10px] font-semibold rounded-[3px] px-1 bg-white/[0.08] text-white/70 shrink-0">{t("coach.friend")}</span>
                           )}
                         </span>
-                        <span className="block text-[11px] text-white/45 truncate">
-                          {isMe && rank ? `${rankLabel(t, rank)}, ${c?.name ?? ""}` : c?.name ?? `#${p.championId}`}
+                        <span className="block text-[11px] text-white/45 truncate" data-testid="scoreboard-rank">
+                          {pRank && (
+                            <span style={{ color: TIER_COLOR[pRank.tier.toUpperCase()] }}>{rankLabel(t, pRank)}, </span>
+                          )}
+                          {c?.name ?? `#${p.championId}`}
                         </span>
                       </span>
                     </span>

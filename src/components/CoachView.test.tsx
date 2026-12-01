@@ -17,7 +17,7 @@
 // for real.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { CoachView } from "./CoachView";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 import type { ChampionDb } from "../types/champion";
@@ -31,6 +31,10 @@ vi.mock("../services/settingsRepo", () => ({ loadSettings: vi.fn() }));
 vi.mock("../services/riotApi", () => ({
   getMatchFull: vi.fn(),
   getMatchTimeline: vi.fn(),
+  getRiotProxyUrl: () => "https://proxy.example",
+}));
+vi.mock("../services/playerRanks", () => ({
+  ranksOf: vi.fn(async () => new Map([["opp", { tier: "GOLD", division: "II", lp: 40 }]])),
 }));
 vi.mock("../services/lcuPersonalData", () => ({ lcuRank: vi.fn() }));
 vi.mock("../services/aiCoach", () => ({ aiCoachAnalysis: vi.fn() }));
@@ -606,6 +610,8 @@ describe("CoachView — header and post-game tabs", () => {
     expect(mine).toHaveTextContent("8"); // towers
     expect(theirs).toHaveTextContent("2");
     expect(screen.queryByText("CS bajo")).toBeNull();
+    // Every player's rank, read from Riot when the scoreboard opens.
+    expect(await within(board).findByText("Oro II,", { exact: false })).toBeInTheDocument();
   });
 
   it("fights: who killed who, every player's gold over the game, fights one by one", async () => {

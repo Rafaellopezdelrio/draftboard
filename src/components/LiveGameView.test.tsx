@@ -36,6 +36,17 @@ vi.mock("../services/livePlayerHistory", async (orig) => ({
   recentGamesOf: vi.fn(async () => null),
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(async () => {}) }));
+// The profile page has its own tests: here only who it is opened for.
+vi.mock("./ProfileView", () => ({
+  ProfileView: ({ player, onClose }: { player?: { puuid: string; name: string; tag: string }; onClose: () => void }) => (
+    <div data-testid="profile-stub">
+      {player ? `${player.puuid} ${player.name}#${player.tag}` : "own"}
+      <button type="button" onClick={onClose}>
+        close-profile
+      </button>
+    </div>
+  ),
+}));
 vi.mock("../services/itemMeta", () => ({
   getItemMeta: () => undefined,
   loadItemMeta: async () => {},
@@ -142,6 +153,19 @@ describe("LiveGameView — states", () => {
     expect(screen.getByText(/No estás en partida ahora mismo/)).toBeInTheDocument();
     expect(screen.queryByText("Buscando partida en curso...")).not.toBeInTheDocument();
     expect(screen.queryByText(/min$/)).not.toBeInTheDocument();
+  });
+
+  it("says Riot doesn't share the Practice Tool when the game runs but Spectator has nothing", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(null);
+    vi.mocked(useLiveGame).mockReturnValue({
+      inGame: true,
+      snapshot: { activePlayer: null, allPlayers: [], events: [], gameData: { gameMode: "PRACTICETOOL", gameTime: 60, mapNumber: 11 } },
+      reason: "ok",
+    } as never);
+    await renderView();
+    expect(screen.getByTestId("live-not-in-game")).toHaveTextContent("Herramienta de práctica");
+    expect(screen.queryByText(/No estás en partida/)).not.toBeInTheDocument();
   });
 
   it("renders the thrown error and no not-in-game notice", async () => {
@@ -251,7 +275,7 @@ describe("LiveGameView — players", () => {
     expect(drawer).toHaveTextContent("Lleva 3 victorias seguidas.");
     expect(drawer).toHaveTextContent("Juega casi siempre Aatrox: 4 de sus últimas 5 partidas.");
     expect(drawer).not.toHaveTextContent("Lleva varias victorias seguidas"); // the rank streak tag says the same
-    fireEvent.click(within(drawer).getByRole("button", { name: /Perfil en op.gg/ }));
+    fireEvent.click(within(drawer).getByRole("button", { name: /op.gg/ }));
     expect(openUrl).toHaveBeenCalledWith("https://op.gg/lol/summoners/euw/Rafa-EUW");
 
     // Arrows walk the ten: blue team first, then red, and round again.
@@ -265,6 +289,23 @@ describe("LiveGameView — players", () => {
     expect(screen.getByTestId("live-player-drawer")).toHaveTextContent("Rafa#EUW");
     fireEvent.click(within(screen.getByTestId("live-player-drawer")).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByTestId("live-player-drawer")).toBeNull();
+  });
+
+  it("Profile on a card opens that player's profile on top; closing it comes back here", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
+    await renderView();
+    await act(async () => {
+      fireEvent.click(within(teamPanel("Equipo azul")).getByText("Rafa").closest("button")!);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("live-open-profile"));
+    });
+    expect(screen.getByTestId("profile-stub")).toHaveTextContent("aaaaaaaa-blue-1 Rafa#EUW");
+    expect(screen.queryByTestId("live-player-drawer")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "close-profile" }));
+    expect(screen.queryByTestId("profile-stub")).toBeNull();
+    expect(screen.getByText("Equipo azul")).toBeInTheDocument();
   });
 
   it("card without Riot data says so instead of empty numbers", async () => {

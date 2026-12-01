@@ -21,8 +21,11 @@ import { ACCOUNT_CHANGED_EVENT, resolveAccount } from "../services/accountResolv
 import { loadSettings } from "../services/settingsRepo";
 import {
   getLeagueEntriesByPuuid,
+  getRecentMatchIds,
   getRiotProxyUrl,
   getSummonerByPuuid,
+  getTopMasteries,
+  summaryOf,
   type ChampionMasteryDto,
   type LeagueEntryDto,
   type Region,
@@ -41,8 +44,14 @@ import { Check, Copy, List, RefreshCw, Swords, User, Users } from "lucide-react"
 
 interface Props {
   db: ChampionDb;
-  rank: RankState;
-  masteries: ChampionMasteryDto[];
+  /** Own rank from the LoL client (own profile only). */
+  rank?: RankState;
+  /** Own masteries; read from Riot when not given. */
+  masteries?: ChampionMasteryDto[];
+  /** Another player (e.g. from the live game): their games come from Riot
+   *  and stay in memory, and what only exists for the user (LP history,
+   *  last season, friends) is left out. */
+  player?: { puuid: string; name: string; tag: string };
   onClose: () => void;
 }
 
@@ -55,6 +64,8 @@ const FETCH = 300;
 const PERF_GAMES = 20;
 const FRIEND_GAMES = 20;
 const PAGE = 40;
+/** Games read from Riot for another player's profile. */
+const OTHER_GAMES = 20;
 /** Games whose full details (items, runes, score) are asked to Riot when the
  *  games tab shows them; the rest show what is kept on this PC. */
 const DETAIL_GAMES = 20;
@@ -90,7 +101,7 @@ export const profileIconUrl = (id: number) =>
 const kdaRatio = (k: number, d: number, a: number) => (k + a) / Math.max(1, d);
 const pct = (w: number, g: number) => (g > 0 ? Math.round((w / g) * 100) : 0);
 
-export function ProfileView({ db, rank, masteries, onClose }: Props) {
+export function ProfileView({ db, rank, masteries: ownMasteries, player, onClose }: Props) {
   const { t, i18n } = useTranslation();
   useEscape(onClose);
   const [matches, setMatches] = useState<MatchRow[] | null>(null);
@@ -108,6 +119,9 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
   const [filters, setFilters] = useState<GameFilters>(NO_FILTERS);
   const [lastSeason, setLastSeason] = useState<{ solo: LcuSeasonEnd | null; flex: LcuSeasonEnd | null } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [readMasteries, setReadMasteries] = useState<ChampionMasteryDto[]>([]);
+  const masteries = ownMasteries ?? readMasteries;
+  const needMasteries = !ownMasteries;
   // Bumped when game details arrive from Riot, so the rows show them.
   const [, setDetailsTick] = useState(0);
 
@@ -126,6 +140,41 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
     let stale = false;
     setLoading(true);
     setFriends(null);
+    if (player) {
+      void (async () => {
+        const c = await loadSettings().catch(() => null);
+        if (stale) return;
+        setCfg(c);
+        let rows: MatchRow[] = [];
+        let level: number | null = null;
+        let icon: number | null = null;
+        if (c?.region && (c.apiKey || getRiotProxyUrl())) {
+          const [sum, entries, mast, ids] = await Promise.all([
+            getSummonerByPuuid(c, player.puuid).catch(() => null),
+            getLeagueEntriesByPuuid(c, player.puuid).catch(() => null),
+            getTopMasteries(c, player.puuid, 6).catch(() => [] as ChampionMasteryDto[]),
+            getRecentMatchIds(c, player.puuid, OTHER_GAMES).catch(() => [] as string[]),
+          ]);
+          // Someone else's games: kept in memory only, not on this PC.
+          const games = await loadMatches(c, ids, 4, false);
+          if (stale) return;
+          level = sum?.summonerLevel ?? null;
+          icon = sum?.profileIconId ?? null;
+          setLeague(entries);
+          setReadMasteries(mast);
+          rows = games
+            .map((g) => summaryOf(g, player.puuid))
+            .filter((r): r is MatchRow => r !== null)
+            .sort((a, b) => b.gameEndTimestampMs - a.gameEndTimestampMs);
+        }
+        setMatches(rows);
+        setIdent({ name: player.name, tag: player.tag, level, icon });
+        setLoading(false);
+      })();
+      return () => {
+        stale = true;
+      };
+    }
     // Last season's rank: only the LoL client knows it.
     lcuPreviousSeason()
       .then((s) => {
@@ -145,11 +194,13 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
       let level = lcu?.summonerLevel ?? null;
       let icon: number | null = null;
       if (c?.puuid && (c.apiKey || getRiotProxyUrl())) {
-        const [sum, entries] = await Promise.all([
+        const [sum, entries, mast] = await Promise.all([
           getSummonerByPuuid(c, c.puuid).catch(() => null),
           getLeagueEntriesByPuuid(c, c.puuid).catch(() => null),
+          needMasteries ? getTopMasteries(c, c.puuid, 6).catch(() => [] as ChampionMasteryDto[]) : null,
         ]);
         if (stale) return;
+        if (mast) setReadMasteries(mast);
         if (sum) {
           level = sum.summonerLevel;
           icon = sum.profileIconId;
@@ -168,9 +219,11 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
     return () => {
       stale = true;
     };
-  }, [tick]);
+  }, [tick, player, needMasteries]);
 
-  const canRiot = !!cfg?.puuid && (!!cfg.apiKey || !!getRiotProxyUrl());
+  /** Whose profile this is: another player's, or the user's own. */
+  const who = player?.puuid ?? cfg?.puuid ?? null;
+  const canRiot = !!who && !!cfg && (!!cfg.apiKey || !!getRiotProxyUrl());
   const friendIds = (matches ?? []).slice(0, FRIEND_GAMES).map((m) => m.matchId).join(",");
   // Only when the tab opens: up to FRIEND_GAMES calls the first time, then
   // each game comes from what friends.ts kept on this PC.
@@ -198,17 +251,17 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
   useEffect(() => {
     if (tab !== "games" || !canRiot || !cfg || detailIds === "") return;
     let stale = false;
-    void loadMatches(cfg, detailIds.split(",")).then(() => {
+    void loadMatches(cfg, detailIds.split(","), 4, !player).then(() => {
       if (!stale) setDetailsTick((n) => n + 1);
     });
     return () => {
       stale = true;
     };
-  }, [tab, canRiot, cfg, detailIds]);
-  const account: Account | null = cfg?.puuid ? { region: cfg.region, puuid: cfg.puuid } : null;
-  // LP won or lost per ranked game, from the points this PC kept.
+  }, [tab, canRiot, cfg, detailIds, player]);
+  const account: Account | null = cfg && who ? { region: cfg.region, puuid: who } : null;
+  // LP won or lost per ranked game, from the points this PC kept (own games only).
   const lpOf = (q: LpQueue, id: number) =>
-    account ? lpChanges(loadLpHistory(account.puuid, q), all.filter((m) => m.queueId === id)) : new Map<string, number>();
+    account && !player ? lpChanges(loadLpHistory(account.puuid, q), all.filter((m) => m.queueId === id)) : new Map<string, number>();
   const lpByMatch = new Map([...lpOf("solo", 420), ...lpOf("flex", 440)]);
   const champById = (id: number): Champ | undefined => db.champions[String(id)];
   const top = champTable(all);
@@ -319,7 +372,7 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
               )}
             </p>
             <div className="mt-1.5 flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold rounded-[3px] px-1.5 py-0.5 bg-accent/20 text-accent-soft">{t("profile.you")}</span>
+              {!player && <span className="text-[11px] font-semibold rounded-[3px] px-1.5 py-0.5 bg-accent/20 text-accent-soft">{t("profile.you")}</span>}
               {role && (
                 <span className="text-[11px] font-semibold rounded-[3px] px-1.5 py-0.5 bg-white/[0.07] text-white/70">
                   {t(`simpleLive.lane.${role}`)}
@@ -353,7 +406,9 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
                   </p>
                 </>
               ) : (
-                <p className="text-[15px] text-white/60">{rank === "unranked" ? t("simpleHome.unranked") : t("simpleHome.rankUnknown")}</p>
+                <p className="text-[15px] text-white/60">
+                  {rank === "unranked" || (player && league) ? t("simpleHome.unranked") : t("simpleHome.rankUnknown")}
+                </p>
               )}
               {flexEntry && (
                 <p className="mt-1 flex items-center gap-1 text-[12px] text-white/50 iv-fig">
@@ -372,14 +427,17 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
 
         <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
           <div className="flex flex-col gap-4 min-w-0">
-            <LpPanel
-              points={lpPoints}
-              queue={lpQueue}
-              onQueue={setLpQueue}
-              rankText={rankText}
-              tierColor={(tier) => TIER_COLOR[tier.toUpperCase()] ?? "#fff"}
-              lastSeason={lastSeason?.[lpQueue] ?? null}
-            />
+            {/* LP history and last season exist only for the user's own account. */}
+            {!player && (
+              <LpPanel
+                points={lpPoints}
+                queue={lpQueue}
+                onQueue={setLpQueue}
+                rankText={rankText}
+                tierColor={(tier) => TIER_COLOR[tier.toUpperCase()] ?? "#fff"}
+                lastSeason={lastSeason?.[lpQueue] ?? null}
+              />
+            )}
             <section className={PANEL} aria-label={t("profile.champsTitle")}>
               <div className="flex items-center justify-between">
                 <p className="text-[14px] font-semibold text-white">{t("profile.champsTitle")}</p>
@@ -435,12 +493,17 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
               tabs={[
                 { value: "games", label: t("profile.tabs.games"), icon: <List className="w-3.5 h-3.5" /> },
                 { value: "champions", label: t("profile.tabs.champions"), count: top.length || undefined, icon: <Swords className="w-3.5 h-3.5" /> },
-                {
-                  value: "friends",
-                  label: t("profile.tabs.friends"),
-                  count: friends && typeof friends === "object" ? friends.friends.length : undefined,
-                  icon: <Users className="w-3.5 h-3.5" />,
-                },
+                // Friends come from the user's own games: not on someone else's profile.
+                ...(player
+                  ? []
+                  : [
+                      {
+                        value: "friends" as const,
+                        label: t("profile.tabs.friends"),
+                        count: friends && typeof friends === "object" ? friends.friends.length : undefined,
+                        icon: <Users className="w-3.5 h-3.5" />,
+                      },
+                    ]),
               ]}
             />
             {matches === null ? (

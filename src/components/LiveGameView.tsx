@@ -28,7 +28,8 @@ import { queueLabel } from "../data/queueNames";
 import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { PerkIcon, summonerSpellName } from "./build/icons";
-import { Radio, Clock, RefreshCw, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Radio, Clock, RefreshCw, X, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ProfileView } from "./ProfileView";
 
 interface Props {
   db: ChampionDb;
@@ -63,7 +64,10 @@ const kilo = (n: number) => {
 
 export function LiveGameView({ db, onClose }: Props) {
   const { t } = useTranslation();
-  useEscape(onClose);
+  // A player's profile opened from their card: on top of this page; Esc and
+  // closing it come back here.
+  const [profileOf, setProfileOf] = useState<{ puuid: string; name: string; tag: string } | null>(null);
+  useEscape(onClose, !profileOf);
   const [game, setGame] = useState<CurrentGameInfo | null>(null);
   const [cfg, setCfg] = useState<(RiotConfig & { puuid?: string }) | null>(null);
   const [loading, setLoading] = useState(true);
@@ -266,7 +270,14 @@ export function LiveGameView({ db, onClose }: Props) {
           )}
           {err && <p className="iv-panel p-4 text-sm text-bad">{err}</p>}
           {!loading && !err && !game && (
-            <p className="iv-panel p-6 text-sm text-white/70 text-center">{t("liveView.notInGame")}</p>
+            <p className="iv-panel p-6 text-sm text-white/70 text-center" data-testid="live-not-in-game">
+              {/* The game is running (Live Client) but Riot doesn't list it: Practice Tool or the like. */}
+              {!live.inGame
+                ? t("liveView.notInGame")
+                : live.snapshot?.gameData.gameMode === "PRACTICETOOL"
+                  ? t("liveView.practiceTool")
+                  : t("liveView.privateGame")}
+            </p>
           )}
           {game && (
             <>
@@ -295,7 +306,22 @@ export function LiveGameView({ db, onClose }: Props) {
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           onClose={() => setSelected(null)}
+          onProfile={() => {
+            const [name, tag = ""] = (sel.riotId ?? "").split("#");
+            setSelected(null);
+            setProfileOf({ puuid: sel.puuid, name, tag });
+          }}
         />
+      )}
+      {profileOf && (
+        // Its own click and Esc handling: closing the profile must not close this page.
+        <div onClick={(e) => e.stopPropagation()}>
+          <ProfileView
+            db={db}
+            player={profileOf.puuid === cfg?.puuid ? undefined : profileOf}
+            onClose={() => setProfileOf(null)}
+          />
+        </div>
       )}
     </div>
   );
@@ -436,7 +462,7 @@ function PlayerRow({ p, champ, info, isMe, live, gap, patch, grid, selected, onS
 
 const MOST_COLORS = ["var(--color-accent-soft)", "var(--color-good)", "var(--color-meh)", "var(--color-bad)"];
 
-function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue, gameTime, isMe, onPrev, onNext, onClose }: {
+function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue, gameTime, isMe, onPrev, onNext, onClose, onProfile }: {
   p: CurrentGameParticipant;
   champ: Champ | null;
   info: LivePlayerInfo | null | undefined;
@@ -452,6 +478,8 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
+  /** Opens this player's profile inside the app. */
+  onProfile: () => void;
 }) {
   const { t } = useTranslation();
   const [name, tag] = (p.riotId ?? p.puuid.slice(0, 8)).split("#");
@@ -536,17 +564,30 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
               )}
             </p>
           </div>
-          {profile && (
-            <button
-              type="button"
-              onClick={() => void openUrl(profile).catch(() => {})}
-              className="iv-btn shrink-0 text-[12px] pl-2.5 pr-1.5 py-1 inline-flex items-center gap-0.5"
-              title={profile}
-            >
-              {t("liveView.profileLink")}
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <div className="shrink-0 flex flex-col items-end gap-1">
+            {canRead && (
+              <button
+                type="button"
+                onClick={onProfile}
+                className="iv-btn text-[12px] pl-2.5 pr-1.5 py-1 inline-flex items-center gap-0.5"
+                data-testid="live-open-profile"
+              >
+                {t("liveView.profileLink")}
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {profile && (
+              <button
+                type="button"
+                onClick={() => void openUrl(profile).catch(() => {})}
+                className="text-[11px] text-white/45 hover:text-white inline-flex items-center gap-1"
+                title={profile}
+              >
+                op.gg
+                <ExternalLink className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
       </header>
 

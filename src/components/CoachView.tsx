@@ -6,7 +6,8 @@ import type { Insight } from "../engine/coachEngine";
 import { trackFeature } from "../services/reports";
 import { computeGpi, type GpiScore } from "../engine/gpiEngine";
 import { deriveTopInsight } from "../engine/topInsight";
-import type { MatchFull, MatchTimeline } from "../services/riotApi";
+import { getRiotProxyUrl, type MatchFull, type MatchTimeline } from "../services/riotApi";
+import { ranksOf } from "../services/playerRanks";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { loadMatchInsights } from "../services/matchInsights";
 import { loadSettings } from "../services/settingsRepo";
@@ -52,6 +53,7 @@ export function CoachView({ db, onClose }: Props) {
   const [heroRank, setHeroRank] = useState<HeroRank | null>(null);
   const [scores, setScores] = useState<Map<string, PlayerScore>>(() => new Map());
   const [friends, setFriends] = useState<Set<string>>(() => new Set());
+  const [ranks, setRanks] = useState<Map<string, HeroRank>>(() => new Map());
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [matchOptions, setMatchOptions] = useState<
@@ -158,6 +160,25 @@ export function CoachView({ db, onClose }: Props) {
       alive = false;
     };
   }, [rows, myPuuid]);
+
+  // The other players' rank, asked to Riot only when the scoreboard opens.
+  useEffect(() => {
+    setRanks(new Map());
+  }, [matchFull]);
+  useEffect(() => {
+    if (tab !== "scoreboard" || !matchFull) return;
+    let alive = true;
+    const others = matchFull.participants.map((p) => p.puuid).filter((id) => id && id !== myPuuid);
+    loadSettings()
+      .then((cfg) => (cfg?.region && (cfg.apiKey || getRiotProxyUrl()) ? ranksOf(cfg, others, matchFull.queueId) : null))
+      .then((r) => {
+        if (alive && r) setRanks(r);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [tab, matchFull, myPuuid]);
 
   // LP won or lost in this game, from the LP points the app has recorded.
   const lpDelta = useMemo(() => {
@@ -311,6 +332,7 @@ export function CoachView({ db, onClose }: Props) {
                 scores={scores}
                 friends={friends}
                 rank={heroRank}
+                ranks={ranks}
               />
             )}
             {tab === "fights" && <FightsTab match={matchFull} timeline={matchTimeline} me={mine} champs={db.champions} />}

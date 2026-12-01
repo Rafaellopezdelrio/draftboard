@@ -39,6 +39,14 @@ describe("matchCache", () => {
     expect(cachedMatch(cfg, "EUW1_7")).toBeNull();
   });
 
+  it("keeps other players' games in memory only, not on this PC", async () => {
+    vi.mocked(getMatchFull).mockResolvedValue(full("EUW1_9"));
+    await loadMatches(cfg, ["EUW1_9"], 4, false);
+    expect(cachedMatch(cfg, "EUW1_9")?.matchId).toBe("EUW1_9");
+    __testOnly_resetMatchCache();
+    expect(cachedMatch(cfg, "EUW1_9")).toBeNull();
+  });
+
   it("shares one call between two readers at the same time", async () => {
     vi.mocked(getMatchFull).mockResolvedValue(full("EUW1_1"));
     await Promise.all([getMatchFullCached(cfg, "EUW1_1"), getMatchFullCached(cfg, "EUW1_1")]);
