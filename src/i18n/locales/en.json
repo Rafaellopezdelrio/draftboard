@@ -2720,7 +2720,10 @@
     },
     "rankAvg": "your rank's average {{n}}",
     "showAll": "Show all ({{count}})",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "moreDetails": "More details",
+    "morePoints": "More details (+{{count}})",
+    "whatToDo": "What to do:"
   },
   "systemToast": {
     "fetchFailedTitle": "Couldn't get fresh data",

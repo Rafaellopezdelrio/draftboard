@@ -2720,7 +2720,10 @@
     },
     "rankAvg": "media de tu rango {{n}}",
     "showAll": "Ver todas ({{count}})",
-    "showLess": "Ver menos"
+    "showLess": "Ver menos",
+    "moreDetails": "Ver más detalles",
+    "morePoints": "Ver más detalles (+{{count}})",
+    "whatToDo": "Qué hacer:"
   },
   "systemToast": {
     "fetchFailedTitle": "No hemos podido traer datos nuevos",

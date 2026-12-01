@@ -393,6 +393,15 @@ describe("SimpleHomeView", () => {
       expect(box).toHaveTextContent("detalle de Buen farm");
       expect(screen.queryByText(/Moriste 9 veces/)).toBeNull();
       expect(loadMatchInsights).toHaveBeenCalledWith("EUW1_1", db);
+
+      // "More details": every point, each with its explanation and what to do.
+      fireEvent.click(within(box).getByRole("button", { name: "Ver más detalles (+2)" }));
+      expect(box.querySelectorAll("li")).toHaveLength(5);
+      expect(box).toHaveTextContent("detalle de Muchas muertes");
+      expect(box).toHaveTextContent("Qué hacer: Juega más atrás.");
+      expect(box).toHaveTextContent("Baron al rival");
+      fireEvent.click(within(box).getByRole("button", { name: "Ver menos" }));
+      expect(box.querySelectorAll("li")).toHaveLength(3);
     });
 
     it("other roles keep the plain tip and fetch nothing", async () => {

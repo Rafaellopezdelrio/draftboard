@@ -44,6 +44,8 @@ interface Props {
 const PANEL = "iv-panel p-4 flex flex-col gap-3 min-w-0";
 /** Games shown in the home history before "Show all". */
 const HISTORY_PEEK = 3;
+/** Coach points shown before "more details". */
+const KEY_POINTS = 3;
 const HISTORY_OPEN_KEY = "home.historyOpen";
 function readHistoryOpen(): boolean {
   try {
@@ -77,7 +79,7 @@ function keyPointsFor(matchId: string, db: ChampionDb, lang: string): Promise<In
   const key = `${matchId}|${lang}`;
   let p = keyPointsCache.get(key);
   if (!p) {
-    p = loadMatchInsights(matchId, db).then((r) => pickKeyPoints(r.insights));
+    p = loadMatchInsights(matchId, db).then((r) => pickKeyPoints(r.insights, r.insights.length));
     // A failed fetch (offline, Riot down) is tried again next time.
     p.catch(() => keyPointsCache.delete(key));
     keyPointsCache.set(key, p);
@@ -252,6 +254,8 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
   const [keyPoints, setKeyPoints] = useState<{ matchId: string; points: Insight[] } | null>(null);
   const [queue, setQueue] = useState<QueueFilter>("all");
   const [historyOpen, setHistoryOpen] = useState(readHistoryOpen);
+  /** Key points: the three that matter, or all of them with their full text. */
+  const [pointsOpen, setPointsOpen] = useState(false);
   const toggleHistory = () =>
     setHistoryOpen((o) => {
       try {
@@ -647,16 +651,43 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
                   <div className="rounded-lg bg-accent/[0.08] p-3" data-testid="home-key-points">
                     <p className="text-[13px] font-semibold text-accent-soft">{t("simpleHome.keyTitle")}</p>
                     <ul className="mt-1.5 space-y-2">
-                      {points.map((p) => (
+                      {(pointsOpen ? points : points.slice(0, KEY_POINTS)).map((p) => (
                         <li key={p.title} className="flex gap-2">
                           <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${DOT[p.severity]}`} aria-hidden />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-white">{p.title}</p>
-                            <p className="text-sm text-white/70 leading-snug">{p.action ?? p.detail}</p>
+                            <p className="text-sm font-semibold text-white">
+                              {p.title}
+                              {pointsOpen && p.metric && <span className="ml-2 text-[12px] font-normal iv-fig text-white/45">{p.metric}</span>}
+                            </p>
+                            {pointsOpen ? (
+                              <>
+                                <p className="text-sm text-white/70 leading-snug">{p.detail}</p>
+                                {p.action && (
+                                  <p className="text-sm text-white/85 leading-snug mt-0.5">
+                                    <span className="font-semibold text-accent-soft">{t("simpleHome.whatToDo")}</span> {p.action}
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <p className="text-sm text-white/70 leading-snug">{p.action ?? p.detail}</p>
+                            )}
                           </div>
                         </li>
                       ))}
                     </ul>
+                    <button
+                      type="button"
+                      onClick={() => setPointsOpen((o) => !o)}
+                      aria-expanded={pointsOpen}
+                      className="mt-2 text-[12px] font-semibold text-accent-soft hover:text-white flex items-center gap-1"
+                    >
+                      {pointsOpen
+                        ? t("simpleHome.showLess")
+                        : points.length > KEY_POINTS
+                          ? t("simpleHome.morePoints", { count: points.length - KEY_POINTS })
+                          : t("simpleHome.moreDetails")}
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${pointsOpen ? "rotate-180" : ""}`} />
+                    </button>
                   </div>
                 ) : tip && (
                   <div className="rounded-lg bg-meh/[0.08] p-3">
