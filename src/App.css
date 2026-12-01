@@ -265,6 +265,20 @@ html, body {
   object-fit: contain;
   object-view-box: inset(32% 39.5% 36.5% 39.5%);
 }
+/* Slow light rays behind the rank emblem on the home card. */
+.rank-rays {
+  animation: rank-rays-spin 40s linear infinite;
+}
+@keyframes rank-rays-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-rays {
+    animation: none;
+  }
+}
 /* Large figures tighten slightly. */
 .iv-fig {
   font-weight: 700;

@@ -6,7 +6,6 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import {
   SimpleHomeView,
   nextTip,
-  bestChampion,
   perfStats,
   champLines,
   byQueue,
@@ -103,15 +102,6 @@ describe("nextTip", () => {
   });
 });
 
-describe("bestChampion", () => {
-  it("most wins, needs two games and at least one win", () => {
-    const ms = [match(), match(), match({ win: false }), match({ championId: 238 }), match({ championId: 238, win: false })];
-    expect(bestChampion(ms)).toEqual({ championId: 64, wins: 2, games: 3 });
-    expect(bestChampion([match()])).toBeNull();
-    expect(bestChampion([match({ win: false }), match({ win: false })])).toBeNull();
-  });
-});
-
 describe("perfStats / champLines / byQueue", () => {
   it("leaves out games without the number instead of reading 0, oldest first", () => {
     const ms = [
@@ -163,7 +153,7 @@ describe("SimpleHomeView", () => {
     expect(screen.getByText("Yo me encargo")).toBeInTheDocument();
   });
 
-  it("shows the last game, one tip, the record and the best champion", async () => {
+  it("shows the last game, one tip, the season record and the recent balance", async () => {
     vi.mocked(recentMatches).mockResolvedValue([
       match({ deaths: 9 }),
       match(),
@@ -178,11 +168,11 @@ describe("SimpleHomeView", () => {
     expect(screen.getByText("Últimas 4 clasificatorias")).toBeInTheDocument();
     expect(screen.getByText("Oro II")).toBeInTheDocument();
     expect(screen.getByText("45 LP")).toBeInTheDocument();
-    // Below the squares: the whole Solo/Duo season, not the last ten again.
-    expect(screen.getByText("26V 27D")).toBeInTheDocument();
-    expect(screen.getByText("53 partidas en Solo/Dúo · 49% victorias")).toBeInTheDocument();
-    expect(screen.queryByText("2 – 2")).toBeNull();
-    expect(screen.getByText("Tu mejor campeón reciente: Lee Sin (2 de 3 ganadas).")).toBeInTheDocument();
+    // Under the rank: the whole Solo/Duo season, not the last ten again.
+    expect(screen.getByText("26V 27D, 49%")).toBeInTheDocument();
+    // No LP kept on this PC yet: the balance of the last games instead.
+    expect(screen.getByTestId("home-form")).toHaveTextContent("2V 2D, 50% en las últimas 4");
+    expect(screen.queryByTestId("home-lp")).toBeNull();
   });
 
   it("the record counts Ranked Solo/Duo only and shows one square per game, newest first", async () => {
@@ -205,14 +195,14 @@ describe("SimpleHomeView", () => {
     render(<SimpleHomeView {...base} rank={{ tier: "MASTER", division: "I", lp: 120, wins: 1, losses: 0 }} />);
     expect(await screen.findByText("Maestro")).toBeInTheDocument();
     expect(screen.getByText("120 LP")).toBeInTheDocument();
-    expect(screen.getByText("1 partida en Solo/Dúo · 100% victorias")).toBeInTheDocument();
+    expect(within(screen.getByTestId("home-rank")).getByText("1V 0D, 100%")).toBeInTheDocument();
   });
 
-  it("rank known but no season totals yet: falls back to the last ten record", async () => {
+  it("rank known but no season totals yet: no 0V 0D, the recent balance shows", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match(), match({ win: false })]);
     render(<SimpleHomeView {...base} rank={{ tier: "GOLD", division: "II", lp: 0, wins: 0, losses: 0 }} />);
-    expect(await screen.findByText("1 – 1")).toBeInTheDocument();
-    expect(screen.queryByText(/partidas en Solo\/Dúo/)).toBeNull();
+    expect(await screen.findByTestId("home-form")).toHaveTextContent("1V 1D, 50% en las últimas 2");
+    expect(screen.queryByText("0V 0D, 0%")).toBeNull();
   });
 
   it("ranked but no ranked games stored: shows the rank and says so", async () => {
@@ -220,14 +210,14 @@ describe("SimpleHomeView", () => {
     render(<SimpleHomeView {...base} />);
     expect(await screen.findByText("Oro II")).toBeInTheDocument();
     expect(screen.getByText("Todavía no hay clasificatorias guardadas.")).toBeInTheDocument();
-    expect(screen.queryByText("Victorias – derrotas")).toBeNull();
+    expect(screen.queryByTestId("home-form")).toBeNull();
   });
 
   it("no rank and no ranked games: no rank card", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match({ position: "", queueId: 1750 })]);
     render(<SimpleHomeView {...base} rank={null} />);
     expect(await screen.findByText("Victoria con Lee Sin")).toBeInTheDocument();
-    expect(screen.queryByText("Tu ELO")).toBeNull();
+    expect(screen.queryByTestId("home-rank")).toBeNull();
   });
 
   it("known unranked player with ranked games: says so instead of a tier", async () => {
@@ -243,7 +233,7 @@ describe("SimpleHomeView", () => {
     render(<SimpleHomeView {...base} rank={null} />);
     expect(await screen.findByText(/Abre el cliente de LoL una vez/)).toBeInTheDocument();
     expect(screen.queryByText("Sin clasificar")).toBeNull();
-    expect(screen.getByText("1 – 0")).toBeInTheDocument();
+    expect(screen.getByText("Última clasificatoria")).toBeInTheDocument();
   });
 
   it("a loss says so, and the buttons call back", async () => {
@@ -286,7 +276,7 @@ describe("SimpleHomeView", () => {
     ]);
     vi.mocked(lcuFlexRank).mockResolvedValue({ tier: "SILVER", division: "II", leaguePoints: 45, wins: 12, losses: 10, hotStreak: false });
     const { container } = render(<SimpleHomeView {...base} />);
-    expect(await screen.findByTestId("home-flex")).toHaveTextContent("Flex: Plata II · 45 LP · 12V 10D");
+    expect(await screen.findByTestId("home-flex")).toHaveTextContent("Clasificatoria FlexiblePlata II45 LP12V 10D, 55%");
     expect(container.querySelector("[data-splash]")).toHaveAttribute("data-splash", "Zed");
   });
 
@@ -305,7 +295,25 @@ describe("SimpleHomeView", () => {
     const lp = await screen.findByTestId("home-lp");
     expect(lp).toHaveTextContent("+64 LP en 30 días");
     expect(within(lp).getByRole("list")).toHaveTextContent("+24");
-    expect(screen.getByTestId("home-today")).toHaveTextContent("Hoy 1V 0D · +24 LP · 1 partida, 31:00");
+    expect(screen.getByTestId("home-today")).toHaveTextContent("Hoy1V0D+24LP1 partida, 31:00");
+  });
+
+  it("no games yet today: the last day played, with its LP", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2026, 5, 15, 15, 0).getTime();
+    vi.setSystemTime(now);
+    const yesterday = now - 20 * 3600_000; // 14 June, 19:00
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { t: now - 3 * 86_400_000, tier: "GOLD", division: "II", lp: 50 },
+      { t: yesterday + 60_000, tier: "GOLD", division: "II", lp: 31 },
+    ]);
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ win: false, gameEndTimestampMs: yesterday, durationSec: 40 * 60 }),
+      match({ win: true, gameEndTimestampMs: yesterday - 3600_000, durationSec: 35 * 60 }),
+    ]);
+    render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-today")).toHaveTextContent("Ayer1V1D−19LP2 partidas, 1:15:00");
   });
 
   it("scores the games against the rank and role, with the target under each number", async () => {
