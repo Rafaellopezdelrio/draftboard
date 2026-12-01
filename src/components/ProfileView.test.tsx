@@ -109,6 +109,8 @@ describe("ProfileView", () => {
     expect(hero).toHaveTextContent("73 LP");
     expect(hero).toHaveTextContent("60V 55D · 52%");
     expect(hero).toHaveTextContent("Platino III");
+    // The emblem shines in the rank colour, as on the home card.
+    expect(within(hero).getByTestId("profile-emblem")).toBeInTheDocument();
     expect(hero).toHaveTextContent("Jungla");
     expect(getSummonerByPuuid).toHaveBeenCalled();
   });

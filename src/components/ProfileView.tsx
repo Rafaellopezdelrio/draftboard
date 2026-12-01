@@ -14,6 +14,8 @@ import { bracketForTier } from "../engine/rankBenchmarks";
 import { perfTargets } from "../engine/perfScore";
 import { ItemSlots, RuneImgs, SpellImg } from "./coach/PostGameParts";
 import { ScoreRing } from "./ui/ScoreRing";
+import { GlowEmblem } from "./ui/GlowEmblem";
+import { SplashFade } from "./ui/SplashFade";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { ACCOUNT_CHANGED_EVENT, resolveAccount } from "../services/accountResolve";
 import { loadSettings } from "../services/settingsRepo";
@@ -221,6 +223,8 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
     : rank && rank !== "unranked"
       ? rank
       : null;
+  /** Tier colour (hex) for the emblem's light and the card's glow. */
+  const soloColor = solo ? TIER_COLOR[solo.tier.toUpperCase()] : undefined;
 
   const tierName = (tier: string) => t(`simpleHome.tiers.${tier.toUpperCase()}`, { defaultValue: tier });
   const rankText = (r: { tier: string; division: string }) =>
@@ -276,12 +280,13 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
         <section
           className="iv-panel relative overflow-hidden p-5 flex items-center gap-6 flex-wrap"
           style={{
-            background: heroChamp
-              ? `linear-gradient(90deg, var(--surface-1) 30%, rgb(17 19 28 / 0.75) 60%, rgb(17 19 28 / 0.35)), url(${heroChamp.splashUrl}) right 20% / 60% auto no-repeat, var(--surface-1)`
+            background: soloColor
+              ? `radial-gradient(320px 200px at 58% 45%, ${soloColor}24, transparent 70%), var(--light), var(--sheen), var(--surface-1)`
               : undefined,
           }}
           data-testid="profile-hero"
         >
+          {heroChamp && <SplashFade url={heroChamp.splashUrl} champId={heroChamp.id} />}
           <div className="relative shrink-0">
             {ident?.icon != null ? (
               <img src={profileIconUrl(ident.icon)} alt="" className="w-20 h-20 rounded-2xl" />
@@ -296,7 +301,7 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
               </span>
             )}
           </div>
-          <div className="min-w-0">
+          <div className="relative min-w-0">
             <p className="text-[24px] font-bold text-white leading-tight">
               {ident?.name || t("profile.noName")}
               {ident?.tag && <span className="ml-1 text-[16px] font-medium text-white/40">#{ident.tag}</span>}
@@ -323,14 +328,22 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
             </div>
             {lastGame && <p className="mt-1.5 text-[12px] text-white/45">{t("profile.lastGame", { ago: ago(lastGame.gameEndTimestampMs) })}</p>}
           </div>
-          <div className="hidden md:block w-px self-stretch bg-white/[0.08]" aria-hidden="true" />
-          <div className="flex items-center gap-3 min-w-0">
-            {solo && rankEmblemUrl(solo.tier) && <img src={rankEmblemUrl(solo.tier)!} alt="" className="rank-emblem w-16 h-16 shrink-0" />}
+          <div className="relative hidden md:block w-px self-stretch bg-white/[0.08]" aria-hidden="true" />
+          <div className="relative flex items-center gap-4 min-w-0">
+            {solo && rankEmblemUrl(solo.tier) && soloColor && (
+              <GlowEmblem src={rankEmblemUrl(solo.tier)!} color={soloColor} size={76} rays={0.3} testId="profile-emblem" />
+            )}
             <div className="min-w-0">
               <p className="text-[12px] text-white/45">{t("profile.soloQueue")}</p>
               {solo ? (
                 <>
-                  <p className="text-[22px] font-bold leading-tight" style={{ color: TIER_COLOR[solo.tier.toUpperCase()] ?? "#fff" }}>
+                  <p
+                    className="text-[22px] font-bold leading-tight"
+                    style={{
+                      color: TIER_COLOR[solo.tier.toUpperCase()] ?? "#fff",
+                      textShadow: `0 0 20px ${TIER_COLOR[solo.tier.toUpperCase()] ?? "#ffffff"}66`,
+                    }}
+                  >
                     {rankText(solo)} <span className="text-[15px] font-semibold text-white/80 iv-fig">{t("simpleHome.lp", { lp: solo.lp })}</span>
                   </p>
                   <p className="text-[12px] iv-fig text-white/60">
@@ -343,7 +356,8 @@ export function ProfileView({ db, rank, masteries, onClose }: Props) {
                 <p className="text-[15px] text-white/60">{rank === "unranked" ? t("simpleHome.unranked") : t("simpleHome.rankUnknown")}</p>
               )}
               {flexEntry && (
-                <p className="mt-1 text-[12px] text-white/50 iv-fig">
+                <p className="mt-1 flex items-center gap-1 text-[12px] text-white/50 iv-fig">
+                  {rankEmblemUrl(flexEntry.tier) && <img src={rankEmblemUrl(flexEntry.tier)!} alt="" className="rank-emblem w-5 h-5 shrink-0" />}
                   {t("profile.flex")} ·{" "}
                   <span style={{ color: TIER_COLOR[flexEntry.tier.toUpperCase()] ?? "#fff" }}>
                     {rankText({ tier: flexEntry.tier, division: flexEntry.rank })}

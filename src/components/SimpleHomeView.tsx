@@ -17,6 +17,8 @@ import { mainRole } from "../engine/profileStats";
 import { bracketForTier, bracketLabel } from "../engine/rankBenchmarks";
 import { perfScore, perfTargets } from "../engine/perfScore";
 import { ScoreRing } from "./ui/ScoreRing";
+import { GlowEmblem } from "./ui/GlowEmblem";
+import { SplashFade } from "./ui/SplashFade";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 import type { RankState } from "../hooks/useLcuPersonalData";
@@ -440,57 +442,12 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
               data-testid="home-rank"
             >
               {/* The season's main champion, faded in on the right. */}
-              {heroChamp && (
-                <div
-                  aria-hidden="true"
-                  data-splash={heroChamp.id}
-                  className="absolute inset-y-0 right-0 w-[60%] pointer-events-none"
-                  style={{
-                    backgroundImage: `url(${heroChamp.splashUrl})`,
-                    backgroundSize: "cover",
-                    backgroundPosition: "center 20%",
-                    opacity: 0.5,
-                    filter: "saturate(0.95) brightness(0.8)",
-                    maskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.55) 35%, #000 75%)",
-                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.55) 35%, #000 75%)",
-                  }}
-                />
-              )}
-              {heroChamp && (
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 pointer-events-none"
-                  style={{ background: "linear-gradient(180deg, transparent 55%, var(--surface-1) 100%)" }}
-                />
-              )}
+              {heroChamp && <SplashFade url={heroChamp.splashUrl} champId={heroChamp.id} />}
 
               <div className="relative flex items-center gap-x-6 gap-y-4 flex-wrap">
                 <div className="flex items-center gap-4 min-w-0">
                   {emblem && badEmblem !== emblem && (
-                    <span className="relative w-[84px] h-[84px] shrink-0 grid place-items-center" data-testid="home-emblem">
-                      {/* Light around the emblem, in the rank's colour. */}
-                      <span
-                        aria-hidden="true"
-                        className="rank-rays absolute -inset-10"
-                        style={{
-                          background: `conic-gradient(from 0deg, transparent 0deg, ${glow}dd 18deg, transparent 46deg, transparent 90deg, ${glow}99 112deg, transparent 140deg, transparent 180deg, ${glow}dd 198deg, transparent 226deg, transparent 270deg, ${glow}99 292deg, transparent 320deg)`,
-                          maskImage: "radial-gradient(circle closest-side, #000 25%, transparent 100%)",
-                          WebkitMaskImage: "radial-gradient(circle closest-side, #000 25%, transparent 100%)",
-                        }}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -inset-3 rounded-full blur-2xl"
-                        style={{ background: `radial-gradient(circle, ${glow}bb, transparent 70%)` }}
-                      />
-                      <img
-                        src={emblem}
-                        alt=""
-                        className="rank-emblem relative w-[84px] h-[84px]"
-                        style={{ filter: `drop-shadow(0 0 10px ${glow}aa)` }}
-                        onError={() => setBadEmblem(emblem)}
-                      />
-                    </span>
+                    <GlowEmblem src={emblem} color={glow} onError={() => setBadEmblem(emblem)} testId="home-emblem" />
                   )}
                   <div className="min-w-0">
                     <p className={LABEL}>{t("simpleHome.soloLabel")}</p>
