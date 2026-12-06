@@ -340,10 +340,10 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
 
 ### Fase 1 — Prueba cerrada (3 semanas, sin versiones nuevas salvo fallos graves)
 - [x] 5-10 amigos o conocidos, grupo cerrado (nada de Reddit ni Discord abiertos). Empezó el 24/11 (avisados por Rafael).
-- [ ] Avisar de que el coach solo está medido en jungla. 23/11: mensaje para
+- [x] Avisar de que el coach solo está medido en jungla. 23/11: mensaje para
       el grupo listo en `D:\Claude\draftboard\mensaje-probadores.txt`
       (instalar, aviso de Windows, casilla de avisos, este aviso, botón de
-      errores y las tres preguntas). Falta enviarlo.
+      errores y las tres preguntas). Enviado el 06/12 (versión 0.6.18).
 - [x] Contador anónimo y voluntario (con permiso explícito): si abren la app,
       qué pantallas usan y qué funciones fallan (23/11; `npm run reports`).
       Nada de datos personales. **Pedir a cada probador que marque la casilla
@@ -388,7 +388,7 @@ La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
 - [ ] **Congelar la 0.6.18 hasta el 17/12.** Nada de versiones nuevas salvo
       fallo grave. Lo que se arregle se guarda sin publicar (p. ej. el
       fallo #14 del autocompletar en Buscar jugador, guardado el 06/12).
-- [ ] **3/12: mandar a los probadores el mensaje completo** con las tres
+- [x] **3/12 (enviado el 06/12): mandar a los probadores el mensaje completo** con las tres
       preguntas (`D:\Claude\draftboard\mensaje-probadores.txt`).
 - [ ] Rafael juega 3-4 partidas con la 0.6.18, al menos una fuera de jungla.
       Apunta los fallos, no los arregla.
