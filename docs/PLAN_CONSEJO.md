@@ -398,7 +398,11 @@ La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
   aparte, espacio del draft y quitar "Empieza… · 0s", barra de filtros de la
   tier list + enlace "Ver en lolalytics" (sus datos no se pueden copiar: son
   privados), datos propios con la clave de producción, fondo hexagonal más
-  legible y textos del coach en español llano.
+  legible, textos del coach en español llano y **partida en vivo de un
+  invocador buscado** (botón "En partida ahora" en Buscar jugador: 10
+  jugadores con campeón, rango, runas y hechizos; la consulta a Riot ya
+  existe para el ojeo de rivales; ojo, 10-20 peticiones por partida con la
+  clave personal; pedido por Rafael el 06/12).
 
 ### Fase 2 — Decidir el día 17/12 (con datos)
 - 3 o más la siguen usando por su cuenta (al menos 2-3 veces por semana) →
