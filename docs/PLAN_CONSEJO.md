@@ -393,7 +393,7 @@ La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
 - [ ] Rafael juega 3-4 partidas con la 0.6.18, al menos una fuera de jungla.
       Apunta los fallos, no los arregla.
 - [ ] **17/12: decidir** con las reglas de la Fase 2, quitando de las cuentas
-      el identificador del PC de Rafael y las pruebas propias.
+      el identificador del PC de Rafael (9abbab7b, visto el 06/12 en su app instalada) y las pruebas propias.
 - Ideas para **después del 17/12** (no antes): builds de pros en una pestaña
   aparte, espacio del draft y quitar "Empieza… · 0s", barra de filtros de la
   tier list + enlace "Ver en lolalytics" (sus datos no se pueden copiar: son
