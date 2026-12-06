@@ -382,7 +382,25 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
       menos gente" lo pidió Rafael. Scripts de medición guardados en
       D:\Claude\draftboard-coach-medicion (fuera del repo; ver su LEEME).
 
-### Fase 2 — Decidir el día 21 (con datos)
+#### Cuarto consejo (02/12/2026: "¿por dónde tiro ahora con la app?")
+La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
+0.6.18), con rediseño completo. Veredicto: **reiniciar la cuenta, no la app.**
+- [ ] **Congelar la 0.6.18 hasta el 17/12.** Nada de versiones nuevas salvo
+      fallo grave. Lo que se arregle se guarda sin publicar (p. ej. el
+      fallo #14 del autocompletar en Buscar jugador, guardado el 06/12).
+- [ ] **3/12: mandar a los probadores el mensaje completo** con las tres
+      preguntas (`D:\Claude\draftboard\mensaje-probadores.txt`).
+- [ ] Rafael juega 3-4 partidas con la 0.6.18, al menos una fuera de jungla.
+      Apunta los fallos, no los arregla.
+- [ ] **17/12: decidir** con las reglas de la Fase 2, quitando de las cuentas
+      el identificador del PC de Rafael y las pruebas propias.
+- Ideas para **después del 17/12** (no antes): builds de pros en una pestaña
+  aparte, espacio del draft y quitar "Empieza… · 0s", barra de filtros de la
+  tier list + enlace "Ver en lolalytics" (sus datos no se pueden copiar: son
+  privados), datos propios con la clave de producción, fondo hexagonal más
+  legible y textos del coach en español llano.
+
+### Fase 2 — Decidir el día 17/12 (con datos)
 - 3 o más la siguen usando por su cuenta (al menos 2-3 veces por semana) →
   seguir: clave de producción y crecer.
 - Chocan con los límites y piden más → la clave de producción es lo primero.

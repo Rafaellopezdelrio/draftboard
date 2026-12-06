@@ -39,7 +39,8 @@ export function useGlobalShortcut(
 ) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== combo.key.toLowerCase()) return;
+      // Autofill picks fire a keydown with no `key` (report #14).
+      if (!e.key || e.key.toLowerCase() !== combo.key.toLowerCase()) return;
       if (!!combo.ctrl !== (e.ctrlKey || e.metaKey)) return;
       if (!!combo.alt !== e.altKey) return;
       if (!!combo.shift !== e.shiftKey) return;
