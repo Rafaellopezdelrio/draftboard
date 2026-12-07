@@ -122,7 +122,7 @@ vi.mock("./components/detail/SelectionTab", () => ({
     return <div data-testid="SelectionTab">{p.manualBoard as React.ReactNode}</div>;
   },
 }));
-vi.mock("./components/DraftCoachPanel", () => ({ DraftCoachPanel: stub("DraftCoachPanel") }));
+vi.mock("./components/detail/BuildTab", () => ({ BuildTab: stub("BuildTab") }));
 vi.mock("./components/EnemyScoutPanel", () => ({ EnemyScoutPanel: stub("EnemyScoutPanel") }));
 vi.mock("./components/BuildPanel", () => ({ BuildPanel: stub("BuildPanel") }));
 vi.mock("./components/OwnMasteriesPanel", () => ({ OwnMasteriesPanel: stub("OwnMasteriesPanel") }));
@@ -137,7 +137,6 @@ vi.mock("./components/FirstRunHealthBanner", () => ({ FirstRunHealthBanner: stub
 vi.mock("./components/TrackingStatusBar", () => ({ TrackingStatusBar: stub("TrackingStatusBar") }));
 vi.mock("./components/ChangelogModal", () => ({ ChangelogModal: stub("ChangelogModal") }));
 vi.mock("./components/AppFooter", () => ({ AppFooter: stub("AppFooter") }));
-vi.mock("./components/MatchupTipsPanel", () => ({ MatchupTipsPanel: stub("MatchupTipsPanel") }));
 vi.mock("./components/ChampionPoolPanel", () => ({ ChampionPoolPanel: stub("ChampionPoolPanel") }));
 vi.mock("./components/InGameTimers", () => ({ InGameTimers: stub("InGameTimers") }));
 vi.mock("./components/PatchImpactPanel", () => ({ PatchImpactPanel: stub("PatchImpactPanel") }));
@@ -520,23 +519,22 @@ describe("App — center tabs", () => {
     expect(tab("Selección")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("SelectionTab")).toBeInTheDocument();
     expect(h.props.SelectionTab.noLaneMode).toBe(false);
-    expect(screen.queryByTestId("BuildPanel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("BuildTab")).not.toBeInTheDocument();
   });
 
-  it("auto-jumps to Build on lock and renders coach + build for the locked champion", async () => {
+  it("auto-jumps to Build on lock and renders the build for the locked champion", async () => {
     useDraftStore.getState().setMyRole("JUNGLE");
     await renderApp();
     act(() => useDraftStore.getState().setLocalSelection(1, null, "Jarvan"));
 
     expect(tab("Build")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("DraftCoachPanel")).toBeInTheDocument();
-    expect(h.props.BuildPanel.championKey).toBe("Jarvan");
-    expect(h.props.BuildPanel.role).toBe("JUNGLE");
+    expect(h.props.BuildTab.championKey).toBe("Jarvan");
+    expect(h.props.BuildTab.role).toBe("JUNGLE");
 
     // Manual tab click wins after the auto-jump.
     fireEvent.click(tab("Selección"));
     expect(tab("Selección")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByTestId("BuildPanel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("BuildTab")).not.toBeInTheDocument();
   });
 
   it("Build tab without a role shows the empty hint; losing the champion falls back to Selección", async () => {
@@ -577,7 +575,7 @@ describe("App — in-game wiring", () => {
     expect(h.props.SelectionTab.enemyKeys).toEqual(["Zed"]);
   });
 
-  it("ARAM in-game (champ-select gameMode already cleared, no role): Build tab still shows BuildPanel with the primary role, no ban panel", async () => {
+  it("ARAM in-game (champ-select gameMode already cleared, no role): Build tab still shows the build with the primary role, no ban panel", async () => {
     h.boot.db = {
       ...DB,
       champions: { Jarvan: { key: "Jarvan", id: "JarvanIV", name: "Jarvan IV" } },
@@ -599,9 +597,8 @@ describe("App — in-game wiring", () => {
     fireEvent.click(screen.getByRole("button", { name: "Selección" }));
     expect(h.props.SelectionTab.noLaneMode).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Build" }));
-    expect(h.props.BuildPanel.championKey).toBe("Jarvan");
-    expect(h.props.BuildPanel.role).toBe("JUNGLE");
-    expect(screen.queryByTestId("DraftCoachPanel")).not.toBeInTheDocument();
+    expect(h.props.BuildTab.championKey).toBe("Jarvan");
+    expect(h.props.BuildTab.role).toBe("JUNGLE");
   });
 
   it("ignores the live snapshot when the local player can't be found", async () => {

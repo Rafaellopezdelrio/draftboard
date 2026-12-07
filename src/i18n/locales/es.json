@@ -461,7 +461,7 @@
   "matchupTips": {
     "title": "Contra los rivales",
     "configApiKey": "Configura la clave de la IA ({{provider}})",
-    "aiTips": "Consejos con {{me}} contra él",
+    "aiTips": "Pedir consejos para {{me}} en este cruce",
     "aiLoading": "Preparando consejos…",
     "aiFailed": "No se han podido preparar los consejos. Prueba otra vez.",
     "laneOpponent": "tu rival de línea",
@@ -833,6 +833,32 @@
     "complete": "No os falta nada",
     "smurf": "¿smurf?",
     "waiting": "Aparece cuando haya campeones elegidos."
+  },
+  "bt": {
+    "apply": "Aplicar runas y hechizos",
+    "applied": "Runas y hechizos puestos",
+    "applyFailed": "No se pudo: hazlo en la selección de campeón",
+    "runes": "Runas (ya ajustadas contra su equipo)",
+    "changed": "Cambiado:",
+    "spells": "Hechizos y habilidades",
+    "firstLevels": "Primeros niveles",
+    "maxOrder": "Subir",
+    "ultWhenYouCan": "R siempre que puedas",
+    "items": "Objetos",
+    "vsOpp": "contra {{name}}",
+    "vsRival": "Contra tu rival:",
+    "beatsYou": "Te gana a ti:",
+    "spikes": "Momentos fuertes",
+    "theyScale": "{{name}} escala más: cierra antes del 30",
+    "youScale": "escalas más que {{name}}: alarga la partida",
+    "spike": {
+      "early": "niveles 1-3",
+      "mid": "nivel 6",
+      "firstItem": "primer objeto (≈ min 12)",
+      "twoItems": "dos objetos (≈ min 20)",
+      "late": "build completa (≈ min 30)"
+    },
+    "ifNeeded": "Si hace falta:"
   },
   "comp": {
     "title": "Composición",

@@ -115,7 +115,7 @@ function MatchupTipsPanelInner({ db, enemyKeys, myChampionKey, myRole, counters 
   );
 }
 
-function AiMatchupRow({
+export function AiMatchupRow({
   db,
   myChampionKey,
   enemyKey,

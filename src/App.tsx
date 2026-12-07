@@ -7,7 +7,6 @@ import { DraftBoard } from "./components/DraftBoard";
 import { SimpleDraftView } from "./components/SimpleDraftView";
 import { SimpleLiveView } from "./components/SimpleLiveView";
 import { SimpleHomeView } from "./components/SimpleHomeView";
-import { DraftCoachPanel } from "./components/DraftCoachPanel";
 import { clearBoardAfterGame, useLcuSync } from "./state/lcuSync";
 import { EnemyScoutPanel } from "./components/EnemyScoutPanel";
 import { BuildPanel } from "./components/BuildPanel";
@@ -147,7 +146,6 @@ function SkeletonPanel({ rows, title }: { rows: number; title?: string }) {
   );
 }
 import { displayPatch } from "./data/patchDisplay";
-import { MatchupTipsPanel } from "./components/MatchupTipsPanel";
 import { ChampionPoolPanel } from "./components/ChampionPoolPanel";
 import { InGameTimers } from "./components/InGameTimers";
 import { PatchImpactPanel } from "./components/PatchImpactPanel";
@@ -164,6 +162,7 @@ import { TeamStyleCard } from "./components/TeamStyleCard";
 import { useLobbyScout } from "./hooks/useLobbyScout";
 import { SoloQRoster } from "./components/SoloQRoster";
 import { SelectionTab } from "./components/detail/SelectionTab";
+import { BuildTab } from "./components/detail/BuildTab";
 import { draftCalls } from "./engine/teamDraftCalls";
 import { useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
@@ -1062,34 +1061,9 @@ function App() {
 
       {centerTab === "build" &&
         (buildChampionKey && buildRole ? (
-          <div className={`grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${gapClass} items-start`}>
-            {prefs.showBuildPanel && (
-              <PanelBoundary name="BuildPanel">
-                <BuildPanel db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} gameMode={gameMode} />
-              </PanelBoundary>
-            )}
-            <div className={`flex flex-col ${gapClass} min-w-0`}>
-              {prefs.showSuggestions && myRole && !noLaneMode && (
-                <PanelBoundary name="DraftCoachPanel">
-                  <DraftCoachPanel
-                    db={db}
-                    myChampionKey={buildChampionKey}
-                    role={myRole}
-                    allyKeys={allyKeys}
-                    enemyKeys={enemyKeys}
-                    liveCounters={liveCounters}
-                    suggestions={suggestions}
-                    enemySummonerIds={enemySummonerIds}
-                    bannedKeys={bannedKeys}
-                    masteries={masteries}
-                  />
-                </PanelBoundary>
-              )}
-              <PanelBoundary name="MatchupTipsPanel">
-                <MatchupTipsPanel db={db} enemyKeys={enemyKeys} myChampionKey={buildChampionKey} myRole={myRole} counters={liveCounters} />
-              </PanelBoundary>
-            </div>
-          </div>
+          <PanelBoundary name="BuildTab">
+            <BuildTab db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} counters={liveCounters} />
+          </PanelBoundary>
         ) : (
           <div className="text-center text-white/40 text-xs py-10 px-4 border border-dashed border-border-subtle rounded-lg">
             {t("tabs.buildEmpty")}

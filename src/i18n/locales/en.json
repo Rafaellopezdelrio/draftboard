@@ -834,6 +834,32 @@
     "smurf": "smurf?",
     "waiting": "Shows up once champions are picked."
   },
+  "bt": {
+    "apply": "Apply runes and spells",
+    "applied": "Runes and spells set",
+    "applyFailed": "Could not: do it in champ select",
+    "runes": "Runes (already tuned against their team)",
+    "changed": "Changed:",
+    "spells": "Spells and abilities",
+    "firstLevels": "First levels",
+    "maxOrder": "Max",
+    "ultWhenYouCan": "R whenever you can",
+    "items": "Items",
+    "vsOpp": "vs {{name}}",
+    "vsRival": "Against your opponent:",
+    "beatsYou": "Beats you:",
+    "spikes": "Strong moments",
+    "theyScale": "{{name}} scales better: close before 30",
+    "youScale": "you outscale {{name}}: drag the game out",
+    "spike": {
+      "early": "levels 1-3",
+      "mid": "level 6",
+      "firstItem": "first item (≈ min 12)",
+      "twoItems": "two items (≈ min 20)",
+      "late": "full build (≈ min 30)"
+    },
+    "ifNeeded": "If needed:"
+  },
   "comp": {
     "title": "Composition",
     "archetype": {
