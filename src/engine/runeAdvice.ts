@@ -96,3 +96,75 @@ export function runeAdvice(myChampion: Champion, enemies: Champion[]): string[] 
   }
   return tips.slice(0, 3);
 }
+
+// ---------- The applied page itself, tuned to the enemy comp ----------
+// Rafael, 07/12: "que las runas te las modifique vs ese equipo". Only swaps
+// inside the same row (a page the client always accepts) and only runes the
+// page already uses the tree of. Armor and magic resist shards left the game
+// in 2024: the defense shard row is flat health / tenacity / health scaling.
+
+const RESOLVE = 8400;
+/** Resolve row 2: Conditioning, Second Wind, Bone Plating. */
+const SECOND_WIND = 8444;
+const BONE_PLATING = 8473;
+const RESOLVE_ROW_2 = [8429, SECOND_WIND, BONE_PLATING];
+/** Resolve row 3: Overgrowth, Revitalize, Unflinching. */
+const UNFLINCHING = 8242;
+const RESOLVE_ROW_3 = [8451, 8453, UNFLINCHING];
+/** Defense shard row: flat health, tenacity and slow resist, health scaling. */
+const TENACITY_SHARD = 5013;
+const DEFENSE_SHARDS = [5011, TENACITY_SHARD, 5001];
+/** Below this many enemies the comp is a guess, not a read. */
+const MIN_ENEMIES = 3;
+
+export interface RuneChange {
+  from: number;
+  to: number;
+  /** runeAdvice.why.* */
+  reasonKey: string;
+}
+
+export interface RunePage {
+  primaryStyleId: number;
+  subStyleId: number;
+  /** 6 runes then 3 shards. */
+  selectedPerkIds: number[];
+}
+
+export function adaptRunePage<P extends RunePage>(page: P, enemies: Champion[]): { page: P; changes: RuneChange[] } {
+  const ids = [...page.selectedPerkIds];
+  const changes: RuneChange[] = [];
+  if (enemies.length < MIN_ENEMIES || ids.length !== 9) return { page, changes };
+  const { ad, cc, poke } = countComp(enemies);
+  const swap = (i: number, to: number, reasonKey: string) => {
+    if (i < 0 || ids[i] === to) return;
+    changes.push({ from: ids[i], to, reasonKey });
+    ids[i] = to;
+  };
+  // Where a Resolve row sits in the page: its slot as primary (row n = slot
+  // n) or as one of the two secondary runes.
+  const slotOf = (row: number[]) =>
+    page.primaryStyleId === RESOLVE || page.subStyleId === RESOLVE
+      ? ids.findIndex((id, i) => i < 6 && row.includes(id))
+      : -1;
+  const row2 = slotOf(RESOLVE_ROW_2);
+  if (poke >= 2) swap(row2, SECOND_WIND, "runeAdvice.why.poke");
+  else if (ad >= 3) swap(row2, BONE_PLATING, "runeAdvice.why.ad");
+  if (cc >= 2) {
+    swap(slotOf(RESOLVE_ROW_3), UNFLINCHING, "runeAdvice.why.cc");
+    if (DEFENSE_SHARDS.includes(ids[8])) swap(8, TENACITY_SHARD, "runeAdvice.why.cc");
+  }
+  return changes.length ? { page: { ...page, selectedPerkIds: ids }, changes } : { page, changes };
+}
+
+/** adaptRunePage for champion keys as held by the draft board. */
+export function adaptRunePageFor<P extends RunePage>(
+  page: P,
+  champions: Record<string, Champion>,
+  enemyKeys: string[]
+): { page: P; changes: RuneChange[] } {
+  return adaptRunePage(
+    page,
+    enemyKeys.map((k) => champions[k]).filter((c): c is Champion => Boolean(c))
+  );
+}

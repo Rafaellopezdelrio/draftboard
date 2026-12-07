@@ -393,7 +393,7 @@ La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
 - [ ] Rafael juega 3-4 partidas con la 0.6.18, al menos una fuera de jungla.
       Apunta los fallos, no los arregla.
 - [ ] **17/12: decidir** con las reglas de la Fase 2, quitando de las cuentas
-      el identificador del PC de Rafael (a5f88f6d, el que usa desde el 24/11; y casi seguro 9abbab7b, del 30/11) y las pruebas propias.
+      el identificador del PC de Rafael (a5f88f6d, su app instalada; 9abbab7b, la versión de pruebas) y las pruebas propias.
 - Ideas para **después del 17/12** (no antes): builds de pros en una pestaña
   aparte, espacio del draft y quitar "Empieza… · 0s", barra de filtros de la
   tier list + enlace "Ver en lolalytics" (sus datos no se pueden copiar: son
@@ -402,7 +402,54 @@ La regla de congelar se rompió: 13 versiones durante la prueba (0.6.6 →
   invocador buscado** (botón "En partida ahora" en Buscar jugador: 10
   jugadores con campeón, rango, runas y hechizos; la consulta a Riot ya
   existe para el ojeo de rivales; ojo, 10-20 peticiones por partida con la
-  clave personal; pedido por Rafael el 06/12).
+  clave personal; pedido por Rafael el 06/12) y **coach de 5** (pedido por
+  Rafael el 07/12): en la Clasificatoria de 5, ver de cada jugador lo que juega
+  en SoloQ con % de victorias y partidas (hecho sin publicar con el historial
+  del cliente: solo da sus últimas 20 partidas; con la clave de producción,
+  toda la temporada), también en la vista sencilla; y que el modo equipo no
+  diga solo "falta un tanque" sino quién lo coge y con qué campeón (hecho sin
+  publicar). Y rehacer la vista detallada por pestañas (Selección, Build, En
+  partida) con el tablero mostrando rango y SoloQ de cada jugador (boceto
+  aprobado el 07/12). Detalle pedido por Rafael el 07/12:
+  - Tablero: por jugador, línea, rango y sus 3 campeones de SoloQ en una
+    línea ("Ornn 15 p. · 67 %", sin barras), más etiquetas pequeñas:
+    "primera vez" con el campeón, "fuera de línea", racha, "smurf?".
+  - Arriba: probabilidad de ganar el draft.
+  - Qué elegir: picks, baneos contra sus mains, cambios con compañeros.
+  - Composición y plan: daño y control de los dos equipos, momentos fuertes,
+    lo que falta y el coach de 5.
+  - Coach de 5, todo automático sin tocar nada: dice la composición, qué
+    elegir y qué banear según los datos de los rivales. Ej.: rival con Ornn
+    20 p. · 67 % → "banear" o, si encaja en vuestra compo y uno de vosotros
+    lo juega, "cogedlo vosotros".
+  - Consejos contra el rival (hoy flojos: 44 campeones, 2 frases, mezclan
+    inglés, no miran tu campeón): rehacerlos para todos, según tu campeón
+    contra el suyo, por momentos (niveles 1-3, nivel 6, peleas), en español
+    llano. Detallados pero cortos, 3-4 frases como mucho: la partida empieza
+    rápido. Con sus counters al lado: quién le gana (para elegir) y quién te
+    gana a ti (para no cogerlo).
+  - Runas contra ese equipo: hoy la app solo lo dice en un texto (y en
+    inglés a medias) y el botón "Aplicar runas" pone la página estándar.
+    Que la página que se aplica ya venga cambiada contra su equipo
+    (fragmentos de resistencia mágica o armadura, Segundo aliento, Revestimiento
+    de huesos, Tenacidad…) y que diga qué cambió y por qué en una línea.
+  - Build en partida más contextual (pestaña En partida). Hoy, desde el
+    minuto 8, solo mira los objetos rivales: curación → Heridas graves,
+    armadura/resistencia mágica → penetración, críticos, escudos. Añadir,
+    todo con datos que da el juego (Live Client):
+    - quién va fuerte: rival muy por delante (ej. 8/1) → build para frenarle
+      a él (Velo contra Ahri…);
+    - si vas por delante (daño para rematar) o por detrás (aguantar);
+    - daño real que te hacen según lo que han comprado, no según la clase
+      del campeón (ej. Ornn con objetos mágicos);
+    - qué comprar con tu oro ahora: el siguiente trozo que te cabe al volver.
+    Cada cambio marcado: "Cambiado: X → Y (motivo)".
+  - **Hecho sin publicar (07/12)**: todo lo de arriba, menos los counters
+    "quién te gana a ti" (sale tu % contra él y quién le gana a él) y
+    "smurf?". Probado con una selección inventada en el navegador.
+- Ids del contador: a5f88f6d = la app instalada de Rafael (confirmado el
+  06/12 al registrar selección y partida); 9abbab7b = la versión de pruebas
+  (dev); e6002c90 = id viejo de su app instalada.
 
 ### Fase 2 — Decidir el día 17/12 (con datos)
 - 3 o más la siguen usando por su cuenta (al menos 2-3 veces por semana) →

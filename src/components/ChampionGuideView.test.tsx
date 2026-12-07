@@ -322,7 +322,7 @@ describe("ChampionGuideView — tips tab", () => {
     expect(screen.getByText("Consejos para jugarlo bien")).toBeInTheDocument();
     expect(screen.getByText("Aprende sus combos básicos en una partida de práctica antes de ir a clasificatoria")).toBeInTheDocument();
     expect(screen.getByText("Cuando lo enfrentas")).toBeInTheDocument();
-    expect(screen.getByText(/Mortal Reminder o Executioner's contra su healing/)).toBeInTheDocument();
+    expect(screen.getByText(/compra pronto un objeto contra curación/)).toBeInTheDocument();
   });
 
   it("switches the curated tips to English when the UI locale is en", async () => {
@@ -345,7 +345,7 @@ describe("ChampionGuideView — tips tab", () => {
     await renderGuide("21");
     openTab("Consejos");
     expect(screen.getByText("Cuando lo enfrentas")).toBeInTheDocument();
-    expect(screen.getByText(/Esquiva su double-up \(Q\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Esquiva su Q rebotada/)).toBeInTheDocument();
   });
 });
 

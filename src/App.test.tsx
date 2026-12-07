@@ -516,9 +516,9 @@ describe("App — keyboard shortcuts and palette", () => {
 describe("App — center tabs", () => {
   const tab = (name: string) => screen.getByRole("button", { name });
 
-  it("defaults to Picks with the picks panels", async () => {
+  it("defaults to Selección with the picks panels", async () => {
     await renderApp();
-    expect(tab("Picks")).toHaveAttribute("aria-pressed", "true");
+    expect(tab("Selección")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("SuggestionPanel")).toBeInTheDocument();
     expect(screen.getByTestId("BanSuggestionsPanel")).toBeInTheDocument();
     expect(screen.queryByTestId("BuildPanel")).not.toBeInTheDocument();
@@ -536,12 +536,12 @@ describe("App — center tabs", () => {
     expect(h.props.TipCarousel.champion).toEqual(DB.champions.Jarvan);
 
     // Manual tab click wins after the auto-jump.
-    fireEvent.click(tab("Picks"));
-    expect(tab("Picks")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(tab("Selección"));
+    expect(tab("Selección")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByTestId("BuildPanel")).not.toBeInTheDocument();
   });
 
-  it("Build tab without a role shows the empty hint; losing the champion falls back to Picks", async () => {
+  it("Build tab without a role shows the empty hint; losing the champion falls back to Selección", async () => {
     await renderApp();
     act(() => useDraftStore.getState().setLocalSelection(1, "Jarvan", null));
     fireEvent.click(tab("Build"));
@@ -550,7 +550,7 @@ describe("App — center tabs", () => {
     ).toBeInTheDocument();
 
     act(() => useDraftStore.getState().setLocalSelection(1, null, null));
-    await waitFor(() => expect(tab("Picks")).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(tab("Selección")).toHaveAttribute("aria-pressed", "true"));
   });
 });
 
@@ -571,6 +571,9 @@ describe("App — in-game wiring", () => {
     expect(screen.getByTestId("InGameTimers")).toBeInTheDocument();
     expect(screen.getByTestId("TrackingStatusBar")).toBeInTheDocument();
     await waitFor(() => expect(useDraftStore.getState().myRole).toBe("JUNGLE"));
+    // In game the "En partida" tab opens on its own; the draft panels are one click away.
+    expect(screen.getByRole("button", { name: "En partida" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Selección" }));
     expect(h.props.MatchupTipsPanel.myChampionKey).toBe("Jarvan");
     expect(h.props.CompAnalysis.allyKeys).toEqual(["Jarvan", "Lux"]);
     expect(h.props.CompAnalysis.enemyKeys).toEqual(["Zed"]);

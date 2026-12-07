@@ -17,6 +17,7 @@ const scoutTeam = vi.hoisted(() => vi.fn());
 vi.mock("../services/lobbyScout", () => ({ scoutTeam }));
 
 import { LobbyScoutPanel } from "./LobbyScoutPanel";
+import { clearLobbyScoutCache } from "../hooks/useLobbyScout";
 import { useDraftStore } from "../state/draftStore";
 
 function champ(key: string, name: string) {
@@ -123,6 +124,7 @@ describe("LobbyScoutPanel", () => {
     // Expand the collapsible panel by default.
     localStorage.setItem("panel-open:lobbyScout", "1");
     scoutTeam.mockReset();
+    clearLobbyScoutCache();
     scoutTeam.mockResolvedValue([]);
   });
 

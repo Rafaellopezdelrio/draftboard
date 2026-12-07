@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import type { Archetype } from "../types/champion";
-import { fitsStyle, isTeamParty, liveStyle, orderByStyle, orderForTeam, styleGaps, suggestStyle } from "./teamStyle";
+import type { Archetype, Champion } from "../types/champion";
+import { fitsStyle, gapPicks, isTeamParty, liveStyle, orderByStyle, orderForTeam, styleGaps, suggestStyle } from "./teamStyle";
 
 const c = (...archetypes: Archetype[]) => ({ archetypes });
 const party = (size: number, gameMode: string | null = "CLASSIC") => ({ size, gameMode, summonerIds: [] });
@@ -110,5 +110,34 @@ describe("styleGaps", () => {
     expect(styleGaps("engage", [c("engage")])).toEqual(["frontline"]);
     expect(styleGaps("engage", [c("engage"), c("frontline", "peel")])).toEqual([]);
     expect(styleGaps("protect", [undefined])).toEqual(["peel", "sustain-dps"]);
+  });
+});
+
+describe("gapPicks", () => {
+  const champ = (key: string, ...archetypes: Archetype[]) => ({ key, name: key, archetypes }) as unknown as Champion;
+  const ornn = champ("Ornn", "frontline", "engage");
+  const lux = champ("Lux", "poke", "pick");
+  const leona = champ("Leona", "engage");
+  const pools = [
+    { summonerId: 1, name: "Ana", champions: [lux, ornn] },
+    { summonerId: 2, name: "Pepe", champions: [leona] },
+  ];
+
+  it("says who covers each gap with one of their mains", () => {
+    const out = gapPicks(["frontline", "engage"], pools, new Set([1, 2]), new Set());
+    expect(out.map((p) => [p.kind, p.player, p.champion.key])).toEqual([
+      ["frontline", "Ana", "Ornn"],
+      ["engage", "Pepe", "Leona"],
+    ]);
+  });
+
+  it("skips players who already have a champion and champions already taken", () => {
+    expect(gapPicks(["frontline"], pools, new Set([2]), new Set())).toEqual([]);
+    expect(gapPicks(["engage"], pools, new Set([1, 2]), new Set(["Ornn"])).map((p) => p.player)).toEqual(["Pepe"]);
+  });
+
+  it("one player per gap", () => {
+    const solo = [{ summonerId: 1, name: "Ana", champions: [ornn] }];
+    expect(gapPicks(["frontline", "engage"], solo, new Set([1]), new Set())).toHaveLength(1);
   });
 });

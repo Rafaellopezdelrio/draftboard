@@ -38,6 +38,8 @@ interface Props {
   teamStyle?: TeamStyle | null;
   /** Team mode card, shown under the moment bar. */
   teamCard?: ReactNode;
+  /** Each player's solo queue champions (SoloQRoster). */
+  playersCard?: ReactNode;
   onShowDetails: () => void;
 }
 
@@ -151,6 +153,7 @@ export function SimpleDraftView({
   prediction = null,
   teamStyle = null,
   teamCard = null,
+  playersCard = null,
   onShowDetails,
 }: Props) {
   const { t } = useTranslation();
@@ -293,7 +296,7 @@ export function SimpleDraftView({
     <section className={CARD} aria-label={t("simple.buyTitle")} data-testid="simple-prepare-card">
       <h2 className="text-xl font-bold text-white">{t("simple.prepareTitle")}</h2>
       <div className={`grid grid-cols-1 gap-4 ${noLaneMode ? "" : "md:grid-cols-2"}`}>
-        {!noLaneMode && <SimplePrepare db={db} champion={buildChamp} role={buildRole} />}
+        {!noLaneMode && <SimplePrepare db={db} champion={buildChamp} role={buildRole} enemyKeys={enemyKeys} />}
         <div className="space-y-2 min-w-0">
           <p className="text-xs text-white/60">{t("simple.buyFor", { name: buildChamp.name })}</p>
           {noLaneMode ? (
@@ -341,6 +344,7 @@ export function SimpleDraftView({
         </div>
       )}
       {teamCard}
+      {playersCard}
       {!noLaneMode && (
         <DraftWarnings
           db={db}

@@ -7,7 +7,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Role } from "../../types/champion";
+import type { Champion, Role } from "../../types/champion";
+import { adaptRunePage } from "../../engine/runeAdvice";
 import { fetchLolvvvBuild, type LolvvvBuild } from "../../services/lolvvvBuilds";
 import { SUMMONER_SPELL_META } from "../../services/opggBuilds";
 import { applyRunesResult } from "../../services/lcuService";
@@ -25,13 +26,15 @@ interface Props {
   championName: string;
   role: Role;
   patch: string;
+  /** Enemy champions: the page sent to the client is tuned for them. */
+  enemies?: Champion[];
 }
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 /** Under this many pro games a share like "27%" says nothing; it's hidden. */
 export const MIN_PRO_GAMES_FOR_PCT = 10;
 
-export function LolvvvProBuild({ championId, championName, role, patch }: Props) {
+export function LolvvvProBuild({ championId, championName, role, patch, enemies = [] }: Props) {
   const { t } = useTranslation();
   const { push: pushToast } = useToast();
   const showRuneButton = usePrefsStore((s) => s.prefs.showRuneImportButton);
@@ -62,12 +65,17 @@ export function LolvvvProBuild({ championId, championName, role, patch }: Props)
   const applyPage = async () => {
     if (!page) return;
     setApplyStatus(t("build.applying"));
-    const res = await applyRunesResult({
-      name: runePageName(`${championName} · Pros`),
-      primaryStyleId: page.primaryStyleId,
-      subStyleId: page.subStyleId,
-      selectedPerkIds: page.selectedPerkIds,
-    });
+    const res = await applyRunesResult(
+      adaptRunePage(
+        {
+          name: runePageName(`${championName} · Pros`),
+          primaryStyleId: page.primaryStyleId,
+          subStyleId: page.subStyleId,
+          selectedPerkIds: page.selectedPerkIds,
+        },
+        enemies
+      ).page
+    );
     const ok = res.ok;
     const limit = !res.ok && res.reason === "page-limit";
     setApplyStatus(ok ? t("build.applied") : limit ? t("build.applyPageLimit") : t("build.applyError"));

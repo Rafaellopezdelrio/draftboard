@@ -24,9 +24,9 @@ interface BilingualTips {
 const TIPS: Record<string, BilingualTips> = {
   Yasuo: {
     es: [
-      "No empujes la wave: minions altos = ulti enemiga gratis.",
-      "Compra Executioner's o Bramble si tienes mucho lifesteal en su lado.",
-      "Su windwall bloquea TODOS los proyectiles — engaña con auto antes de skill clave.",
+      "No empujes la oleada hacia él: cerca de su torre tiene súbditos para moverse con su E y su definitiva entra fácil.",
+      "Su muro de viento (W) para todo lo que se lanza a distancia: guarda tu habilidad clave hasta que lo gaste.",
+      "Si su equipo se cura mucho, compra pronto un objeto contra curación.",
     ],
     en: [
       "Don't push the wave: a high minion count means a free ult for him.",
@@ -36,8 +36,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Yone: {
     es: [
-      "Mantén distancia con su E (no puede ulti contigo lejos).",
-      "Después de su Q3 está vulnerable un segundo — punish.",
+      "Mantén la distancia cuando use su E: al acabar vuelve a donde empezó, y ahí lo pillas.",
+      "Tras su tercera Q (la que lanza por los aires) se queda un momento vendido: pega entonces.",
     ],
     en: [
       "Keep distance from his E — he can't ult if you're far.",
@@ -46,8 +46,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Zed: {
     es: [
-      "Compra Stopwatch a los 5min (recipe Seeker's o Zhonya's).",
-      "Si saca sombra cerca de ti, usa flash o dash perpendicular.",
+      "Compra pronto el Cronómetro: te salva de su definitiva.",
+      "Si suelta una sombra cerca de ti, apártate de lado o usa Destello: su daño entra por la sombra.",
     ],
     en: [
       "Buy Stopwatch by 5min (build into Seeker's or Zhonya's).",
@@ -56,8 +56,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Akali: {
     es: [
-      "Tu equipo necesita control wards rojos en cada fight (su shroud = invisible).",
-      "Tras su E, tiene 2.5s sin recharge — punish.",
+      "Lleva guardianes de control a cada pelea: dentro de su nube es invisible y así la ves.",
+      "Después de su E se queda sin su forma de escapar unos segundos: es el momento de pegarle.",
     ],
     en: [
       "Your team needs red Control Wards every fight (her shroud makes her invisible).",
@@ -66,8 +66,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Darius: {
     es: [
-      "No trades cuando tiene 5 stacks de pasiva — sangrarás.",
-      "Stay away de su E (pull); pisa el borde exterior de su Q (heal mínimo).",
+      "No pelees largo cuando tenga 5 marcas: su daño se dispara y te gana el cambio de golpes.",
+      "Aléjate de su E (te atrae) y ponte en el borde exterior de su Q: así casi no se cura.",
     ],
     en: [
       "Don't trade when he has 5 passive stacks — you'll bleed.",
@@ -76,8 +76,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Garen: {
     es: [
-      "Compra Executioner's — su pasiva regen es brutal.",
-      "Cancela su E con CC o disengage.",
+      "Su pasiva le cura mucho si deja de recibir daño: pégale poco y a menudo, y compra algo contra curación.",
+      "Para su giro (E) con un control o aléjate: dentro de él pierdes el cambio.",
     ],
     en: [
       "Buy Executioner's — his passive regen is brutal.",
@@ -86,8 +86,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Vayne: {
     es: [
-      "No le des wall (3er stack de pasiva = stun + dmg).",
-      "Burst antes del 3er stack — su tumble la hace inalcanzable.",
+      "No te quedes pegado a una pared: su E te lanza contra ella y te aturde.",
+      "Mátala rápido antes del tercer golpe seguido: con su Q se vuelve muy difícil de alcanzar.",
     ],
     en: [
       "Don't give her walls (3rd passive stack = stun + bonus dmg).",
@@ -96,8 +96,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Riven: {
     es: [
-      "Espera a que use Q3 + R antes de all-in.",
-      "Compra armadura early (Plated Steelcaps + Bramble).",
+      "Espera a que gaste la tercera Q y la definitiva antes de entrar a por ella.",
+      "Compra armadura pronto: casi todo su daño es físico.",
     ],
     en: [
       "Wait until she dumps Q3 + R before all-inning.",
@@ -106,8 +106,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Camille: {
     es: [
-      "Esquiva su E (wall hookshot) — sin él pierde mucho daño.",
-      "Mantén distancia de paredes — su E te stunea contra ellas.",
+      "Esquiva su E (se engancha a la pared y salta): sin ella pierde casi todo su daño.",
+      "No pelees pegado a paredes: su E te aturde si te alcanza junto a una.",
     ],
     en: [
       "Dodge her E (wall hookshot) — without it she loses most kill pressure.",
@@ -116,8 +116,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Fiora: {
     es: [
-      "Stay away de paredes — su Q es ilimitada cerca.",
-      "Bloquea sus vitals con stand atrás (no le des Q facil).",
+      "Cuidado cerca de paredes: le dan más formas de llegar a ti con su Q.",
+      "Muévete para no dejarle sus puntos débiles a tiro: cada uno que te rompe la cura y le da velocidad.",
     ],
     en: [
       "Stay off walls — her Q chains forever next to them.",
@@ -126,8 +126,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Irelia: {
     es: [
-      "No agrupes con minions — su Q es reset entre ellos.",
-      "Compra Mercury's — sus E + R te encadenan.",
+      "No te pongas entre súbditos con poca vida: su Q se recarga al rematarlos y salta de uno a otro.",
+      "Botas con tenacidad: su E y su definitiva encadenan controles.",
     ],
     en: [
       "Don't bunch up with minions — her Q resets between targets.",
@@ -136,8 +136,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Jax: {
     es: [
-      "Stun antes de que use su E (3s de inmunidad a autos).",
-      "Compra Bramble early para counter su sustain.",
+      "Cuando active su E esquiva tus ataques básicos unos segundos: espera a que acabe o aléjate.",
+      "No pelees largo a partir de su segundo objeto: gana los cambios largos.",
     ],
     en: [
       "Stun him before he uses E (3s auto-attack immunity).",
@@ -146,8 +146,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Renekton: {
     es: [
-      "Si tiene fury (3 stacks bar) se vuelve un asesino — bait el outplay.",
-      "All-in cuando esté sin fury y W en CD.",
+      "Con la barra de furia llena sus golpes son mucho más fuertes: aléjate hasta que la gaste.",
+      "Pégale cuando no tenga furia y su W (el aturdimiento) esté gastada.",
     ],
     en: [
       "When his Fury bar is full he's an assassin — bait the empowered combo.",
@@ -156,8 +156,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Sett: {
     es: [
-      "Espera a que use su W (true dmg) antes de all-in.",
-      "Su grab (E) ignora minions — anda con vision.",
+      "Espera a que gaste su W (el golpe fuerte que hace daño verdadero) antes de pelear.",
+      "Su E te agarra aunque haya súbditos en medio: no te pongas a su lado sin motivo.",
     ],
     en: [
       "Wait until his W (true damage) is spent before all-inning.",
@@ -166,8 +166,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Mordekaiser: {
     es: [
-      "Compra QSS o Mercurial — su R te separa del equipo.",
-      "Stay away de su E (pull) — te separa también.",
+      "Su definitiva te lleva solo con él a otro sitio: compra algo para quitarte controles si te la tira siempre.",
+      "Aléjate de su E: te atrae hacia él y te separa de tu equipo.",
     ],
     en: [
       "Buy QSS or Mercurial — his R isolates you from your team.",
@@ -176,8 +176,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Aatrox: {
     es: [
-      "Su Q tiene sweet spot — pisa el borde para esquivar el knock.",
-      "Compra Mortal Reminder o Executioner's contra su healing.",
+      "Su Q hace más daño y lanza por los aires en el borde: ponte dentro o fuera, nunca en el filo.",
+      "Se cura mucho: compra pronto un objeto contra curación.",
     ],
     en: [
       "His Q has a sweet spot — stand at the edge to dodge the knock-up.",
@@ -186,8 +186,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Gangplank: {
     es: [
-      "Rompe sus barriles con auto — punish con burst.",
-      "Su Q al stun (curse stack) hace mucho daño — bait el Q.",
+      "Rompe sus barriles con tus ataques antes de que los use.",
+      "Su Q hace mucho daño a distancia: no te quedes al alcance cuando está libre.",
     ],
     en: [
       "Break his barrels with autos — punish with burst when he wastes one.",
@@ -196,8 +196,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Ahri: {
     es: [
-      "Esquiva su charm (E) — sin él pierde 60% kill pressure.",
-      "Compra Velo del hada de la muerte como segundo objeto.",
+      "Esquiva su E (el beso que te atrae): sin ella pierde casi toda su capacidad de matar.",
+      "Si te mata mucho, compra pronto resistencia mágica.",
     ],
     en: [
       "Dodge her Charm (E) — without it she loses 60% of kill pressure.",
@@ -206,8 +206,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Syndra: {
     es: [
-      "Aléjate de sus esferas — su E te stunea con cualquier toque.",
-      "Su R es nuke de un solo target — mantente con tu equipo.",
+      "Aléjate de sus esferas: su E las empuja y te aturde si te tocan.",
+      "Su definitiva mata de un golpe a un solo objetivo: no te quedes solo con poca vida.",
     ],
     en: [
       "Stay away from her orbs — her E stuns through any of them.",
@@ -216,8 +216,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Orianna: {
     es: [
-      "Maneja distancia a su ball — no quedes en su radio de shockwave.",
-      "Sus E + flash R es la combo de teamfight — ward y disperse.",
+      "Fíjate dónde está su bola: todo su daño sale de ahí.",
+      "En peleas busca juntarlos con su definitiva: no os agrupéis alrededor de la bola.",
     ],
     en: [
       "Mind your distance from her ball — don't sit inside her Shockwave radius.",
@@ -226,8 +226,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Leblanc: {
     es: [
-      "Compra QSS — su R chain CC te puede matar instant.",
-      "Sigue a su clone con cuidado — su W return es escapatoria.",
+      "Si va a por ti siempre, compra algo para quitarte controles: su cadena (E) te deja sin poder moverte.",
+      "Tras su W vuelve al sitio de salida: no la persigas lejos.",
     ],
     en: [
       "Buy QSS — her R chain CC can instant you.",
@@ -236,8 +236,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Talon: {
     es: [
-      "Compra Stopwatch — su all-in es un nuke instant.",
-      "Ward tu jungla — su pasiva trepa muros.",
+      "Compra el Cronómetro: su entrada te mata de golpe.",
+      "Pon visión en tu jungla: salta muros con su E y aparece por sitios raros.",
     ],
     en: [
       "Buy Stopwatch — his all-in is an instant nuke.",
@@ -246,8 +246,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Diana: {
     es: [
-      "Cuando tenga 3 stacks de Q anda con cuidado — su E + R = burst lethal.",
-      "Stay separated — su R hace AOE damage si te agrupas.",
+      "Si te marca con su Q, puede saltar a ti con su R: aléjate.",
+      "No os agrupéis: su definitiva atrae a todos los que estén cerca.",
     ],
     en: [
       "When she has 3 Q stacks be careful — her E + R combo is lethal.",
@@ -256,8 +256,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Katarina: {
     es: [
-      "Mata sus daggers — sin pickup pierde el reset y daño.",
-      "CC durante su R cancela — Banshee's contra primer stun.",
+      "Aléjate de sus dagas en el suelo: al recogerlas hace daño y recarga su salto.",
+      "Cualquier control corta su definitiva: guárdalo para ese momento.",
     ],
     en: [
       "Step on her daggers before she picks them up — kills her resets.",
@@ -266,8 +266,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Veigar: {
     es: [
-      "Stay off su cage (E) — su stun a través te roba el flash + 2k daño.",
-      "Compra MR temprano — escala con dmg infinito.",
+      "No te acerques al borde de su jaula (E): si la tocas te aturde.",
+      "Su daño crece toda la partida: compra resistencia mágica a tiempo.",
     ],
     en: [
       "Stay off his Cage (E) — the stun on touching it costs you Flash + 2k damage.",
@@ -276,8 +276,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Annie: {
     es: [
-      "Cuenta sus stacks (4 = next spell stuns).",
-      "Cuando esté con stun listo, no te acerques — bait el Q.",
+      "Cuenta sus cargas: con 4, su siguiente habilidad aturde.",
+      "Con el aturdimiento listo no te acerques: espera a que lo gaste.",
     ],
     en: [
       "Count her stacks (4 = next spell stuns).",
@@ -286,8 +286,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Ekko: {
     es: [
-      "Su R lo hace inmune — espera a que la use antes de focusear.",
-      "Compra Executioner's — su pasiva heal es brutal.",
+      "Su definitiva lo devuelve atrás y lo cura: espera a que la gaste antes de ir a por él.",
+      "Su tercer golpe seguido hace mucho daño: no pelees largo con él.",
     ],
     en: [
       "His R makes him untargetable mid-cast — burn it before focusing.",
@@ -296,8 +296,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Sylas: {
     es: [
-      "No usar tu R cuando esté cerca — la roba.",
-      "Stay away durante su empowered Q (sustain + dmg alto).",
+      "Puede robar tu definitiva: no la uses cuando esté encima de ti.",
+      "Cuando tiene su W lista se cura mucho: no pelees largo con él.",
     ],
     en: [
       "Don't use your ult when he's nearby — he'll steal it.",
@@ -306,8 +306,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Caitlyn: {
     es: [
-      "Mata sus trampas antes de que las pise alguien.",
-      "Su net (E) tiene larga CD — punish con dash en CD.",
+      "Rompe o esquiva sus trampas antes de pelear.",
+      "Su E (el salto atrás con red) tarda en recargar: entra cuando la haya gastado.",
     ],
     en: [
       "Destroy her traps before someone steps on them.",
@@ -316,8 +316,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Draven: {
     es: [
-      "Si suelta su axe, harass — sin pickup pierde dmg.",
-      "Compra HP + armor temprano (Doran's Shield + Plated).",
+      "Si se le cae un hacha, pégale: sin recogerla pierde mucho daño.",
+      "Empieza con vida y armadura: en los primeros niveles hace muchísimo daño.",
     ],
     en: [
       "If he drops his Spinning Axe, harass — he loses damage without the pickup.",
@@ -326,8 +326,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Jhin: {
     es: [
-      "Cuenta sus balas (4 = quinta es crit garantizada).",
-      "Esquiva su W (1.5s wind-up) — visible y predecible.",
+      "Cuenta sus balas: la cuarta siempre es crítica.",
+      "Su W tarda en salir y se ve venir: apártate de la línea.",
     ],
     en: [
       "Count his bullets (4 = the 4th shot is a guaranteed crit).",
@@ -336,8 +336,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Lucian: {
     es: [
-      "Quédate atrás del minion (su passive dash necesita target cerca).",
-      "Punish después de su Q + dash — está corto de mobility.",
+      "Quédate detrás de tus súbditos: su Q te alcanza a través de ellos.",
+      "Tras gastar su salto (E) le cuesta escapar: castígale entonces.",
     ],
     en: [
       "Hide behind minions — his passive dash needs a nearby target.",
@@ -346,8 +346,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   MissFortune: {
     es: [
-      "Esquiva su double-up (Q) — sin él pierde poke.",
-      "CC durante su R cancela — channel ult.",
+      "Esquiva su Q rebotada: si te alcanza tras un súbdito hace mucho daño.",
+      "Su definitiva se corta con cualquier control: guárdalo para cuando la lance.",
     ],
     en: [
       "Dodge her Double Up (Q) — without it her poke disappears.",
@@ -356,8 +356,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Twitch: {
     es: [
-      "Compra Oracle/sweeper — su Q es invisibilidad.",
-      "Pink wards en cada fight — su unstealth = mass dmg.",
+      "Compra la Lente del oráculo: su Q lo hace invisible.",
+      "Lleva guardianes de control a las peleas: cuando aparece hace mucho daño de golpe.",
     ],
     en: [
       "Buy an Oracle Lens / Sweeper — his Q is stealth.",
@@ -366,8 +366,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Sivir: {
     es: [
-      "Su E spell shield bloquea tu key skill — bait con dummy.",
-      "Compra Edge of Night o early MR contra Sivir crit.",
+      "Su E bloquea una habilidad: amenaza con otra antes de usar la importante.",
+      "Si te gana la línea, juega seguro y espera a tu jungla.",
     ],
     en: [
       "Her E Spell Shield blocks your key skill — bait it with a dummy cast.",
@@ -376,8 +376,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Thresh: {
     es: [
-      "Esquiva su hook (Q) — kill pressure principal.",
-      "No quedes atrás cerca de minion — lantern boost gank.",
+      "Esquiva su gancho (Q): es casi todo su peligro.",
+      "Si su jungla está cerca, su linterna la trae al momento: no te alejes de tu torre.",
     ],
     en: [
       "Dodge his hook (Q) — that's his main kill pressure.",
@@ -386,8 +386,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Leona: {
     es: [
-      "Compra Mercury's — su CC chain es lethal sin tenacity.",
-      "Stay away cuando esté lvl 6 + jungla cerca.",
+      "Botas con tenacidad: encadena un control tras otro.",
+      "Con su definitiva lista y su jungla cerca, no te adelantes.",
     ],
     en: [
       "Buy Mercury's Treads — her CC chain is lethal without tenacity.",
@@ -396,8 +396,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Nautilus: {
     es: [
-      "Esquiva su hook (Q) — 1 sec wind-up visible.",
-      "Compra QSS si te chain CC.",
+      "Esquiva su gancho (Q): tarda un poco en salir y se ve venir.",
+      "Si te encadena controles una y otra vez, compra algo para quitártelos.",
     ],
     en: [
       "Dodge his hook (Q) — visible 1s wind-up.",
@@ -406,8 +406,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Pyke: {
     es: [
-      "Stay away de su Q (hook + slow) — escapatoria fácil con su E (stealth).",
-      "Compra Mercury's — su R execute es lethal con CC.",
+      "Esquiva su Q (el arpón que te atrae) y no le persigas cuando desaparece.",
+      "Su definitiva remata a cualquiera con poca vida: no te quedes a medio pelear con la vida baja.",
     ],
     en: [
       "Stay out of his Q range (hook + slow) — easy escape via his E (stealth).",
@@ -416,8 +416,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Lulu: {
     es: [
-      "Su W polymorph cancela tu key dash — bait antes de all-in.",
-      "Hard CC al ADC adherido a su shield.",
+      "Su W te convierte en un bicho sin poder usar habilidades: haz que la gaste antes de entrar.",
+      "Ve a por su tirador con controles fuertes: el escudo de Lulu no lo salva de eso.",
     ],
     en: [
       "Her W polymorph cancels your key dash — bait it before all-inning.",
@@ -426,8 +426,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Janna: {
     es: [
-      "Esquiva su Q (bubble lenta).",
-      "All-in en bubble CD.",
+      "Esquiva su Q (el tornado lento): si la gasta, entra.",
+      "Pelead cuando no tenga su definitiva: con ella os separa y cura a los suyos.",
     ],
     en: [
       "Dodge her Q (slow-moving Howling Gale).",
@@ -436,8 +436,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Rakan: {
     es: [
-      "Ward para evitar su W engage (charge).",
-      "Mercury's si te hace mucho CC.",
+      "Pon visión en los arbustos: entra de golpe con su W.",
+      "Si os controla mucho, botas con tenacidad.",
     ],
     en: [
       "Ward flanks to see his W engage (charge).",
@@ -446,8 +446,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Yuumi: {
     es: [
-      "Hard CC al ADC adherido — Yuumi cae al unattach.",
-      "Daña al ADC con burst — Yuumi heal no es suficiente.",
+      "Controla al que lleva encima: si se baja, Yuumi queda muy vendida.",
+      "Mata rápido al que va con ella: sus curas no alcanzan contra mucho daño de golpe.",
     ],
     en: [
       "Hard CC the carry she's attached to — Yuumi drops when she unattaches.",
@@ -456,8 +456,8 @@ const TIPS: Record<string, BilingualTips> = {
   },
   Zilean: {
     es: [
-      "Esquiva su double bomb — se activa al pisar.",
-      "Bait su ulti revive — focus después.",
+      "Si te pone dos bombas, aléjate de tu equipo: explotan juntas y aturden.",
+      "Su definitiva revive a un aliado: haz que la gaste y luego vuelve a por ese.",
     ],
     en: [
       "Dodge his double bomb — it triggers on second placement.",

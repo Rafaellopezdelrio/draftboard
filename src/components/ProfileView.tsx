@@ -3,7 +3,7 @@
 // Riot has no LP history), champions, the stored games grouped by day, and
 // the players you queue with (match-v5, official API).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
@@ -57,6 +57,9 @@ interface Props {
    *  and stay in memory, and what only exists for the user (LP history,
    *  last season, friends) is left out. */
   player?: { puuid: string; name: string; tag: string; region?: Region };
+  /** Own profile only: the account panels that used to sit in the detailed
+   *  draft view (playstyle, patch impact, pool, masteries). */
+  accountPanels?: ReactNode;
   onClose: () => void;
 }
 
@@ -124,7 +127,7 @@ const NO_RANKS = new Map<string, HeroRank>();
 const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
 const pct = (w: number, g: number) => (g > 0 ? Math.round((w / g) * 100) : 0);
 
-export function ProfileView({ db, rank, masteries: ownMasteries, player: playerProp, onClose }: Props) {
+export function ProfileView({ db, rank, masteries: ownMasteries, player: playerProp, accountPanels, onClose }: Props) {
   const { t, i18n } = useTranslation();
   useEscape(onClose);
   // The user's other accounts on this PC (the Accounts switcher): viewing one
@@ -544,6 +547,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
               </ul>
               {champMode === "mastery" && masteries.length === 0 && <p className="text-sm text-white/50">{t("profile.noMastery")}</p>}
             </section>
+            {!player && accountPanels}
           </div>
 
           <div className="flex flex-col gap-3 min-w-0">

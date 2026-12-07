@@ -9,7 +9,7 @@
 // Phase 2 (later) will layer on coach prompts ("vas 20cs por debajo", build
 // adapter based on enemy items, etc).
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useReducer } from "react";
 import { useTranslation } from "react-i18next";
 import { Activity, Crown, Sparkles, Timer, Shield, Zap } from "lucide-react";
 import { Panel } from "./ui/Panel";
@@ -29,7 +29,8 @@ import {
 } from "../services/liveTimers";
 import { displayGameMode } from "../data/gameModeNames";
 import { setOverlayVisible } from "../services/overlay";
-import { localItemName } from "../services/itemMeta";
+import { getItemMeta, loadItemMeta, localItemName, subscribeToItemMeta } from "../services/itemMeta";
+import { liveBuildContext, type LiveBuildContext } from "../engine/liveBuildContext";
 import { usePrefsStore } from "../state/prefsStore";
 import { suggestInGameAdaptations } from "../engine/inGameAdapter";
 import { getPowerSpikes } from "../data/powerSpikes";
@@ -83,6 +84,51 @@ interface LiveGamePanelProps {
   db?: ChampionDb | null;
 }
 
+const itemIcon = (patch: string, id: number) => `https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${id}.png`;
+
+/** "What to buy now": the state of the game in one line, the item that
+ *  answers it, and the piece your gold pays for. */
+function LiveBuildBlock({ ctx, patch }: { ctx: LiveBuildContext; patch: string }) {
+  const { t } = useTranslation();
+  const item = (id: number) => localItemName(id, getItemMeta(patch, id)?.name ?? "");
+  const lines: string[] = [];
+  if (ctx.state === "ahead") lines.push(t("liveBuild.ahead", { diff: ctx.killDiff }));
+  if (ctx.state === "behind") lines.push(t("liveBuild.behind"));
+  if (ctx.fed) {
+    lines.push(
+      t("liveBuild.fed", { name: ctx.fed.name, k: ctx.fed.kills, d: ctx.fed.deaths, type: t(`liveBuild.dmg.${ctx.fed.damage}`) })
+    );
+  }
+  if (ctx.teamDamage) lines.push(t(`liveBuild.team.${ctx.teamDamage}`));
+  if (lines.length === 0 && !ctx.defensive && !ctx.nextBuy) return null;
+  return (
+    <div className="border-t border-white/5 pt-2 mb-2 space-y-1" data-testid="live-build">
+      <p className="text-[10px] uppercase tracking-widest text-accent font-semibold">{t("liveBuild.title")}</p>
+      {lines.map((l) => (
+        <p key={l} className="text-[11px] text-white/75 leading-snug">{l}</p>
+      ))}
+      {ctx.defensive && (
+        <div className="flex items-center gap-2 p-1.5 rounded text-[11px] bg-meh/10 border border-meh/40">
+          <img src={itemIcon(patch, ctx.defensive.itemId)} alt="" className="w-7 h-7 rounded border border-border-subtle shrink-0" />
+          <span className="text-white">
+            {t("liveBuild.defensive", { item: item(ctx.defensive.itemId), type: t(`liveBuild.dmg.${ctx.defensive.vs}`) })}
+          </span>
+        </div>
+      )}
+      {ctx.nextBuy && (
+        <div className="flex items-center gap-2 p-1.5 rounded text-[11px] bg-good/10 border border-good/30">
+          <img src={itemIcon(patch, ctx.nextBuy.itemId)} alt="" className="w-7 h-7 rounded border border-border-subtle shrink-0" />
+          <span className="text-white">
+            {ctx.nextBuy.itemId === ctx.nextBuy.target
+              ? t("liveBuild.buyWhole", { item: item(ctx.nextBuy.itemId), price: ctx.nextBuy.price })
+              : t("liveBuild.buyPiece", { item: item(ctx.nextBuy.itemId), price: ctx.nextBuy.price, target: item(ctx.nextBuy.target) })}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
   const { t } = useTranslation();
   const liveState = useLiveGame(true);
@@ -92,6 +138,12 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
   // second instead of jumping every poll.
   const gameTime = useLiveGameTime(liveState);
   const showOverlay = usePrefsStore((s) => s.prefs.showInGameOverlay);
+  // Item prices and recipes for "what to buy now" (Data Dragon, cached).
+  const [, itemsLoaded] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeToItemMeta(itemsLoaded), []);
+  useEffect(() => {
+    if (db?.patch) void loadItemMeta(db.patch);
+  }, [db?.patch]);
 
   // Hooks must run unconditionally — useMemo before the early return.
   // Team-attributed objective control (dragon soul + baron) — joins event
@@ -168,6 +220,26 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
         myItems: myRecord?.items ?? [],
       })
     : [];
+
+  // Build in context: who is fed, ahead or behind, their real damage and
+  // what your gold buys now (Rafael, 07/12).
+  const buildCtx: LiveBuildContext | null =
+    myChamp && db
+      ? liveBuildContext({
+          me: myRecord ?? null,
+          myChampion: myChamp,
+          myTeamKills: myKills,
+          theirKills,
+          enemies: enemyPlayers,
+          championOf: (p) => {
+            const key = liveChampionKey(db, p as (typeof enemyPlayers)[number]);
+            return key ? db.champions[key] : undefined;
+          },
+          gold: me?.currentGold ?? 0,
+          target: inGameSuggestions.find((s) => s.priority === "core")?.itemId ?? null,
+          itemInfo: (id) => getItemMeta(db.patch, id),
+        })
+      : null;
 
   // Live coaching — laning state, death discipline, objective prep, resets.
   // Derived purely from the official Live Client snapshot (ToS-safe).
@@ -260,6 +332,8 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
           ))}
         </div>
       )}
+
+      {buildCtx && <LiveBuildBlock ctx={buildCtx} patch={db?.patch ?? ""} />}
 
       {/* Contextual counters — reacts to actual enemy item buys */}
       {inGameSuggestions.length > 0 && (

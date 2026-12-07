@@ -3,71 +3,36 @@
 // "smurf?" flag for accounts that look fresh. Replaces a manual lookup
 // in Porofessor: you see immediately who's reliable on your team.
 
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Shield, Users, Star, ShieldAlert, Swords } from "lucide-react";
 import { Panel } from "./ui/Panel";
-import { scoutTeam, type ScoutedPlayer } from "../services/lobbyScout";
-import { readLobby, dodgeHint, isSmurf } from "../engine/lobbyInsights";
-import { hiddenByGame, type LcuChampSelectSession, type LcuPlayer } from "../services/lcuService";
+import type { ScoutedPlayer } from "../services/lobbyScout";
+import { readLobby, dodgeHint, isSmurf, playerTags, type LiveCell } from "../engine/lobbyInsights";
+import type { LcuChampSelectSession } from "../services/lcuService";
 import type { ChampionDb } from "../types/champion";
 import { useDraftStore } from "../state/draftStore";
+import { useLobbyScout } from "../hooks/useLobbyScout";
 
 interface Props {
   session: LcuChampSelectSession | null;
   db: ChampionDb;
+  /** The detailed view's board: always open, not a collapsible panel. */
+  board?: boolean;
 }
 
-function LobbyScoutPanelInner({ session, db }: Props) {
+function LobbyScoutPanelInner({ session, db, board = false }: Props) {
   const { t } = useTranslation();
-  const [myTeam, setMyTeam] = useState<Array<ScoutedPlayer | null>>([]);
-  const [theirTeam, setTheirTeam] = useState<Array<ScoutedPlayer | null>>([]);
-  const [loading, setLoading] = useState(false);
   const myCellId = useDraftStore((s) => s.myCellId);
   const meCell = myCellId ?? session?.localPlayerCellId;
-  // Players the game hides on purpose are never looked up (Riot policy);
-  // you are always yourself. An id of 0 is skipped by scoutTeam.
-  const idOf = (p: LcuPlayer) => (hiddenByGame(p) && p.cellId !== meCell ? 0 : p.summonerId);
-  const hiddenCount = session
-    ? [...session.myTeam, ...session.theirTeam].filter((p) => idOf(p) === 0 && hiddenByGame(p)).length
-    : 0;
-
-  // Re-scout whenever the set of summonerIds changes. Champion changes
-  // (hover/lock) don't trigger a re-scan — only roster changes (player
-  // dodges, role swaps).
-  const myRosterKey = session?.myTeam
-    .map(idOf)
-    .filter(Boolean)
-    .sort()
-    .join(",");
-  const theirRosterKey = session?.theirTeam
-    .map(idOf)
-    .filter(Boolean)
-    .sort()
-    .join(",");
-
-  useEffect(() => {
-    if (!session) {
-      setMyTeam([]);
-      setTheirTeam([]);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([
-      scoutTeam(session.myTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }))),
-      scoutTeam(session.theirTeam.map((p: LcuPlayer) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }))),
-    ]).then(([mine, theirs]) => {
-      if (cancelled) return;
-      setMyTeam(mine);
-      setTheirTeam(theirs);
-      setLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myRosterKey, theirRosterKey]);
+  const { myTeam, theirTeam, loading, hiddenCount } = useLobbyScout(session, meCell);
+  // What each cell holds now (the scout keeps the champion of its own time).
+  const live = new Map(
+    [...(session?.myTeam ?? []), ...(session?.theirTeam ?? [])].map((p) => [
+      p.cellId,
+      { championId: p.championId || p.championPickIntent || 0, position: p.assignedPosition ?? "" },
+    ])
+  );
 
   if (!session) return null;
   if (myTeam.length === 0 && theirTeam.length === 0) {
@@ -94,7 +59,7 @@ function LobbyScoutPanelInner({ session, db }: Props) {
   return (
     <Panel
       padding="sm"
-      collapsible
+      collapsible={!board}
       defaultOpen={false}
       storageKey="lobbyScout"
       icon={<Users className="w-3 h-3" />}
@@ -148,13 +113,14 @@ function LobbyScoutPanelInner({ session, db }: Props) {
         </div>
       )}
 
-      <TeamColumn label={t("draft.yourTeam")} team={myTeam} db={db} colorClass="text-blue-300" />
+      <TeamColumn label={t("draft.yourTeam")} team={myTeam} db={db} live={live} colorClass="text-blue-300" />
       {theirTeam.some((p) => p) && (
         <div className="mt-2 pt-2 border-t border-white/5">
           <TeamColumn
             label={t("draft.enemies")}
             team={theirTeam}
             db={db}
+            live={live}
             colorClass="text-red-300"
           />
         </div>
@@ -194,11 +160,13 @@ function TeamColumn({
   label,
   team,
   db,
+  live,
   colorClass,
 }: {
   label: string;
   team: Array<ScoutedPlayer | null>;
   db: ChampionDb;
+  live: Map<number, LiveCell>;
   colorClass: string;
 }) {
   const visible = team.filter((p): p is ScoutedPlayer => Boolean(p));
@@ -210,7 +178,7 @@ function TeamColumn({
       </p>
       <ul className="space-y-1">
         {visible.map((p) => (
-          <PlayerRow key={p.summonerId} p={p} db={db} />
+          <PlayerRow key={p.summonerId} p={p} db={db} live={live.get(p.cellId)} />
         ))}
       </ul>
     </div>
@@ -240,11 +208,10 @@ function rankEmblemUrl(rank: string | undefined | null): string | null {
   return `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/emblem-${tier}.png`;
 }
 
-function PlayerRow({ p, db }: { p: ScoutedPlayer; db: ChampionDb }) {
+function PlayerRow({ p, db, live }: { p: ScoutedPlayer; db: ChampionDb; live?: LiveCell }) {
   const { t } = useTranslation();
-  const champ = Object.values(db.champions).find(
-    (c) => Number(c.key) === p.championId
-  );
+  const champ = db.champions[String(live?.championId || p.championId)];
+  const tags = playerTags(p, live);
   // Smurf heuristic lives in the engine (isSmurf) so the badge and any
   // engine-level read share one definition.
   const smurfHint = isSmurf(p);
@@ -277,6 +244,15 @@ function PlayerRow({ p, db }: { p: ScoutedPlayer; db: ChampionDb }) {
               smurf?
             </span>
           )}
+          {tags.map((tag) => (
+            <span
+              key={tag.key}
+              data-testid="lobby-tag"
+              className={`text-[9px] px-1 rounded shrink-0 ${tag.bad ? "text-meh bg-meh/10" : "text-good bg-good/10"}`}
+            >
+              {t(tag.key, tag.params)}
+            </span>
+          ))}
         </div>
         {p.soloRank && (
           <div className="flex items-center gap-1.5 text-[10px] text-white/55">
@@ -303,6 +279,24 @@ function PlayerRow({ p, db }: { p: ScoutedPlayer; db: ChampionDb }) {
         )}
         {!p.soloRank && (
           <p className="text-[10px] text-white/30">{t("lobby.noRanked")}</p>
+        )}
+        {p.soloRecent !== undefined && (
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[10px]" data-testid="lobby-solo-champs">
+            <span className="text-white/40">{t("lobby.soloChamps", { count: p.soloRecent })}</span>
+            {(p.soloChamps ?? []).map((c) => {
+              const champ = db.champions[String(c.championId)];
+              const wr = Math.round((c.wins / c.games) * 100);
+              return (
+                <span key={c.championId} className="inline-flex items-center gap-1 text-white/75">
+                  {champ && <img src={champ.iconUrl} alt="" className="w-4 h-4 rounded" loading="lazy" />}
+                  {champ?.name ?? `#${c.championId}`}
+                  <span className={wr >= 55 ? "text-good" : wr >= 48 ? "text-white/55" : "text-bad"}>
+                    {t("lobby.soloChampStat", { wr, games: c.games })}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
         )}
       </div>
     </li>

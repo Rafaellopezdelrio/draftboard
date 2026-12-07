@@ -211,3 +211,21 @@ function teamBalance(
         : "lobby.balanceEven";
   return { delta, textKey };
 }
+
+export interface LiveCell {
+  championId: number;
+  /** "top" / "jungle" / "middle" / "bottom" / "utility", or "" when unknown. */
+  position: string;
+}
+
+/** Small tags read from their last 20 games (Rafael, 07/12): first time on
+ * the champion, off their usual lane, a run of wins or losses. */
+export function playerTags(p: ScoutedPlayer, live: LiveCell | undefined): Array<{ key: string; params?: Record<string, number>; bad: boolean }> {
+  const out: Array<{ key: string; params?: Record<string, number>; bad: boolean }> = [];
+  const champ = live?.championId || p.championId;
+  if (champ && p.champGames && !p.champGames[champ]) out.push({ key: "lobby.tags.firstTime", bad: true });
+  const pos = live?.position.toUpperCase();
+  if (p.mainRole && pos && pos !== p.mainRole) out.push({ key: "lobby.tags.offRole", bad: true });
+  if (p.streak) out.push({ key: p.streak.win ? "lobby.tags.winStreak" : "lobby.tags.lossStreak", params: { n: p.streak.n }, bad: !p.streak.win });
+  return out;
+}

@@ -19,6 +19,7 @@ import {
 import { fetchLolvvvBuild } from "../services/lolvvvBuilds";
 import { isLegalRunePage, opggRunesToPage, runePageName } from "../services/runePages";
 import { pickCoherentSpells } from "../services/spellCoherence";
+import { adaptRunePageFor } from "../engine/runeAdvice";
 import type { Champion, ChampionDb, Role } from "../types/champion";
 
 interface Args {
@@ -332,7 +333,11 @@ async function apply(
       notifyRunes("noPage", i18n.t("autoRunes.noPage", { label }));
       return false;
     }
-    const result = await applyRunesResult(page);
+    // Tuned to the enemy picks known at this moment (Second Wind vs poke…).
+    const enemyKeys = useDraftStore.getState().enemy.flatMap((s) => (s.championKey ? [s.championKey] : []));
+    const { page: tuned, changes } = adaptRunePageFor(page, db.champions, enemyKeys);
+    if (changes.length) logRunes(`${label}: tuned for the enemy team (${changes.map((c) => `${c.from}->${c.to}`).join(", ")})`);
+    const result = await applyRunesResult(tuned);
     logRunes(`${label}: client write ${result.ok ? "ok" : `failed — ${result.detail}`}`);
     if (result.ok) return true;
     const reason = result.reason === "page-limit" ? "pageLimit" : "error";

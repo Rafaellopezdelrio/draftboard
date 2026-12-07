@@ -31,6 +31,23 @@ export interface ScoutedPlayer {
   soloGames: number;
   /** Whether we managed to fetch this player at all. */
   loaded: boolean;
+  puuid?: string;
+  /** Solo queue games among their last 20 games (any queue). */
+  soloRecent?: number;
+  /** Their most played champions in those solo queue games. */
+  soloChamps?: SoloChamp[];
+  /** Usual position in their last 20 games; null when mixed. */
+  mainRole?: "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | null;
+  /** Current run of wins or losses (3+), newest games first. */
+  streak?: { win: boolean; n: number } | null;
+  /** Games per champion id in their last 20 games (any queue). */
+  champGames?: Record<number, number>;
+}
+
+export interface SoloChamp {
+  championId: number;
+  games: number;
+  wins: number;
 }
 
 interface RawRankedStats {
@@ -77,6 +94,7 @@ export async function scoutPlayer(
       soloWinRate: 0,
       soloGames: 0,
       loaded: true,
+      puuid: profile.puuid,
     };
 
     // Ranked stats by PUUID — only available when client serves them
@@ -112,7 +130,100 @@ export async function scoutTeam(
   players: Array<{ cellId: number; championId: number; summonerId?: number }>
 ): Promise<Array<ScoutedPlayer | null>> {
   const valid = players.filter((p) => p.summonerId && p.summonerId > 0);
-  return Promise.all(
+  const out = await Promise.all(
     valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId!))
   );
+  await Promise.all(out.map((p) => (p?.puuid ? addSoloChamps(p) : null)));
+  return out;
+}
+
+/** Solo queue only: in Flex or 5s the client shows that queue's champions,
+ * not what they really play (Rafael, 07/12). */
+const SOLO_QUEUE = 420;
+/** Shorter games are remakes. */
+const REMAKE_SEC = 300;
+export const SOLO_CHAMPS_SHOWN = 3;
+
+interface LcuHistoryGame {
+  queueId?: number;
+  gameDuration?: number;
+  participants?: Array<{
+    championId?: number;
+    stats?: { win?: boolean };
+    timeline?: { lane?: string; role?: string };
+  }>;
+}
+
+type Position = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
+/** Their usual position needs this many games and this share of them. */
+const ROLE_MIN_GAMES = 5;
+const ROLE_MIN_SHARE = 0.5;
+/** A run of results this long is worth a tag. */
+export const STREAK_MIN = 3;
+
+function positionOf(t: { lane?: string; role?: string } | undefined): Position | null {
+  if (t?.role?.includes("SUPPORT")) return "UTILITY";
+  const lane = t?.lane;
+  return lane === "TOP" || lane === "JUNGLE" || lane === "MIDDLE" || lane === "BOTTOM" ? lane : null;
+}
+
+/** Their usual position, current run of wins or losses, and games per
+ * champion, over every queue (the client's list is newest first). */
+export function habitsOf(games: LcuHistoryGame[]): {
+  mainRole: Position | null;
+  streak: { win: boolean; n: number } | null;
+  champGames: Record<number, number>;
+} {
+  const real = games.filter((g) => (g.gameDuration ?? 0) >= REMAKE_SEC && g.participants?.[0]?.championId);
+  const roles = new Map<Position, number>();
+  const champGames: Record<number, number> = {};
+  for (const g of real) {
+    const p = g.participants![0];
+    champGames[p.championId!] = (champGames[p.championId!] ?? 0) + 1;
+    const pos = positionOf(p.timeline);
+    if (pos) roles.set(pos, (roles.get(pos) ?? 0) + 1);
+  }
+  const [topRole, topCount] = [...roles.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  const mainRole = topCount >= ROLE_MIN_GAMES && topCount / real.length >= ROLE_MIN_SHARE ? topRole : null;
+  let n = 0;
+  const first = real[0]?.participants![0].stats?.win;
+  while (n < real.length && !!real[n].participants![0].stats?.win === !!first) n++;
+  const streak = real.length > 0 && n >= STREAK_MIN ? { win: !!first, n } : null;
+  return { mainRole, streak, champGames };
+}
+
+/** Champions by solo queue games in a player's history (the client's list
+ * holds only that player), most played first. */
+export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs: SoloChamp[] } {
+  const by = new Map<number, SoloChamp>();
+  let recent = 0;
+  for (const g of games) {
+    const p = g.participants?.[0];
+    if (g.queueId !== SOLO_QUEUE || (g.gameDuration ?? 0) < REMAKE_SEC || !p?.championId) continue;
+    recent++;
+    const c = by.get(p.championId) ?? { championId: p.championId, games: 0, wins: 0 };
+    c.games++;
+    if (p.stats?.win) c.wins++;
+    by.set(p.championId, c);
+  }
+  const champs = [...by.values()].sort((a, b) => b.games - a.games || b.wins - a.wins);
+  return { recent, champs: champs.slice(0, SOLO_CHAMPS_SHOWN) };
+}
+
+/** What they play in solo queue, from the client's history of the player
+ * (official local API, no Riot key spent). The client gives only the last
+ * 20 games of any queue, so this is "recent", not the whole season. */
+async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
+  try {
+    const res = await invoke<{ games?: { games?: LcuHistoryGame[] } }>("lcu_get_json", {
+      path: `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=0&endIndex=20`,
+    });
+    const games = res?.games?.games ?? [];
+    const { recent, champs } = soloChampsOf(games);
+    p.soloRecent = recent;
+    p.soloChamps = champs;
+    Object.assign(p, habitsOf(games));
+  } catch {
+    // History unavailable: rank only.
+  }
 }

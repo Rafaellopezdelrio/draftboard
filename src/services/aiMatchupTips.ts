@@ -110,29 +110,34 @@ export async function generateMatchupTips(
   }
   const key = matchupCacheKey(input.position, input.enemyPosition);
 
-  const systemPrompt = `Eres un coach pro de League of Legends. Generas tips de matchup específicos: 3-4 bullets cortos, accionables, basados en mecánicas reales (cooldowns, power spikes, thresholds). NADA de generalidades. ${input.language === "en" ? "Respond in English." : "Responde en español de España: tú, nunca vos."}
+  const en = input.language === "en";
+  // Short on purpose: champ select is fast (Rafael, 07/12: "detallados pero
+  // no un textaco"). One line per moment of the game.
+  const systemPrompt = `Eres un coach pro de League of Legends. Das consejos de matchup concretos, basados en mecánicas reales (habilidades, enfriamientos, niveles, objetos). NADA de generalidades. Cada línea, una o dos frases cortas: máximo 25 palabras. ${en ? "Respond in English." : "Responde en español de España: tú, nunca vos."} Nombres de habilidades, objetos y runas ${en ? "in English" : "en español, como en el cliente de LoL en España"}.
 
-${plainStyle(input.language === "en" ? "en" : "es", { closingTip: false })}`;
+${plainStyle(en ? "en" : "es", { closingTip: false })}`;
+
+  const L = en
+    ? { early: "Levels 1-3", six: "At 6", fights: "Teamfights", threat: "How they threaten you", play: "How to play it", item: "Item" }
+    : { early: "Niveles 1-3", six: "A nivel 6", fights: "Peleas", threat: "Cómo te amenaza", play: "Cómo jugarle", item: "Objeto" };
 
   const userPrompt = isLaneMatchup(input.position, input.enemyPosition)
     ? `Matchup: yo juego ${input.championAName} ${input.position}, enemigo es ${input.championBName} ${input.enemyPosition ?? input.position}. Parche ${input.patch}.
 
-Dame 3-4 tips concretos:
-- Cómo tradear (cooldown windows, niveles donde gano/pierdo)
-- Item core anti-él (specific items)
-- Mistake típico que comete y cómo punish
-- Power spike crítico a respetar
+Dame exactamente 3 líneas, con este formato:
+**${L.early}:** quién gana la línea al principio. Cómo tradear: qué habilidad esperar a que gaste, cuándo pegar y cuándo irte.
+**${L.six}:** qué cambia con las definitivas y qué respetar.
+**${L.fights}:** cómo jugarle cuando os juntáis todos y, si hace falta, un objeto contra él.
 
-Formato: bullets de 1-2 líneas. Nada de intro/outro.`
-    : `Yo juego ${input.championAName} ${input.position}. ${input.championBName} es del equipo enemigo y juega ${input.enemyPosition ?? "un rol desconocido"}: NO es mi rival de línea, no me des tips de laneo contra él. Parche ${input.patch}.
+Nada de intro ni despedida.`
+    : `Yo juego ${input.championAName} ${input.position}. ${input.championBName} es del equipo enemigo y juega ${input.enemyPosition ?? "un rol desconocido"}: NO es mi rival de línea, no me des consejos de línea contra él. Parche ${input.patch}.
 
-Dame 3-4 tips concretos:
-- Cómo me amenaza en skirmishes y teamfights (engage, burst, rango)
-- Cómo jugar ganks, roams o peleas contra él desde mi rol
-- Item core anti-él (specific items)
-- Power spike crítico a respetar
+Dame exactamente 3 líneas, con este formato:
+**${L.threat}:** su forma de entrar o de hacer daño en peleas y escaramuzas, y su momento fuerte.
+**${L.play}:** qué hacer desde mi rol (emboscadas, rotaciones, peleas).
+**${L.item}:** un objeto contra él y por qué.
 
-Formato: bullets de 1-2 líneas. Nada de intro/outro.`;
+Nada de intro ni despedida.`;
 
   const text = await callAi({
     provider: input.provider,

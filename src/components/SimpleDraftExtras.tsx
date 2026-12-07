@@ -15,6 +15,9 @@ import { fetchOpggBuild, SUMMONER_SPELL_META } from "../services/opggBuilds";
 import { applyRunesResult, applySummonerSpells, type RunePageInput } from "../services/lcuService";
 import { pickAutoRunePage, pickAutoSpells } from "../state/autoActions";
 import { PerkIcon, SpellIcon } from "./build/icons";
+import { RuneChanges } from "./build/RuneChanges";
+import { SkillIcon } from "./build/SkillIcon";
+import { adaptRunePageFor } from "../engine/runeAdvice";
 
 const STRIP = "rounded-2xl bg-bg-elev/60 border border-border-subtle px-4 py-3 flex items-center gap-3 min-w-0";
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-white/45 w-16 shrink-0";
@@ -135,7 +138,18 @@ export function maxOrderOf(order: string): string[] {
 }
 
 /** Runes, spells and skill order for the chosen champion + one apply button. */
-export function SimplePrepare({ db, champion, role }: { db: ChampionDb; champion: Champion; role: Role }) {
+export function SimplePrepare({
+  db,
+  champion,
+  role,
+  enemyKeys = [],
+}: {
+  db: ChampionDb;
+  champion: Champion;
+  role: Role;
+  /** Enemy picks: the page is tuned for them before it's shown and applied. */
+  enemyKeys?: string[];
+}) {
   const { t } = useTranslation();
   const want = `${champion.key}:${role}`;
   const [got, setGot] = useState<{
@@ -169,7 +183,9 @@ export function SimplePrepare({ db, champion, role }: { db: ChampionDb; champion
 
   const data = got?.key === want ? got : null;
   if (!data) return <p className="text-xs text-white/45">{t("simple.buyLoading")}</p>;
-  const { page, spells, skills } = data;
+  const { spells, skills } = data;
+  const tuned = data.page ? adaptRunePageFor(data.page, db.champions, enemyKeys) : null;
+  const page = tuned?.page ?? null;
   if (!page && !spells && !skills) return null;
 
   const spellName = (id: number) =>
@@ -210,6 +226,7 @@ export function SimplePrepare({ db, champion, role }: { db: ChampionDb; champion
           </div>
         </div>
       )}
+      {tuned && <RuneChanges changes={tuned.changes} />}
       {spells && (
         <div className="flex items-center gap-2">
           <span className={LABEL}>{t("simple.prepSpells")}</span>
@@ -227,9 +244,7 @@ export function SimplePrepare({ db, champion, role }: { db: ChampionDb; champion
             {skills.map((s, i) => (
               <span key={s} className="flex items-center gap-1">
                 {i > 0 && <span className="text-white/30 text-xs">›</span>}
-                <span className="w-7 h-7 rounded-md bg-blue-500/15 text-blue-300 text-sm font-bold grid place-items-center">
-                  {s}
-                </span>
+                <SkillIcon letter={s} championId={champion.id} patch={db.patch} />
               </span>
             ))}
           </div>

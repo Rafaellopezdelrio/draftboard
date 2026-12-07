@@ -1,0 +1,68 @@
+// Scouted players of both teams in champ select, shared by the lobby panel
+// and the team coach (rival solo queue mains -> ban / take calls). One fetch
+// per roster: callers with the same roster share the same promise.
+
+import { useEffect, useState } from "react";
+import { scoutTeam, type ScoutedPlayer } from "../services/lobbyScout";
+import { hiddenByGame, type LcuChampSelectSession, type LcuPlayer } from "../services/lcuService";
+
+export interface LobbyScout {
+  myTeam: Array<ScoutedPlayer | null>;
+  theirTeam: Array<ScoutedPlayer | null>;
+  loading: boolean;
+  /** Players the game hides on purpose (never looked up, Riot policy). */
+  hiddenCount: number;
+}
+
+type Teams = [Array<ScoutedPlayer | null>, Array<ScoutedPlayer | null>];
+const cache = new Map<string, { at: number; promise: Promise<Teams> }>();
+/** A roster seen again later (same group, next game) is scouted afresh. */
+const CACHE_MS = 10 * 60_000;
+const CACHE_MAX = 8;
+
+export function useLobbyScout(session: LcuChampSelectSession | null, meCell: number | null | undefined): LobbyScout {
+  const [teams, setTeams] = useState<{ key: string; mine: Teams[0]; theirs: Teams[1] } | null>(null);
+  // You are always yourself; an id of 0 is skipped by scoutTeam.
+  const idOf = (p: LcuPlayer) => (hiddenByGame(p) && p.cellId !== meCell ? 0 : p.summonerId);
+  const hiddenCount = session
+    ? [...session.myTeam, ...session.theirTeam].filter((p) => idOf(p) === 0 && hiddenByGame(p)).length
+    : 0;
+  // Re-scout only on roster changes (dodges, swaps), not on hovers or locks.
+  const roster = (team: LcuPlayer[] | undefined) => (team ?? []).map(idOf).filter(Boolean).sort().join(",");
+  const key = session ? `${roster(session.myTeam)}|${roster(session.theirTeam)}` : "";
+
+  useEffect(() => {
+    if (!session) return;
+    const hit = cache.get(key);
+    let promise = hit && Date.now() - hit.at < CACHE_MS ? hit.promise : undefined;
+    if (!promise) {
+      const asInput = (team: LcuPlayer[]) =>
+        team.map((p) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }));
+      promise = Promise.all([scoutTeam(asInput(session.myTeam)), scoutTeam(asInput(session.theirTeam))]);
+      cache.delete(key);
+      cache.set(key, { at: Date.now(), promise });
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    }
+    let cancelled = false;
+    promise.then(([mine, theirs]) => {
+      if (!cancelled) setTeams({ key, mine, theirs });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const current = session && teams?.key === key ? teams : null;
+  return {
+    myTeam: current?.mine ?? [],
+    theirTeam: current?.theirs ?? [],
+    loading: !!session && !current,
+    hiddenCount,
+  };
+}
+
+/** Test hook: forget shared scouts between tests. */
+export function clearLobbyScoutCache() {
+  cache.clear();
+}

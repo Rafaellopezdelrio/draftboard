@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => mockInvoke(...args),
 }));
 
-import { scoutPlayer, scoutTeam } from "./lobbyScout";
+import { habitsOf, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
   beforeEach(() => {
@@ -130,5 +130,64 @@ describe("scoutTeam", () => {
     ]);
     // At least 2 lookups inflight at the same time -> parallel.
     expect(maxInFlight).toBeGreaterThan(1);
+  });
+});
+
+describe("soloChampsOf", () => {
+  const game = (queueId: number, championId: number, win: boolean, gameDuration = 1800) => ({
+    queueId,
+    gameDuration,
+    participants: [{ championId, stats: { win } }],
+  });
+
+  it("counts solo queue games per champion, most played first, with wins", () => {
+    const out = soloChampsOf([
+      game(420, 1, true),
+      game(420, 2, false),
+      game(420, 1, false),
+      game(440, 3, true), // Flex: left out
+      game(710, 3, true), // 5s: left out
+      game(420, 4, true, 200), // remake: left out
+    ]);
+    expect(out.recent).toBe(3);
+    expect(out.champs).toEqual([
+      { championId: 1, games: 2, wins: 1 },
+      { championId: 2, games: 1, wins: 0 },
+    ]);
+  });
+
+  it("keeps the top three and handles no solo queue at all", () => {
+    expect(soloChampsOf([1, 2, 3, 4].map((c) => game(420, c, true))).champs).toHaveLength(3);
+    expect(soloChampsOf([game(440, 1, true)])).toEqual({ recent: 0, champs: [] });
+  });
+});
+
+describe("habitsOf", () => {
+  const g = (championId: number, win: boolean, lane: string, role = "SOLO", gameDuration = 1800) => ({
+    queueId: 420,
+    gameDuration,
+    participants: [{ championId, stats: { win }, timeline: { lane, role } }],
+  });
+
+  it("usual position, streak from the newest game and games per champion", () => {
+    const out = habitsOf([
+      g(1, true, "JUNGLE", "NONE"),
+      g(1, true, "JUNGLE", "NONE"),
+      g(2, true, "JUNGLE", "NONE"),
+      g(2, false, "NONE", "SUPPORT"),
+      g(1, false, "JUNGLE", "NONE"),
+      g(3, true, "JUNGLE", "NONE"),
+      g(3, true, "TOP", "SOLO", 100), // remake: ignored
+    ]);
+    expect(out.mainRole).toBe("JUNGLE");
+    expect(out.streak).toEqual({ win: true, n: 3 });
+    expect(out.champGames).toEqual({ 1: 3, 2: 2, 3: 1 });
+  });
+
+  it("no position when mixed or few games, no streak under three", () => {
+    const out = habitsOf([g(1, true, "TOP"), g(1, false, "MIDDLE"), g(1, true, "BOTTOM", "CARRY")]);
+    expect(out.mainRole).toBeNull();
+    expect(out.streak).toBeNull();
+    expect(habitsOf([]).streak).toBeNull();
   });
 });

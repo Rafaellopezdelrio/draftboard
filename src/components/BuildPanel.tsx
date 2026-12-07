@@ -10,7 +10,7 @@ import {
 } from "../services/aggregateRepo";
 import type { ChampionDb, Role } from "../types/champion";
 import { applyRunesResult } from "../services/lcuService";
-import { isLegalRunePage, runePageName } from "../services/runePages";
+import { isLegalRunePage, opggRunesToPage, runePageName } from "../services/runePages";
 import { localItemName } from "../services/itemMeta";
 import { OpggBuildSection } from "./build/OpggBuildSection";
 import { MatchupBuildCard } from "./build/MatchupBuildCard";
@@ -22,10 +22,12 @@ import {
   type BuildAdaptation,
 } from "../engine/adaptiveBuildEngine";
 import { PowerSpikesBars } from "./PowerSpikesBars";
-import { fetchOpggBuild, type OpggBuild } from "../services/opggBuilds";
+import { fetchOpggBuild, pickMostPopular, type OpggBuild } from "../services/opggBuilds";
 import { suggestInGameAdaptations, type InGameSuggestion } from "../engine/inGameAdapter";
 import { aramAdvice } from "../engine/aramEngine";
-import { runeAdvice } from "../engine/runeAdvice";
+import { adaptRunePageFor, runeAdvice } from "../engine/runeAdvice";
+import { RuneChanges } from "./build/RuneChanges";
+import { SkillIcon } from "./build/SkillIcon";
 import type { Champion } from "../types/champion";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { findMyPlayer, liveLaneOpponentKey } from "../services/liveClient";
@@ -132,6 +134,14 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
     [champ, enemyKeys, db]
   );
 
+  // What the applied page swaps for this enemy team (same page the
+  // auto-apply usually sends: op.gg's most played one).
+  const runeChanges = useMemo(() => {
+    const top = opggBuild?.runes ? pickMostPopular(opggBuild.runes) : null;
+    const page = top ? opggRunesToPage(top, "") : null;
+    return page ? adaptRunePageFor(page, db.champions, enemyKeys).changes : [];
+  }, [opggBuild, db, enemyKeys]);
+
   // Live in-game contextual adapter — reads enemy item snapshots from
   // localhost:2999 and emits Grievous Wounds / armor pen / etc as the
   // match progresses. Only active when the player is actually mid-match;
@@ -237,6 +247,7 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
         championName={champ.name}
         role={role}
         patch={db.patch}
+        enemies={enemyKeys.map((k) => db.champions[k]).filter((c): c is Champion => Boolean(c))}
       />
 
       {opggLoading && (
@@ -322,20 +333,24 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
           <p className="text-xs text-white/50 mb-1">{t("build.abilities")}</p>
           <p className="text-sm text-white">
             {t("build.firstSkills")}{" "}
-            <span className="text-accent">
-              {skills.firstThree
-                .split("")
-                .map((s) => SKILL_LABEL[Number(s)])
-                .join(" → ")}
+            <span className="inline-flex items-center gap-1 align-middle">
+              {skills.firstThree.split("").map((s, i) => (
+                <span key={i} className="inline-flex items-center gap-1">
+                  {i > 0 && <span className="text-white/30 text-xs">→</span>}
+                  <SkillIcon letter={SKILL_LABEL[Number(s)]} championId={champ.id} patch={db.patch} />
+                </span>
+              ))}
             </span>
           </p>
           <p className="text-sm text-white">
             {t("build.maxOrder")}{" "}
-            <span className="text-accent">
-              {skills.maxOrder
-                .split("")
-                .map((s) => SKILL_LABEL[Number(s)])
-                .join(" > ")}
+            <span className="inline-flex items-center gap-1 align-middle">
+              {skills.maxOrder.split("").map((s, i) => (
+                <span key={i} className="inline-flex items-center gap-1">
+                  {i > 0 && <span className="text-white/30 text-xs">&gt;</span>}
+                  <SkillIcon letter={SKILL_LABEL[Number(s)]} championId={champ.id} patch={db.patch} />
+                </span>
+              ))}
             </span>
           </p>
         </div>
@@ -382,12 +397,18 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
                 }
                 const gen = importGenRef.current;
                 setImportStatus(t("build.applying"));
-                const res = await applyRunesResult({
-                  name: runePageName(`${champ.name} ${role}`),
-                  primaryStyleId: runes.primaryStyle,
-                  subStyleId: runes.subStyle,
-                  selectedPerkIds: [...runes.perks, ...runes.shards],
-                });
+                const res = await applyRunesResult(
+                  adaptRunePageFor(
+                    {
+                      name: runePageName(`${champ.name} ${role}`),
+                      primaryStyleId: runes.primaryStyle,
+                      subStyleId: runes.subStyle,
+                      selectedPerkIds: [...runes.perks, ...runes.shards],
+                    },
+                    db.champions,
+                    enemyKeys
+                  ).page
+                );
                 const ok = res.ok;
                 const limit = !res.ok && res.reason === "page-limit";
                 if (gen === importGenRef.current) {
@@ -429,7 +450,8 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
         </div>
       )}
 
-      {runeTips.length > 0 && (
+      <RuneChanges changes={runeChanges} />
+      {runeTips.length > 0 && runeChanges.length === 0 && (
         <div className="rounded-md border border-accent/20 bg-accent/5 p-2">
           <p className="text-[10px] uppercase tracking-wide text-accent/80 font-semibold mb-1">
             {t("build.runesVsComp")}

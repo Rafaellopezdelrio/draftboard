@@ -203,12 +203,32 @@
     "trinketFarsight": "Ya eres nivel 9: cambia el trinket al azul, la Visión lejana modificada, en tu próxima vuelta a base. Es gratis.",
     "trinketSupport": "Tu objeto de support ya pone wards: cambia el trinket a la Lente del oráculo en tu próxima vuelta a base. Es gratis."
   },
+  "liveBuild": {
+    "title": "Qué comprar ahora",
+    "ahead": "Vais por delante ({{diff}} muertes más): compra daño para rematar, la defensa puede esperar.",
+    "behind": "Vais por detrás: compra algo para aguantar antes que más daño.",
+    "fed": "{{name}} va {{k}}/{{d}} y hace daño {{type}}.",
+    "team": {
+      "ap": "Por lo que han comprado, casi todo su daño es mágico.",
+      "ad": "Por lo que han comprado, casi todo su daño es físico.",
+      "mixed": "Por lo que han comprado, su daño está repartido entre físico y mágico."
+    },
+    "dmg": { "ap": "mágico", "ad": "físico" },
+    "defensive": "{{item}}: te protege de su daño {{type}}.",
+    "buyWhole": "Con tu oro llega para {{item}} ({{price}}).",
+    "buyPiece": "Con tu oro: {{item}} ({{price}}), parte de {{target}}."
+  },
   "runeAdvice": {
-    "apHeavy": "Comp AP-heavy: shard de MR (fila 3) en vez de armadura.",
-    "adHeavy": "Comp AD-heavy: shard de armadura; Bone Plating/Segunda Piel si te all-inean.",
-    "poke": "Mucho poke: Second Wind + shard de HP para sostener antes de pelear.",
-    "ccHeavy": "CC pesado: Tenacidad — Mercuriales o runa Unflinching para no quedar encadenado.",
-    "balanced": "Comp equilibrada: mantén la página estándar; ajusta shards al matchup de carril."
+    "apHeavy": "Mucho daño mágico: las runas ya no dan resistencia mágica; cógela en las botas y en el segundo objeto.",
+    "adHeavy": "Mucho daño físico: si llevas Valor, la runa contra ráfagas de daño; la armadura va en los objetos.",
+    "poke": "Mucho daño a distancia: si llevas Valor, Segundo aliento; y fragmento de vida.",
+    "ccHeavy": "Mucho control: fragmento de tenacidad y, si llevas Valor, Inquebrantable.",
+    "balanced": "Equipo equilibrado: deja la página de siempre.",
+    "why": {
+      "poke": "mucho daño a distancia",
+      "ad": "mucho daño físico",
+      "cc": "mucho control"
+    }
   },
   "aram": {
     "poke": "Poke: castiga a distancia y farmea daño antes de pelear; no entres sin tu combo listo.",
@@ -266,7 +286,9 @@
     "toastApplyErrorTitle": "Error aplicando runas",
     "toastAppliedDetail": "El cliente de LoL ya tiene la página activa.",
     "toastApplyErrorDetail": "Abre el cliente y reintenta.",
-    "runesVsComp": "Runas vs su comp",
+    "runeChange": "Cambiado: {{from}} → {{to}} ({{why}})",
+    "runeChangeTitle": "Runas cambiadas contra su equipo",
+    "runesVsComp": "Runas contra su equipo",
     "powerSpikes": "Cuándo es fuerte",
     "proBuilds": "Builds de pros",
     "proBuildsLoading": "Cargando builds de pros…",
@@ -434,9 +456,16 @@
     "toastOneTrick": "🎯 One-trick: {{champ}} ({{k}}k puntos)"
   },
   "matchupTips": {
-    "title": "Tips de matchup",
-    "configApiKey": "Configura API key ({{provider}})",
-    "aiTips": "AI tips"
+    "title": "Contra los rivales",
+    "configApiKey": "Configura la clave de la IA ({{provider}})",
+    "aiTips": "Consejos con {{me}} contra él",
+    "aiLoading": "Preparando consejos…",
+    "aiFailed": "No se han podido preparar los consejos. Prueba otra vez.",
+    "laneOpponent": "tu rival de línea",
+    "youWin": "ganas el {{wr}} %",
+    "theyWin": "pierdes: ganas el {{wr}} %",
+    "pairTitle": "En {{games}} partidas de este enfrentamiento",
+    "beatenBy": "Le ganan:"
   },
   "coach": {
     "trinket": {
@@ -748,6 +777,17 @@
     "hiddenPlayers_one": "1 jugador oculto por el juego: no se analiza.",
     "hiddenPlayers_other": "{{count}} jugadores ocultos por el juego: no se analizan.",
     "noRanked": "Sin ranked esta temporada",
+    "soloChamps_zero": "Sin SoloQ en sus últimas 20 partidas",
+    "soloChamps_one": "SoloQ (1 de sus últimas 20):",
+    "soloChamps_other": "SoloQ ({{count}} de sus últimas 20):",
+    "soloTitle": "Lo que juegan en SoloQ",
+    "soloChampStat": "{{games}} p. · {{wr}} %",
+    "tags": {
+      "firstTime": "primera vez",
+      "offRole": "fuera de línea",
+      "winStreak": "racha {{n}} victorias",
+      "lossStreak": "racha {{n}} derrotas"
+    },
     "statLine": "{{wr}}% · {{games}}g",
     "carryReason": "{{stat}} — tu win condition, juega alrededor suyo.",
     "liabilitySmall": "{{stat}} — muestra pequeña / posible autofill, no dependas de él.",
@@ -1550,9 +1590,14 @@
     }
   },
   "tabs": {
-    "picks": "Picks",
+    "picks": "Selección",
     "build": "Build",
-    "buildEmpty": "Bloquea tu campeón para ver build, runas y consejos."
+    "buildEmpty": "Bloquea tu campeón para ver build, runas y consejos.",
+    "live": "En partida",
+    "liveEmpty": "Aquí verás tu partida en cuanto empiece: objetivos, oro, qué comprar y cómo van las líneas.",
+    "choose": "Qué elegir",
+    "rivals": "Los rivales",
+    "plan": "Composición y plan"
   },
   "dataPrivacy": {
     "title": "Tus datos",
@@ -2741,6 +2786,11 @@
     "going": "Vais a: {{style}}",
     "changed": "El draft os lleva a {{style}} (por campeones os iba {{planned}}).",
     "gap": "Os falta {{kinds}}.",
+    "banTag": "Banear",
+    "takeTag": "Cogedlo",
+    "ban": "{{champion}}: {{rival}} lo juega mucho ({{games}} p. · {{wr}} %)",
+    "take": "{{champion}} para {{by}}: encaja en vuestra compo y se lo quitáis a {{rival}} ({{games}} p. · {{wr}} %)",
+    "who": "{{player}}: {{champion}} ({{kind}})",
     "todo": "Qué hacer: {{what}}",
     "and": " y ",
     "styles": {

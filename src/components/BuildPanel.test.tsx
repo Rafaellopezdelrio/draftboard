@@ -48,6 +48,7 @@ vi.mock("../services/perkIcons", () => ({
 vi.mock("../engine/inGameAdapter", () => ({ suggestInGameAdaptations: vi.fn() }));
 // ItemIcon would lazily fetch DDragon items.json — keep it offline.
 vi.mock("../services/itemMeta", () => ({
+  ddragonLocale: () => "es_ES",
   getItemMeta: () => null,
   subscribeToItemMeta: () => () => {},
   localItemName: (_id: number, fallback: string) => fallback,
@@ -276,8 +277,8 @@ describe("BuildPanel — loading & fallbacks", () => {
     expect(screen.getByText(/55% WR ·/)).toHaveTextContent("55% WR · 200 partidas");
 
     expect(screen.getByText("Habilidades")).toBeInTheDocument();
-    expect(screen.getByText("Q → W → E")).toBeInTheDocument();
-    expect(screen.getByText("Q > E > W")).toBeInTheDocument();
+    // First three, then max order — one icon (letter until spells load) each.
+    expect(screen.getAllByTestId("skill-icon").map((s) => s.textContent)).toEqual(["Q", "W", "E", "Q", "E", "W"]);
 
     expect(screen.getByText("Runas recomendadas")).toBeInTheDocument();
     // First 4 perks are the primary tree (large), the rest are small.
@@ -422,18 +423,18 @@ describe("BuildPanel — enemy comp & live game", () => {
   it("adds rune tips for an AP-heavy poke comp and none without enemies", async () => {
     const { unmount } = renderPanel({ enemyKeys: ["99", "101", "1"] });
     await act(async () => {});
-    expect(screen.getByText("Runas vs su comp")).toBeInTheDocument();
+    expect(screen.getByText("Runas contra su equipo")).toBeInTheDocument();
     expect(
-      screen.getByText("Comp AP-heavy: shard de MR (fila 3) en vez de armadura.")
+      screen.getByText("Mucho daño mágico: las runas ya no dan resistencia mágica; cógela en las botas y en el segundo objeto.")
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Mucho poke: Second Wind + shard de HP para sostener antes de pelear.")
+      screen.getByText("Mucho daño a distancia: si llevas Valor, Segundo aliento; y fragmento de vida.")
     ).toBeInTheDocument();
     unmount();
 
     renderPanel();
     await act(async () => {});
-    expect(screen.queryByText("Runas vs su comp")).toBeNull();
+    expect(screen.queryByText("Runas contra su equipo")).toBeNull();
     expect(screen.queryByText("Adaptaciones vs comp enemiga")).toBeNull();
   });
 

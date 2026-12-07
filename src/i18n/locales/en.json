@@ -203,12 +203,32 @@
     "trinketFarsight": "You are level 9: swap your trinket to the blue one, Farsight Alteration, on your next trip to base. It is free.",
     "trinketSupport": "Your support item places wards now: swap your trinket to Oracle Lens on your next trip to base. It is free."
   },
+  "liveBuild": {
+    "title": "What to buy now",
+    "ahead": "Your team is ahead ({{diff}} more kills): buy damage to close it out, defense can wait.",
+    "behind": "Your team is behind: buy something to survive before more damage.",
+    "fed": "{{name}} is {{k}}/{{d}} and deals {{type}} damage.",
+    "team": {
+      "ap": "From what they bought, almost all their damage is magic.",
+      "ad": "From what they bought, almost all their damage is physical.",
+      "mixed": "From what they bought, their damage is split between physical and magic."
+    },
+    "dmg": { "ap": "magic", "ad": "physical" },
+    "defensive": "{{item}}: protects you from their {{type}} damage.",
+    "buyWhole": "Your gold covers {{item}} ({{price}}).",
+    "buyPiece": "With your gold: {{item}} ({{price}}), part of {{target}}."
+  },
   "runeAdvice": {
-    "apHeavy": "AP-heavy comp: MR shard (row 3) instead of armor.",
-    "adHeavy": "AD-heavy comp: armor shard; Bone Plating/Second Skin if they all-in you.",
-    "poke": "Lots of poke: Second Wind + HP shard to sustain before fighting.",
-    "ccHeavy": "Heavy CC: Tenacity — Mercurial or the Unflinching rune so you're not chain-locked.",
-    "balanced": "Balanced comp: keep the standard page; tune shards to your lane matchup."
+    "apHeavy": "Heavy magic damage: runes no longer give magic resist; get it on your boots and second item.",
+    "adHeavy": "Heavy physical damage: with Resolve, take the rune against burst; armor comes from items.",
+    "poke": "Lots of poke: with Resolve, Second Wind; plus the health shard.",
+    "ccHeavy": "Lots of crowd control: tenacity shard and, with Resolve, Unflinching.",
+    "balanced": "Balanced comp: keep your usual page.",
+    "why": {
+      "poke": "lots of poke",
+      "ad": "heavy physical damage",
+      "cc": "lots of crowd control"
+    }
   },
   "aram": {
     "poke": "Poke: punish from range and farm damage before fighting; don't dive without your combo up.",
@@ -266,6 +286,8 @@
     "toastApplyErrorTitle": "Error applying runes",
     "toastAppliedDetail": "The LoL client now has the page active.",
     "toastApplyErrorDetail": "Open the client and retry.",
+    "runeChange": "Changed: {{from}} → {{to}} ({{why}})",
+    "runeChangeTitle": "Runes changed for their team",
     "runesVsComp": "Runes vs their comp",
     "powerSpikes": "Power spikes",
     "proBuilds": "Pro builds",
@@ -434,9 +456,16 @@
     "toastOneTrick": "🎯 One-trick: {{champ}} ({{k}}k points)"
   },
   "matchupTips": {
-    "title": "Matchup tips",
-    "configApiKey": "Configure API key ({{provider}})",
-    "aiTips": "AI tips"
+    "title": "Against the enemies",
+    "configApiKey": "Set up the AI key ({{provider}})",
+    "aiTips": "Tips for {{me}} against them",
+    "aiLoading": "Getting tips ready…",
+    "aiFailed": "Couldn't get the tips ready. Try again.",
+    "laneOpponent": "your lane opponent",
+    "youWin": "you win {{wr}}%",
+    "theyWin": "unfavored: you win {{wr}}%",
+    "pairTitle": "Over {{games}} games of this matchup",
+    "beatenBy": "Beaten by:"
   },
   "coach": {
     "trinket": {
@@ -748,6 +777,17 @@
     "hiddenPlayers_one": "1 player hidden by the game: not analyzed.",
     "hiddenPlayers_other": "{{count}} players hidden by the game: not analyzed.",
     "noRanked": "No ranked this season",
+    "soloChamps_zero": "No solo queue in their last 20 games",
+    "soloChamps_one": "Solo queue (1 of their last 20):",
+    "soloChamps_other": "Solo queue ({{count}} of their last 20):",
+    "soloTitle": "What they play in solo queue",
+    "soloChampStat": "{{games}} g · {{wr}}%",
+    "tags": {
+      "firstTime": "first time",
+      "offRole": "off role",
+      "winStreak": "{{n}}-win streak",
+      "lossStreak": "{{n}}-loss streak"
+    },
     "statLine": "{{wr}}% · {{games}}g",
     "carryReason": "{{stat}} — your win condition, play around them.",
     "liabilitySmall": "{{stat}} — small sample / possible autofill, don't rely on them.",
@@ -1550,9 +1590,14 @@
     }
   },
   "tabs": {
-    "picks": "Picks",
+    "picks": "Champ select",
     "build": "Build",
-    "buildEmpty": "Lock your champion to see build, runes and tips."
+    "buildEmpty": "Lock your champion to see build, runes and tips.",
+    "live": "In game",
+    "liveEmpty": "Your game shows here once it starts: objectives, gold, what to buy and how each lane is going.",
+    "choose": "What to pick",
+    "rivals": "The enemies",
+    "plan": "Comp and game plan"
   },
   "dataPrivacy": {
     "title": "Your data",
@@ -2741,6 +2786,11 @@
     "going": "You are going for: {{style}}",
     "changed": "The draft takes you to {{style}} (your champions pointed to {{planned}}).",
     "gap": "You still need {{kinds}}.",
+    "banTag": "Ban",
+    "takeTag": "Take it",
+    "ban": "{{champion}}: {{rival}} plays it a lot ({{games}} g · {{wr}}%)",
+    "take": "{{champion}} for {{by}}: fits your comp and denies {{rival}} ({{games}} g · {{wr}}%)",
+    "who": "{{player}}: {{champion}} ({{kind}})",
     "todo": "What to do: {{what}}",
     "and": " and ",
     "styles": {

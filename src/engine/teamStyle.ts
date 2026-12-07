@@ -120,6 +120,44 @@ export function liveStyle(
   return best ?? suggested;
 }
 
+/** One lobby member and their main champions (best mastery first). */
+export interface PlayerPool {
+  summonerId: number;
+  name: string;
+  champions: Champion[];
+}
+
+export interface GapPick {
+  kind: Archetype;
+  player: string;
+  champion: Champion;
+}
+
+/** Who can cover each missing kind, and with which of their mains: for each
+ * gap, the first player still without a champion who has a free main of that
+ * kind. One player per gap. Rafael, 07/12: "it says what we lack but not who
+ * should pick it". */
+export function gapPicks(
+  gaps: Archetype[],
+  pools: PlayerPool[],
+  freeIds: Set<number>,
+  takenKeys: Set<string>
+): GapPick[] {
+  const used = new Set<number>();
+  const out: GapPick[] = [];
+  for (const kind of gaps) {
+    for (const p of pools) {
+      if (!freeIds.has(p.summonerId) || used.has(p.summonerId)) continue;
+      const champion = p.champions.find((c) => c.archetypes?.includes(kind) && !takenKeys.has(c.key));
+      if (!champion) continue;
+      used.add(p.summonerId);
+      out.push({ kind, player: p.name, champion });
+      break;
+    }
+  }
+  return out;
+}
+
 /** The champion kinds the style needs that nobody in the team brings yet. */
 export function styleGaps(style: TeamStyle, team: Array<Pick<Champion, "archetypes"> | undefined>): Archetype[] {
   return STYLE_ARCHETYPES[style].filter((kind) => !team.some((c) => c?.archetypes?.includes(kind)));

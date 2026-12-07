@@ -169,6 +169,9 @@ import { useGamePhase } from "./state/inGameDetection";
 import { useTeamMode } from "./hooks/useTeamMode";
 import { liveStyle, orderForTeam } from "./engine/teamStyle";
 import { TeamStyleCard } from "./components/TeamStyleCard";
+import { useLobbyScout } from "./hooks/useLobbyScout";
+import { SoloQRoster } from "./components/SoloQRoster";
+import { draftCalls } from "./engine/teamDraftCalls";
 import { useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
 import { lcuPositionToRole } from "./services/lcuService";
@@ -238,6 +241,9 @@ function App() {
     }))
   );
   const { status: lcuStatus, session: lcuSession } = useLcuSync();
+  const myCellId = useDraftStore((s) => s.myCellId);
+  // Both teams' players (rank, solo queue mains), shared with the lobby board.
+  const lobbyScout = useLobbyScout(lcuSession, myCellId ?? lcuSession?.localPlayerCellId);
   const prefs = usePrefsStore((s) => s.prefs);
   const loadPrefs = usePrefsStore((s) => s.load);
   const prefsLoaded = usePrefsStore((s) => s.loaded);
@@ -402,7 +408,10 @@ function App() {
   // Center-column tabs. The actionable column used to stack picks + build +
   // bans into one 4-screen scroll during a timed champ select. Split into
   // "picks" (decide now) and "build" (after you lock). Default picks.
-  const [centerTab, setCenterTab] = useState<"picks" | "build">("picks");
+  // Detailed view tabs: champ select, build, in game. They follow the game on
+  // their own (lock -> Build, game start -> In game, game end -> Champ select);
+  // a click wins until the next of those moments (Rafael, 07/12).
+  const [centerTab, setCenterTab] = useState<"picks" | "build" | "live">("picks");
   // Simple view: the full panel layout only shows on request.
   const [showDetails, setShowDetails] = useState(false);
 
@@ -419,6 +428,10 @@ function App() {
   useViewBreadcrumb("TierListView", showTierList);
   useViewBreadcrumb("ProPlayersView", showProPlayers);
   useViewBreadcrumb("ProfileView", showProfile);
+  useViewBreadcrumb("TrendsView", showTrends);
+  useViewBreadcrumb("SummonerLookupView", showLookup);
+  useViewBreadcrumb("LessonPlanView", showLessonPlan);
+  useViewBreadcrumb("LiveGameView", showLiveGame);
   useViewBreadcrumb("ChampionGuideView", !!guideChampionKey);
 
   // Sentry global tags — pushed to the scope so every event carries
@@ -505,6 +518,16 @@ function App() {
     prevLockedRef.current = myChampionLocked;
   }, [myChampionLocked]);
 
+  const prevPhaseRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const phase = gamePhase.phase;
+    if (phase !== prevPhaseRef.current) {
+      if (phase === "InProgress") setCenterTab("live");
+      else if (prevPhaseRef.current === "InProgress" || phase === "ChampSelect") setCenterTab("picks");
+    }
+    prevPhaseRef.current = phase;
+  }, [gamePhase.phase]);
+
   // In-game, the Live Client is the source of truth for BOTH the champion
   // and the role — champ select is over, so myChampionLocked/intent are
   // cleared. The old code fell through to suggestions[0] (the top meta pick
@@ -582,6 +605,30 @@ function App() {
     () => (teamMode.active ? liveStyle(teamChamps, teamMode.suggested) : null),
     [teamMode.active, teamMode.suggested, teamChamps]
   );
+  // Coach de 5: teammates with no champion yet, and every champion already
+  // picked or banned, so the card says who covers each gap and with what.
+  const teamFreeIds = useMemo(
+    () =>
+      new Set(
+        (lcuSession?.myTeam ?? [])
+          .filter((p) => !p.championId && !p.championPickIntent && (p.summonerId ?? 0) > 0)
+          .map((p) => p.summonerId!)
+      ),
+    [lcuSession]
+  );
+  const teamTakenKeys = useMemo(
+    () => new Set([...allyKeys, ...enemyKeys, ...bannedKeys]),
+    [allyKeys, enemyKeys, bannedKeys]
+  );
+  // Coach de 5: each rival's solo queue comfort picks -> ban it, or take it
+  // when it fits the comp and a free teammate plays it (Rafael, 07/12).
+  const teamCalls = useMemo(() => {
+    if (!teamMode.active || !db) return [];
+    const rivals = lobbyScout.theirTeam.flatMap((p) =>
+      (p?.soloChamps ?? []).map((c) => ({ player: p!.summonerName, championId: c.championId, games: c.games, wins: c.wins }))
+    );
+    return draftCalls({ db, rivals, style: teamStyle, pools: teamMode.pools, freeIds: teamFreeIds, takenKeys: teamTakenKeys });
+  }, [teamMode.active, teamMode.pools, db, lobbyScout.theirTeam, teamStyle, teamFreeIds, teamTakenKeys]);
   const suggestions = useMemo(
     () => (teamMode.active ? orderForTeam(rawSuggestions, teamStyle) : rawSuggestions),
     [rawSuggestions, teamMode.active, teamStyle]
@@ -631,6 +678,7 @@ function App() {
   // in game, in a draft (champ select or a board filled by hand), or home.
   const draftActive =
     gamePhase.phase === "ChampSelect" || allyKeys.length + enemyKeys.length > 0 || !!buildChampionKey;
+  const gapClass = prefs.compactMode ? "gap-2" : "gap-4";
   const mainView: "full" | "live" | "draft" | "home" =
     !prefs.simpleView || showDetails
       ? "full"
@@ -885,7 +933,6 @@ function App() {
         </div>
       </header>
 
-      {mainView === "full" && gamePhase.phase === "InProgress" && <InGameTimers />}
 
       {/* Simple view (default): one plain screen per moment — home, draft
           (ban / pick / buy) and in game. The full panels sit behind details. */}
@@ -943,9 +990,19 @@ function App() {
           teamStyle={teamStyle}
           teamCard={
             teamMode.active ? (
-              <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} compact />
+              <TeamStyleCard
+                style={teamStyle}
+                suggested={teamMode.suggested}
+                team={teamChamps}
+                compact
+                pools={teamMode.pools}
+                freeIds={teamFreeIds}
+                takenKeys={teamTakenKeys}
+                calls={teamCalls}
+              />
             ) : null
           }
+          playersCard={<SoloQRoster db={db} scout={lobbyScout} />}
           onShowDetails={() => setShowDetails(true)}
         />
         </>
@@ -961,52 +1018,52 @@ function App() {
         </button>
       )}
 
-      {/* Multi-column layout: draft board on the left, a TWO-column right
-          rail so panels distribute horizontally instead of becoming one
-          giant scroll-needing column. Falls back to single column on
-          narrow viewports. */}
-      <div
-        className={`grid grid-cols-1 gap-4 ${
-          showDraftBoard ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""
-        }`}
-      >
-        {showDraftBoard && (
-          <DraftBoard db={db} lcuConnected={lcuStatus.connected} />
-        )}
-        <div
-          className={`grid grid-cols-1 lg:grid-cols-2 ${prefs.compactMode ? "gap-2" : "gap-4"}`}
-        >
-          {/* Column A — actionable, split into tabs so a timed champ select
-              isn't a 4-screen scroll. "Picks" = decide now (suggestions +
-              bans); "Build" = after you lock (coach + items + runes). Auto-
-              jumps to Build on lock. Live game panel stays mounted below. */}
-          <div className={prefs.compactMode ? "space-y-2" : "space-y-4"}>
-            <div className="flex gap-1 p-1 bg-bg-elev rounded-lg border border-border-subtle">
-              {(
-                [
-                  ["picks", t("tabs.picks")],
-                  ["build", t("tabs.build")],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  onClick={() => setCenterTab(id)}
-                  aria-pressed={centerTab === id}
-                  className={`flex-1 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                    centerTab === id
-                      ? "bg-accent text-white"
-                      : "text-white/55 hover:text-white hover:bg-bg-hover"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+      {/* Detailed view: three tabs, one per moment of the game. */}
+      <div className="flex gap-1 p-1 bg-bg-elev rounded-lg border border-border-subtle">
+        {(
+          [
+            ["picks", t("tabs.picks")],
+            ["build", t("tabs.build")],
+            ["live", t("tabs.live")],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setCenterTab(id)}
+            aria-pressed={centerTab === id}
+            className={`flex-1 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+              centerTab === id ? "bg-accent text-white" : "text-white/55 hover:text-white hover:bg-bg-hover"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-            {centerTab === "picks" && (
-              <div className={prefs.compactMode ? "space-y-2" : "space-y-4"}>
-                {prefs.showDraftWinrate && draftPrediction && (
-                  <DraftWinrateBadge pred={draftPrediction} />
+      {centerTab === "picks" && (
+        <div className={`flex flex-col ${gapClass}`}>
+          {prefs.showDraftWinrate && draftPrediction && <DraftWinrateBadge pred={draftPrediction} />}
+          <div className={`grid grid-cols-1 ${gapClass} ${showDraftBoard ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}>
+            <div className={`flex flex-col ${gapClass} min-w-0`}>
+              {showDraftBoard && <DraftBoard db={db} lcuConnected={lcuStatus.connected} />}
+              {/* Each player's rank, solo queue mains and tags. */}
+              <PanelBoundary name="LobbyScoutPanel">
+                <LobbyScoutPanel session={lcuSession} db={db} board />
+              </PanelBoundary>
+            </div>
+            <div className={`grid grid-cols-1 lg:grid-cols-2 ${gapClass} items-start`}>
+              <section className={`flex flex-col ${gapClass} min-w-0`} aria-label={t("tabs.choose")}>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.choose")}</p>
+                {teamMode.active && (
+                  <TeamStyleCard
+                    style={teamStyle}
+                    suggested={teamMode.suggested}
+                    team={teamChamps}
+                    pools={teamMode.pools}
+                    freeIds={teamFreeIds}
+                    takenKeys={teamTakenKeys}
+                    calls={teamCalls}
+                  />
                 )}
                 <TradeSuggestionPanel
                   db={db}
@@ -1039,120 +1096,116 @@ function App() {
                     />
                   </PanelBoundary>
                 )}
-              </div>
-            )}
-
-            {centerTab === "build" && (
-              <div className={prefs.compactMode ? "space-y-2" : "space-y-4"}>
-                {prefs.showSuggestions && buildChampionKey && myRole && !noLaneMode && (
-                  <PanelBoundary name="DraftCoachPanel">
-                    <DraftCoachPanel
-                      db={db}
-                      myChampionKey={buildChampionKey}
+              </section>
+              <div className={`flex flex-col ${gapClass} min-w-0`}>
+                <section className={`flex flex-col ${gapClass}`} aria-label={t("tabs.rivals")}>
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.rivals")}</p>
+                  {prefs.showEnemyScout && (
+                    <PanelBoundary name="EnemyScoutPanel">
+                      <EnemyScoutPanel
+                        db={db}
+                        enemySummonerIds={enemySummonerIds}
+                        enemyChampionIds={enemyChampionIds}
+                        enemyScoutTargets={enemyScoutTargets}
+                      />
+                    </PanelBoundary>
+                  )}
+                  <PanelBoundary name="MatchupTipsPanel">
+                    <MatchupTipsPanel db={db} enemyKeys={enemyKeys} myChampionKey={buildChampionKey} myRole={myRole} counters={liveCounters} />
+                  </PanelBoundary>
+                </section>
+                <section className={`flex flex-col ${gapClass}`} aria-label={t("tabs.plan")}>
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.plan")}</p>
+                  {prefs.showCompAnalysis && (
+                    <PanelBoundary name="CompAnalysis">
+                      <CompAnalysis db={db} allyKeys={allyKeys} enemyKeys={enemyKeys} />
+                    </PanelBoundary>
+                  )}
+                  {!noLaneMode && (
+                    <PanelBoundary name="WinConditionsPanel">
+                      <WinConditionsPanel
+                        db={db}
+                        myChampionKey={buildChampionKey}
+                        myRole={myRole}
+                        allyKeys={allyKeys}
+                        enemyKeys={enemyKeys}
+                      />
+                    </PanelBoundary>
+                  )}
+                  <PanelBoundary name="TipCarousel">
+                    <TipCarousel
+                      champion={buildChampionKey ? db.champions[buildChampionKey] ?? null : null}
                       role={myRole}
-                      allyKeys={allyKeys}
-                      enemyKeys={enemyKeys}
-                      liveCounters={liveCounters}
-                      suggestions={suggestions}
-                      enemySummonerIds={enemySummonerIds}
-                      bannedKeys={bannedKeys}
-                      masteries={masteries}
+                      patch={db.patch}
                     />
                   </PanelBoundary>
-                )}
-                {prefs.showBuildPanel && buildChampionKey && buildRole && (
-                  <PanelBoundary name="BuildPanel">
-                    <BuildPanel
-                      db={db}
-                      championKey={buildChampionKey}
-                      role={buildRole}
-                      enemyKeys={enemyKeys}
-                      gameMode={gameMode}
-                    />
-                  </PanelBoundary>
-                )}
-                {!(buildChampionKey && buildRole) && (
-                  <div className="text-center text-white/40 text-xs py-10 px-4 border border-dashed border-border-subtle rounded-lg">
-                    {t("tabs.buildEmpty")}
-                  </div>
-                )}
+                </section>
               </div>
-            )}
-
-            {/* Live game panel — only renders when a real LoL match is in
-                progress. Auto-hides between games. Polls localhost:2999. */}
-            <PanelBoundary name="LiveGamePanel">
-              <LiveGamePanel db={db} />
-            </PanelBoundary>
-          </div>
-
-          {/* Column B — context: scouts, comp, matchups, mains, patch */}
-          <div className={prefs.compactMode ? "space-y-2" : "space-y-4"}>
-            {/* Lobby scout — only renders when LCU has a live champ select
-                session. Shows rank + level + win-rate per teammate (and
-                enemies when their names are visible). Re-runs only on
-                roster changes, not on every hover. */}
-            <PanelBoundary name="LobbyScoutPanel">
-              <LobbyScoutPanel session={lcuSession} db={db} />
-            </PanelBoundary>
-            {prefs.showCompAnalysis && (
-              <PanelBoundary name="CompAnalysis">
-                <CompAnalysis db={db} allyKeys={allyKeys} enemyKeys={enemyKeys} />
-              </PanelBoundary>
-            )}
-            <PanelBoundary name="MatchupTipsPanel">
-              <MatchupTipsPanel
-                db={db}
-                enemyKeys={enemyKeys}
-                myChampionKey={buildChampionKey}
-                myRole={myRole}
-              />
-            </PanelBoundary>
-            {prefs.showEnemyScout && (
-              <PanelBoundary name="EnemyScoutPanel">
-                <EnemyScoutPanel
-                  db={db}
-                  enemySummonerIds={enemySummonerIds}
-                  enemyChampionIds={enemyChampionIds}
-                  enemyScoutTargets={enemyScoutTargets}
-                />
-              </PanelBoundary>
-            )}
-            {/* Win Conditions — game plan derived from comp matchup.
-              * Renders top of side rail so the user sees the tactical
-              * objective first, before the deeper context panels. */}
-            {!noLaneMode && (
-              <PanelBoundary name="WinConditionsPanel">
-                <WinConditionsPanel
-                  db={db}
-                  myChampionKey={buildChampionKey}
-                  myRole={myRole}
-                  allyKeys={allyKeys}
-                  enemyKeys={enemyKeys}
-                />
-              </PanelBoundary>
-            )}
-            {/* Pre-game tip carousel — rotating champion/role-specific
-              * one-liner advice. Replaces dead space with actionable
-              * tactical reminders. Auto-hides when no role/champ. */}
-            <PanelBoundary name="TipCarousel">
-              <TipCarousel
-                champion={buildChampionKey ? db.champions[buildChampionKey] ?? null : null}
-                role={myRole}
-                patch={db.patch}
-              />
-            </PanelBoundary>
-            <PlaystylePanel />
-            <PatchImpactPanel db={db} masteries={masteries} />
-            <ChampionPoolPanel db={db} masteries={masteries} />
-            <OwnMasteriesPanel
-              db={db}
-              masteries={masteries}
-              personalStats={personalStats}
-            />
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {centerTab === "build" &&
+        (buildChampionKey && buildRole ? (
+          <div className={`grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${gapClass} items-start`}>
+            {prefs.showBuildPanel && (
+              <PanelBoundary name="BuildPanel">
+                <BuildPanel db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} gameMode={gameMode} />
+              </PanelBoundary>
+            )}
+            <div className={`flex flex-col ${gapClass} min-w-0`}>
+              {prefs.showSuggestions && myRole && !noLaneMode && (
+                <PanelBoundary name="DraftCoachPanel">
+                  <DraftCoachPanel
+                    db={db}
+                    myChampionKey={buildChampionKey}
+                    role={myRole}
+                    allyKeys={allyKeys}
+                    enemyKeys={enemyKeys}
+                    liveCounters={liveCounters}
+                    suggestions={suggestions}
+                    enemySummonerIds={enemySummonerIds}
+                    bannedKeys={bannedKeys}
+                    masteries={masteries}
+                  />
+                </PanelBoundary>
+              )}
+              <PanelBoundary name="MatchupTipsPanel">
+                <MatchupTipsPanel db={db} enemyKeys={enemyKeys} myChampionKey={buildChampionKey} myRole={myRole} counters={liveCounters} />
+              </PanelBoundary>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center text-white/40 text-xs py-10 px-4 border border-dashed border-border-subtle rounded-lg">
+            {t("tabs.buildEmpty")}
+          </div>
+        ))}
+
+      {/* In game the tab stays mounted (hidden on the other tabs) so the
+          live voice coach keeps talking and doesn't repeat its alerts. */}
+      {gamePhase.phase === "InProgress" ? (
+          <div className={`flex flex-col ${gapClass}`} hidden={centerTab !== "live"}>
+            <InGameTimers />
+            <div className={`grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${gapClass} items-start`}>
+              {/* Polls localhost:2999 (official Live Client API). */}
+              <PanelBoundary name="LiveGamePanel">
+                <LiveGamePanel db={db} />
+              </PanelBoundary>
+              {centerTab === "live" && prefs.showBuildPanel && buildChampionKey && buildRole && (
+                <PanelBoundary name="BuildPanel">
+                  <BuildPanel db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} gameMode={gameMode} />
+                </PanelBoundary>
+              )}
+            </div>
+          </div>
+        ) : (
+          centerTab === "live" && (
+            <div className="text-center text-white/40 text-xs py-10 px-4 border border-dashed border-border-subtle rounded-lg">
+              {t("tabs.liveEmpty")}
+            </div>
+          )
+        )}
         </>
       )}
 
@@ -1254,7 +1307,20 @@ function App() {
         )}
         {showProfile && (
           <ViewBoundary viewName="ProfileView" onClose={() => setShowProfile(false)}>
-            <ProfileView db={db} rank={rank} masteries={masteries} onClose={() => setShowProfile(false)} />
+            <ProfileView
+              db={db}
+              rank={rank}
+              masteries={masteries}
+              onClose={() => setShowProfile(false)}
+              accountPanels={
+                <>
+                  <PlaystylePanel />
+                  <PatchImpactPanel db={db} masteries={masteries} />
+                  <ChampionPoolPanel db={db} masteries={masteries} />
+                  <OwnMasteriesPanel db={db} masteries={masteries} personalStats={personalStats} />
+                </>
+              }
+            />
           </ViewBoundary>
         )}
         {guideChampionKey && (
