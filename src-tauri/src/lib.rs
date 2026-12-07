@@ -132,6 +132,12 @@ pub fn run() {
             sql: include_str!("../../src/db/migrations/011_match_account.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 12,
+            description: "team mode + team style per draft",
+            sql: include_str!("../../src/db/migrations/012_draft_team_mode.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
     // The pre-boot check repairs line-ending-only checksum drift against
     // exactly these embedded sources (see db_admin::repair_migration_line_endings).

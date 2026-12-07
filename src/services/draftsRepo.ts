@@ -20,6 +20,10 @@ export interface DraftRecord {
   pickedKey: string | null;
   suggestedKeys: string[];
   followedSuggestion: boolean;
+  /** Team mode card on screen at lock-in (5 premades on the Rift). */
+  teamMode: boolean;
+  /** Team style the card showed, null when team mode was off. */
+  teamStyle: string | null;
   matchId: string | null;
 }
 
@@ -32,8 +36,8 @@ export async function saveDraft(
   const db = await getDb();
   const r = await db.execute(
     `INSERT INTO drafts
-       (ts_ms, ally_keys, enemy_keys, banned_keys, picked_key, suggested_keys, followed_suggestion, match_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,NULL)`,
+       (ts_ms, ally_keys, enemy_keys, banned_keys, picked_key, suggested_keys, followed_suggestion, team_mode, team_style, match_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL)`,
     [
       d.tsMs,
       d.allyKeys.join(","),
@@ -42,9 +46,28 @@ export async function saveDraft(
       d.pickedKey,
       d.suggestedKeys.join(","),
       d.followedSuggestion ? 1 : 0,
+      d.teamMode ? 1 : 0,
+      d.teamStyle,
     ]
   );
   return Number(r.lastInsertId ?? 0);
+}
+
+/** A champion trade in the same champ select: the row keeps its suggestions
+ *  (what you saw at your pick turn) and takes the champion you now play. */
+export async function updateDraftPick(
+  id: number,
+  pickedKey: string,
+  allyKeys: string[],
+  followedSuggestion: boolean
+): Promise<void> {
+  if (!isTauri() || !id) return;
+  const db = await getDb();
+  await db.execute(
+    `UPDATE drafts SET picked_key = $1, ally_keys = $2, followed_suggestion = $3
+     WHERE id = $4 AND match_id IS NULL`,
+    [pickedKey, allyKeys.join(","), followedSuggestion ? 1 : 0, id]
+  );
 }
 
 /**

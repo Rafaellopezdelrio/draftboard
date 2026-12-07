@@ -14,6 +14,7 @@ vi.mock("../db/client", () => ({
 import {
   aggregateAdviceRows,
   saveDraft,
+  updateDraftPick,
   linkDraftToMatch,
   draftAdviceStats,
 } from "./draftsRepo";
@@ -74,8 +75,11 @@ describe("drafts persistence (SQLite)", () => {
         pickedKey: null,
         suggestedKeys: [],
         followedSuggestion: false,
+        teamMode: false,
+        teamStyle: null,
       })
     ).toBe(0);
+    await updateDraftPick(5, "102", [], false);
     await linkDraftToMatch("EUW1_1", 103, 1000);
     expect(await draftAdviceStats()).toEqual(ZERO);
     expect(getDbMock).not.toHaveBeenCalled();
@@ -90,14 +94,25 @@ describe("drafts persistence (SQLite)", () => {
       pickedKey: "103",
       suggestedKeys: ["103", "4"],
       followedSuggestion: true,
+      teamMode: true,
+      teamStyle: "engage",
     });
     expect(id).toBe(31);
     const [sql, params] = executeMock.mock.calls[0];
     expect(sql).toContain("INSERT INTO drafts");
-    expect(sql).toContain("$7,NULL)");
+    expect(sql).toContain("team_mode, team_style, match_id");
+    expect(sql).toContain("$9,NULL)");
     expect(params).toEqual([
-      1_700_000_000_000, "103,64", "157", "238,91,555", "103", "103,4", 1,
+      1_700_000_000_000, "103,64", "157", "238,91,555", "103", "103,4", 1, 1, "engage",
     ]);
+  });
+
+  it("updateDraftPick rewrites the pick of a row not yet linked to a match", async () => {
+    await updateDraftPick(15, "102", ["904", "910", "102"], true);
+    const [sql, params] = executeMock.mock.calls[0];
+    expect(sql).toContain("UPDATE drafts SET picked_key = $1, ally_keys = $2, followed_suggestion = $3");
+    expect(sql).toContain("WHERE id = $4 AND match_id IS NULL");
+    expect(params).toEqual(["102", "904,910,102", 1, 15]);
   });
 
   it("saveDraft stores not-followed as 0 and returns 0 without an insert id", async () => {
@@ -110,9 +125,11 @@ describe("drafts persistence (SQLite)", () => {
       pickedKey: null,
       suggestedKeys: [],
       followedSuggestion: false,
+      teamMode: false,
+      teamStyle: null,
     });
     expect(id).toBe(0);
-    expect(executeMock.mock.calls[0][1]).toEqual([5, "", "", "", null, "", 0]);
+    expect(executeMock.mock.calls[0][1]).toEqual([5, "", "", "", null, "", 0, 0, null]);
   });
 
   it("linkDraftToMatch targets the newest unlinked draft in a 2h window before match end", async () => {

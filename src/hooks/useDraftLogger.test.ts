@@ -2,11 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
 const saveDraft = vi.fn();
+const updateDraftPick = vi.fn();
 vi.mock("../services/draftsRepo", () => ({
   // Return a real promise so the hook's `.catch(...)` is valid.
   saveDraft: (...args: unknown[]) => {
     saveDraft(...args);
-    return Promise.resolve(0);
+    return Promise.resolve(15);
+  },
+  updateDraftPick: (...args: unknown[]) => {
+    updateDraftPick(...args);
+    return Promise.resolve();
   },
 }));
 
@@ -18,6 +23,8 @@ const base = {
   enemyKeys: ["238"],
   bannedKeys: ["157"],
   suggestedKeys: ["61", "238", "1"], // #1 suggestion = "61"
+  teamMode: false,
+  teamStyle: null as string | null,
 };
 
 describe("useDraftLogger", () => {
@@ -68,6 +75,30 @@ describe("useDraftLogger", () => {
     rerender({ ...base, myChampionLocked: null });
     rerender({ ...base, myChampionLocked: "238" });
     expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  // EUW1_8068363268 (6/12): the last pick locked Zaahen for the top laner and
+  // traded it for Shyvana 4 s later; the old logger saved a row for each.
+  it("a champion trade in the same champ select updates the row, never adds one", async () => {
+    updateDraftPick.mockReset();
+    const { rerender } = renderHook((p) => useDraftLogger(p), {
+      initialProps: { ...base, myChampionLocked: "904", allyKeys: ["102", "910", "904"], suggestedKeys: ["102", "33"] },
+    });
+    rerender({ ...base, myChampionLocked: "102", allyKeys: ["904", "910", "102"], suggestedKeys: ["64", "102"] });
+    await act(async () => {});
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    // Keeps the suggestions seen at the pick turn: "102" was #1 there.
+    expect(updateDraftPick).toHaveBeenCalledWith(15, "102", ["904", "910", "102"], true);
+  });
+
+  it("stores whether team mode was on and the style it showed", () => {
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "61", teamMode: true, teamStyle: "engage" }));
+    expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({ teamMode: true, teamStyle: "engage" }));
+  });
+
+  it("stores no style when team mode is off", () => {
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "61", teamMode: false, teamStyle: "engage" }));
+    expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({ teamMode: false, teamStyle: null }));
   });
 });
 

@@ -638,6 +638,8 @@ function App() {
     enemyKeys,
     bannedKeys,
     suggestedKeys,
+    teamMode: teamMode.active,
+    teamStyle,
   });
 
   // Adopt the live role in-game (authoritative lane). Inert out-of-game
