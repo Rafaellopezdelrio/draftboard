@@ -332,6 +332,20 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
     "qué banear a este equipo" (comprobando antes normas y cupo de Riot), o
     vista de capitán si la pide quien habla por Discord. Si no se cumple:
     congelar sin culpa y pasar al juego de Steam.
+  - **7/12, resultado del paso (2)**: el sábado 6/12 jugamos los 5 juntos 8
+    partidas (Flex 3-1, Clasificatoria de 5 1-3; Rafael en jungla en 6).
+    Rafael dice que los 5 tenían la app abierta, pero no recuerda si salió el
+    modo equipo. Lo que guardó la app (tabla `drafts`, copia del 7/12):
+    estuvo abierta en 5 de las 6 partidas de Rafael (falta la de la 1:36);
+    su campeón estaba entre las 10 propuestas en 3 de 5 (Rammus, Shyvana,
+    Wukong; no Graves ni Xin Zhao). **El modo equipo no se guarda**, así que
+    no se puede saber si salió ni qué estilo propuso: la prueba queda a
+    medias. Fallo visto: en un draft guardó dos filas con 3 s de diferencia y
+    en la primera puso como pick de Rafael el del top (Zaahen). En
+    Clasificatoria de 5 nos banean siempre lo nuestro (Smolder y Lissandra
+    4 de 4, Jarvan IV y Sett 3 de 4); en Flex no. Falta: las 3 preguntas al
+    grupo (mensaje listo, con la web zenith-malaga.pages.dev), guardar si
+    salió el modo equipo y su estilo, y arreglar la fila doble.
 - 24/11: el plan de 7 días no se borra nunca (se guarda en la base de datos);
   parecía perdido porque la ventana abría en "Generar nuevo". Ahora abre en
   el plan de esta semana. Las respuestas de la IA salían con "vos" (jugá):
