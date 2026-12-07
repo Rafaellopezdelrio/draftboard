@@ -213,7 +213,10 @@
       "ad": "From what they bought, almost all their damage is physical.",
       "mixed": "From what they bought, their damage is split between physical and magic."
     },
-    "dmg": { "ap": "magic", "ad": "physical" },
+    "dmg": {
+      "ap": "magic",
+      "ad": "physical"
+    },
     "defensive": "{{item}}: protects you from their {{type}} damage.",
     "buyWhole": "Your gold covers {{item}} ({{price}}).",
     "buyPiece": "With your gold: {{item}} ({{price}}), part of {{target}}."
@@ -801,6 +804,35 @@
     "dodgeLiability": "weak ally",
     "dodgeText": "Uphill game ({{bits}}). Consider dodging: sometimes -LP is cheaper than a likely loss.",
     "liabilityFewGames": "{{stat}} — few ranked games this season, unproven."
+  },
+  "sel": {
+    "winChance": "Draft win chance",
+    "yourTeam": "Your team",
+    "rivals": "Enemies",
+    "you": "You",
+    "hidden": "Hidden player",
+    "picking": "picking",
+    "soloq": "Solo queue:",
+    "noSoloq": "no solo queue in their last 20",
+    "choose": "What to pick",
+    "beats": "beats {{list}}",
+    "vsLane": "{{wr}}% against {{name}}",
+    "and": " and ",
+    "ban": "Ban:",
+    "coach": "Team coach",
+    "plan": "Comp and plan",
+    "us": "You",
+    "them": "Them",
+    "dmgPhysical": "{{pct}}% physical damage",
+    "dmgMagic": "{{pct}}% magic damage",
+    "ccLow": "little crowd control",
+    "ccMid": "some crowd control",
+    "ccHigh": "lots of crowd control",
+    "missing": "Missing:",
+    "covers": "{{who}} covers it with {{champ}}",
+    "complete": "Nothing missing",
+    "smurf": "smurf?",
+    "waiting": "Shows up once champions are picked."
   },
   "comp": {
     "title": "Composition",

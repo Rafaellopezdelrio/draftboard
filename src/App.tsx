@@ -7,13 +7,10 @@ import { DraftBoard } from "./components/DraftBoard";
 import { SimpleDraftView } from "./components/SimpleDraftView";
 import { SimpleLiveView } from "./components/SimpleLiveView";
 import { SimpleHomeView } from "./components/SimpleHomeView";
-import { SuggestionPanel } from "./components/SuggestionPanel";
 import { DraftCoachPanel } from "./components/DraftCoachPanel";
-import { CompAnalysis } from "./components/CompAnalysis";
 import { clearBoardAfterGame, useLcuSync } from "./state/lcuSync";
 import { EnemyScoutPanel } from "./components/EnemyScoutPanel";
 import { BuildPanel } from "./components/BuildPanel";
-import { DraftWinrateBadge } from "./components/DraftWinrateBadge";
 import { OwnMasteriesPanel } from "./components/OwnMasteriesPanel";
 import { PhaseTimer } from "./components/PhaseTimer";
 import { Toaster } from "./components/Toaster";
@@ -107,9 +104,7 @@ const ProfileView = lazy(() =>
     default: m.ProfileView,
   }))
 );
-import { BanSuggestionsPanel } from "./components/BanSuggestionsPanel";
 import { LiveGamePanel } from "./components/LiveGamePanel";
-import { LobbyScoutPanel } from "./components/LobbyScoutPanel";
 import { PatchNewBanner } from "./components/PatchNewBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { OverlayCompatBanner } from "./components/OverlayCompatBanner";
@@ -157,9 +152,6 @@ import { ChampionPoolPanel } from "./components/ChampionPoolPanel";
 import { InGameTimers } from "./components/InGameTimers";
 import { PatchImpactPanel } from "./components/PatchImpactPanel";
 import { PlaystylePanel } from "./components/PlaystylePanel";
-import { WinConditionsPanel } from "./components/WinConditionsPanel";
-import { TipCarousel } from "./components/TipCarousel";
-import { TradeSuggestionPanel } from "./components/TradeSuggestionPanel";
 import { CommandPalette } from "./components/CommandPalette";
 import { buildAppCommands } from "./components/appCommands";
 import { SideNav } from "./components/SideNav";
@@ -171,6 +163,7 @@ import { liveStyle, orderForTeam } from "./engine/teamStyle";
 import { TeamStyleCard } from "./components/TeamStyleCard";
 import { useLobbyScout } from "./hooks/useLobbyScout";
 import { SoloQRoster } from "./components/SoloQRoster";
+import { SelectionTab } from "./components/detail/SelectionTab";
 import { draftCalls } from "./engine/teamDraftCalls";
 import { useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
@@ -1041,109 +1034,30 @@ function App() {
       </div>
 
       {centerTab === "picks" && (
-        <div className={`flex flex-col ${gapClass}`}>
-          {prefs.showDraftWinrate && draftPrediction && <DraftWinrateBadge pred={draftPrediction} />}
-          <div className={`grid grid-cols-1 ${gapClass} ${showDraftBoard ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}`}>
-            <div className={`flex flex-col ${gapClass} min-w-0`}>
-              {showDraftBoard && <DraftBoard db={db} lcuConnected={lcuStatus.connected} />}
-              {/* Each player's rank, solo queue mains and tags. */}
-              <PanelBoundary name="LobbyScoutPanel">
-                <LobbyScoutPanel session={lcuSession} db={db} board />
-              </PanelBoundary>
-            </div>
-            <div className={`grid grid-cols-1 lg:grid-cols-2 ${gapClass} items-start`}>
-              <section className={`flex flex-col ${gapClass} min-w-0`} aria-label={t("tabs.choose")}>
-                <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.choose")}</p>
-                {teamMode.active && (
-                  <TeamStyleCard
-                    style={teamStyle}
-                    suggested={teamMode.suggested}
-                    team={teamChamps}
-                    pools={teamMode.pools}
-                    freeIds={teamFreeIds}
-                    takenKeys={teamTakenKeys}
-                    calls={teamCalls}
-                  />
-                )}
-                <TradeSuggestionPanel
-                  db={db}
-                  myRole={myRole}
-                  myCurrentPick={myChampionLocked ?? myChampionIntent}
-                  allyKeys={allyKeys}
-                  enemyKeys={enemyKeys}
-                  bannedKeys={bannedKeys}
-                  personalStats={prefs.usePersonalStats ? personalStats : undefined}
-                  masteries={prefs.useMastery ? masteries : undefined}
-                  rankTier={rankTier}
-                  liveCounters={liveCounters}
-                />
-                {prefs.showSuggestions && (
-                  <SuggestionPanel
-                    suggestions={suggestions}
-                    hasRole={!!myRole}
-                    hasDraft={allyKeys.length > 0 || enemyKeys.length > 0}
-                  />
-                )}
-                {!noLaneMode && (
-                  <PanelBoundary name="BanSuggestionsPanel">
-                    <BanSuggestionsPanel
-                      db={db}
-                      role={myRole}
-                      bannedKeys={bans.ally.concat(bans.enemy)}
-                      pickedKeys={[...allyKeys, ...enemyKeys]}
-                      enemySummonerIds={enemySummonerIds}
-                      enemyKeys={enemyKeys}
-                    />
-                  </PanelBoundary>
-                )}
-              </section>
-              <div className={`flex flex-col ${gapClass} min-w-0`}>
-                <section className={`flex flex-col ${gapClass}`} aria-label={t("tabs.rivals")}>
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.rivals")}</p>
-                  {prefs.showEnemyScout && (
-                    <PanelBoundary name="EnemyScoutPanel">
-                      <EnemyScoutPanel
-                        db={db}
-                        enemySummonerIds={enemySummonerIds}
-                        enemyChampionIds={enemyChampionIds}
-                        enemyScoutTargets={enemyScoutTargets}
-                      />
-                    </PanelBoundary>
-                  )}
-                  <PanelBoundary name="MatchupTipsPanel">
-                    <MatchupTipsPanel db={db} enemyKeys={enemyKeys} myChampionKey={buildChampionKey} myRole={myRole} counters={liveCounters} />
-                  </PanelBoundary>
-                </section>
-                <section className={`flex flex-col ${gapClass}`} aria-label={t("tabs.plan")}>
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold">{t("tabs.plan")}</p>
-                  {prefs.showCompAnalysis && (
-                    <PanelBoundary name="CompAnalysis">
-                      <CompAnalysis db={db} allyKeys={allyKeys} enemyKeys={enemyKeys} />
-                    </PanelBoundary>
-                  )}
-                  {!noLaneMode && (
-                    <PanelBoundary name="WinConditionsPanel">
-                      <WinConditionsPanel
-                        db={db}
-                        myChampionKey={buildChampionKey}
-                        myRole={myRole}
-                        allyKeys={allyKeys}
-                        enemyKeys={enemyKeys}
-                      />
-                    </PanelBoundary>
-                  )}
-                  <PanelBoundary name="TipCarousel">
-                    <TipCarousel
-                      champion={buildChampionKey ? db.champions[buildChampionKey] ?? null : null}
-                      role={myRole}
-                      patch={db.patch}
-                    />
-                  </PanelBoundary>
-                </section>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SelectionTab
+          db={db}
+          session={lcuSession}
+          meCell={myCellId ?? lcuSession?.localPlayerCellId ?? null}
+          scout={lobbyScout}
+          allyKeys={allyKeys}
+          enemyKeys={enemyKeys}
+          bannedKeys={bannedKeys}
+          enemySummonerIds={enemySummonerIds}
+          myRole={myRole}
+          myChampionKey={buildChampionKey}
+          myLocked={!!myChampionLocked}
+          suggestions={prefs.showSuggestions ? suggestions : []}
+          counters={liveCounters}
+          prediction={prefs.showDraftWinrate ? draftPrediction : null}
+          calls={teamCalls}
+          team={
+            teamMode.active
+              ? { style: teamStyle, pools: teamMode.pools, freeIds: teamFreeIds, takenKeys: teamTakenKeys }
+              : null
+          }
+          noLaneMode={noLaneMode}
+          manualBoard={showDraftBoard ? <DraftBoard db={db} lcuConnected={lcuStatus.connected} /> : null}
+        />
       )}
 
       {centerTab === "build" &&

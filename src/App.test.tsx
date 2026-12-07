@@ -115,18 +115,20 @@ vi.mock("./hooks/useLiveGame", () => ({ useLiveGame: () => h.live }));
 
 // Eager panels/banners
 vi.mock("./components/DraftBoard", () => ({ DraftBoard: stub("DraftBoard") }));
-vi.mock("./components/SuggestionPanel", () => ({ SuggestionPanel: stub("SuggestionPanel") }));
+// The Selección tab has its own tests; here it shows the manual board it gets.
+vi.mock("./components/detail/SelectionTab", () => ({
+  SelectionTab: (p: Record<string, unknown>) => {
+    h.props.SelectionTab = p;
+    return <div data-testid="SelectionTab">{p.manualBoard as React.ReactNode}</div>;
+  },
+}));
 vi.mock("./components/DraftCoachPanel", () => ({ DraftCoachPanel: stub("DraftCoachPanel") }));
-vi.mock("./components/CompAnalysis", () => ({ CompAnalysis: stub("CompAnalysis") }));
 vi.mock("./components/EnemyScoutPanel", () => ({ EnemyScoutPanel: stub("EnemyScoutPanel") }));
 vi.mock("./components/BuildPanel", () => ({ BuildPanel: stub("BuildPanel") }));
-vi.mock("./components/DraftWinrateBadge", () => ({ DraftWinrateBadge: stub("DraftWinrateBadge") }));
 vi.mock("./components/OwnMasteriesPanel", () => ({ OwnMasteriesPanel: stub("OwnMasteriesPanel") }));
 vi.mock("./components/PhaseTimer", () => ({ PhaseTimer: stub("PhaseTimer") }));
 vi.mock("./components/Toaster", () => ({ Toaster: stub("Toaster") }));
-vi.mock("./components/BanSuggestionsPanel", () => ({ BanSuggestionsPanel: stub("BanSuggestionsPanel") }));
 vi.mock("./components/LiveGamePanel", () => ({ LiveGamePanel: stub("LiveGamePanel") }));
-vi.mock("./components/LobbyScoutPanel", () => ({ LobbyScoutPanel: stub("LobbyScoutPanel") }));
 vi.mock("./components/PatchNewBanner", () => ({ PatchNewBanner: stub("PatchNewBanner") }));
 vi.mock("./components/UpdateBanner", () => ({ UpdateBanner: stub("UpdateBanner") }));
 vi.mock("./components/OverlayCompatBanner", () => ({ OverlayCompatBanner: stub("OverlayCompatBanner") }));
@@ -140,9 +142,6 @@ vi.mock("./components/ChampionPoolPanel", () => ({ ChampionPoolPanel: stub("Cham
 vi.mock("./components/InGameTimers", () => ({ InGameTimers: stub("InGameTimers") }));
 vi.mock("./components/PatchImpactPanel", () => ({ PatchImpactPanel: stub("PatchImpactPanel") }));
 vi.mock("./components/PlaystylePanel", () => ({ PlaystylePanel: stub("PlaystylePanel") }));
-vi.mock("./components/WinConditionsPanel", () => ({ WinConditionsPanel: stub("WinConditionsPanel") }));
-vi.mock("./components/TipCarousel", () => ({ TipCarousel: stub("TipCarousel") }));
-vi.mock("./components/TradeSuggestionPanel", () => ({ TradeSuggestionPanel: stub("TradeSuggestionPanel") }));
 // Palette stub exposes each command as a button so tests can run them.
 vi.mock("./components/CommandPalette", () => ({
   CommandPalette: (p: { commands: { id: string; action: () => void }[]; onClose: () => void }) => (
@@ -326,7 +325,7 @@ describe("App — header", () => {
     useDraftStore.getState().setPick("enemy", 0, "Ahri");
     await renderApp();
     expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
-    expect(h.props.CompAnalysis.enemyKeys).toEqual(["Ahri"]);
+    expect(h.props.SelectionTab.enemyKeys).toEqual(["Ahri"]);
   });
 
   it("flags stale cache and static-fallback meta data", async () => {
@@ -519,8 +518,8 @@ describe("App — center tabs", () => {
   it("defaults to Selección with the picks panels", async () => {
     await renderApp();
     expect(tab("Selección")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByTestId("SuggestionPanel")).toBeInTheDocument();
-    expect(screen.getByTestId("BanSuggestionsPanel")).toBeInTheDocument();
+    expect(screen.getByTestId("SelectionTab")).toBeInTheDocument();
+    expect(h.props.SelectionTab.noLaneMode).toBe(false);
     expect(screen.queryByTestId("BuildPanel")).not.toBeInTheDocument();
   });
 
@@ -533,7 +532,6 @@ describe("App — center tabs", () => {
     expect(screen.getByTestId("DraftCoachPanel")).toBeInTheDocument();
     expect(h.props.BuildPanel.championKey).toBe("Jarvan");
     expect(h.props.BuildPanel.role).toBe("JUNGLE");
-    expect(h.props.TipCarousel.champion).toEqual(DB.champions.Jarvan);
 
     // Manual tab click wins after the auto-jump.
     fireEvent.click(tab("Selección"));
@@ -574,9 +572,9 @@ describe("App — in-game wiring", () => {
     // In game the "En partida" tab opens on its own; the draft panels are one click away.
     expect(screen.getByRole("button", { name: "En partida" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Selección" }));
-    expect(h.props.MatchupTipsPanel.myChampionKey).toBe("Jarvan");
-    expect(h.props.CompAnalysis.allyKeys).toEqual(["Jarvan", "Lux"]);
-    expect(h.props.CompAnalysis.enemyKeys).toEqual(["Zed"]);
+    expect(h.props.SelectionTab.myChampionKey).toBe("Jarvan");
+    expect(h.props.SelectionTab.allyKeys).toEqual(["Jarvan", "Lux"]);
+    expect(h.props.SelectionTab.enemyKeys).toEqual(["Zed"]);
   });
 
   it("ARAM in-game (champ-select gameMode already cleared, no role): Build tab still shows BuildPanel with the primary role, no ban panel", async () => {
@@ -598,7 +596,8 @@ describe("App — in-game wiring", () => {
     };
     await renderApp();
     expect(useDraftStore.getState().gameMode).toBeNull();
-    expect(screen.queryByTestId("BanSuggestionsPanel")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Selección" }));
+    expect(h.props.SelectionTab.noLaneMode).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Build" }));
     expect(h.props.BuildPanel.championKey).toBe("Jarvan");
     expect(h.props.BuildPanel.role).toBe("JUNGLE");
@@ -609,7 +608,7 @@ describe("App — in-game wiring", () => {
     h.findMyPlayer.mockReturnValue(null);
     h.live = { inGame: true, snapshot: { activePlayer: {}, allPlayers: [] }, reason: "in-game" };
     await renderApp();
-    expect(h.props.MatchupTipsPanel.myChampionKey).toBeNull();
+    expect(h.props.SelectionTab.myChampionKey).toBeNull();
     expect(useDraftStore.getState().myRole).toBeNull();
   });
 });

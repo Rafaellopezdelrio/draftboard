@@ -213,7 +213,10 @@
       "ad": "Por lo que han comprado, casi todo su daño es físico.",
       "mixed": "Por lo que han comprado, su daño está repartido entre físico y mágico."
     },
-    "dmg": { "ap": "mágico", "ad": "físico" },
+    "dmg": {
+      "ap": "mágico",
+      "ad": "físico"
+    },
     "defensive": "{{item}}: te protege de su daño {{type}}.",
     "buyWhole": "Con tu oro llega para {{item}} ({{price}}).",
     "buyPiece": "Con tu oro: {{item}} ({{price}}), parte de {{target}}."
@@ -801,6 +804,35 @@
     "dodgeLiability": "aliado flojo",
     "dodgeText": "Partida cuesta arriba ({{bits}}). Valora dodgear: a veces -LP sale más barato que una derrota probable.",
     "liabilityFewGames": "{{stat}} — pocas rankeds esta temporada, sin demostrar."
+  },
+  "sel": {
+    "winChance": "Probabilidad del draft",
+    "yourTeam": "Tu equipo",
+    "rivals": "Rivales",
+    "you": "Tú",
+    "hidden": "Jugador oculto",
+    "picking": "eligiendo",
+    "soloq": "SoloQ:",
+    "noSoloq": "sin SoloQ en sus últimas 20",
+    "choose": "Qué elegir",
+    "beats": "le gana a {{list}}",
+    "vsLane": "{{wr}} % contra {{name}}",
+    "and": " y ",
+    "ban": "Banear:",
+    "coach": "Coach de 5",
+    "plan": "Composición y plan",
+    "us": "Vosotros",
+    "them": "Ellos",
+    "dmgPhysical": "{{pct}} % daño físico",
+    "dmgMagic": "{{pct}} % daño mágico",
+    "ccLow": "poco control",
+    "ccMid": "control medio",
+    "ccHigh": "mucho control",
+    "missing": "Falta:",
+    "covers": "lo cubre {{who}} con {{champ}}",
+    "complete": "No os falta nada",
+    "smurf": "¿smurf?",
+    "waiting": "Aparece cuando haya campeones elegidos."
   },
   "comp": {
     "title": "Composición",
