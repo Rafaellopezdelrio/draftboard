@@ -6,6 +6,18 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.20] — 2026-12-07
+
+### Added
+- Drafts store whether team mode was on and the style it showed
+  (migration 012).
+
+### Fixed
+- A champion trade in champ select updates the saved draft instead of
+  adding a second row with the champion you locked for a teammate.
+- Post-game "dragons lost" tip for junglers: path to each dragon instead of
+  "coordinate with your jungler".
+
 ## [0.6.19] — 2026-12-07
 
 ### Changed

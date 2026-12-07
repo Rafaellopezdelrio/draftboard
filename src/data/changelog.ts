@@ -18,6 +18,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.20",
+    date: "2026-12-07",
+    highlights: [
+      "🔁 Si os cambiáis campeones en la selección, la app guarda una sola partida con el campeón que juegas de verdad",
+      "👥 La app apunta si salió el modo equipo y qué estilo propuso, para revisar cómo os fue",
+      "🐉 Jugando jungla, el consejo de dragones perdidos ya no te dice que te coordines con el jungla",
+    ],
+    highlightsEn: [
+      "🔁 If you trade champions in champ select, the app saves one game with the champion you actually play",
+      "👥 The app notes whether team mode showed and which style it proposed, to check how it went",
+      "🐉 As a jungler, the lost dragons tip no longer tells you to coordinate with your jungler",
+    ],
+  },
+  {
     version: "0.6.19",
     date: "2026-12-07",
     highlights: [
