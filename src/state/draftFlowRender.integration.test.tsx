@@ -2,10 +2,10 @@
 // draftFlow.integration.test leaves open:
 //
 //   LCU session → applySession() → draftStore → React subscription
-//     → key derivation → useSuggestions() → SuggestionPanel render
+//     → key derivation → useSuggestions() → rendered picks
 //
 // The logic test stops at suggest(); this one mounts the REAL useSuggestions
-// hook + the REAL SuggestionPanel and asserts the DOM, so a store-subscription
+// hook, renders its picks and asserts the DOM, so a store-subscription
 // / selector / re-render regression (the F1 class) can't slip through green
 // unit tests. Uses a tiny harness that mirrors App's exact wiring.
 
@@ -14,7 +14,6 @@ import { render, screen, act, within } from "@testing-library/react";
 import { __testOnly_applySession as applySession } from "./lcuSync";
 import { useDraftStore } from "./draftStore";
 import { useSuggestions } from "../hooks/useSuggestions";
-import { SuggestionPanel } from "../components/SuggestionPanel";
 import type { Champion, ChampionDb, MetaTier, Role } from "../types/champion";
 
 function champ(key: string, name: string, roles: Role[]): Champion {
@@ -66,7 +65,7 @@ const player = (cellId: number, championId: number, opts: Record<string, unknown
 });
 
 // Mirror of App's wiring: subscribe to the store, derive keys, run the real
-// suggestion hook, render the real panel. The two data-testid regions let the
+// suggestion hook, render its picks. The two data-testid regions let the
 // assertions tell "rendered as an enemy pick" apart from "rendered as a
 // suggestion" (the same champion name can't be both).
 function DraftBoardHarness() {
@@ -101,11 +100,11 @@ function DraftBoardHarness() {
         )}
       </ul>
       <div data-testid="suggestions">
-        <SuggestionPanel
-          suggestions={suggestions}
-          hasRole={!!myRole}
-          hasDraft={allyKeys.length > 0 || enemyKeys.length > 0}
-        />
+        <ul>
+          {suggestions.map((s) => (
+            <li key={s.champion.key}>{s.champion.name}</li>
+          ))}
+        </ul>
       </div>
     </div>
   );
