@@ -340,8 +340,9 @@ programador en la tier list) para después de la prueba. Fechas fijadas:
     su campeón estaba entre las 10 propuestas en 3 de 5 (Rammus, Shyvana,
     Wukong; no Graves ni Xin Zhao). **El modo equipo no se guarda**, así que
     no se puede saber si salió ni qué estilo propuso: la prueba queda a
-    medias. Fallo visto: en un draft guardó dos filas con 3 s de diferencia y
-    en la primera puso como pick de Rafael el del top (Zaahen). En
+    medias. En un draft guardó dos filas con 3 s de diferencia: no
+    era una mala lectura, Rafael bloqueó Zaahen y lo cambió por Shyvana con
+    el top (arreglado en 74d1298: el cambio actualiza la misma fila). En
     Clasificatoria de 5 nos banean siempre lo nuestro (Smolder y Lissandra
     4 de 4, Jarvan IV y Sett 3 de 4); en Flex no. Falta: las 3 preguntas al
     grupo (mensaje listo, con la web zenith-malaga.pages.dev), guardar si
