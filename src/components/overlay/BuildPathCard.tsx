@@ -27,7 +27,7 @@ function ItemImg({ patch, id, size = 32, dim = false, ring = false }: {
 }
 
 /** Loads the planned build for a champion + role once per pair. */
-function usePlannedBuild(championDdId: string | null, role: Role | null): number[] | null {
+export function usePlannedBuild(championDdId: string | null, role: Role | null): number[] | null {
   const [plan, setPlan] = useState<{ key: string; ids: number[] | null } | null>(null);
   const key = championDdId && role ? `${championDdId}:${role}` : null;
   useEffect(() => {

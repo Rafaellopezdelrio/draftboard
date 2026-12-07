@@ -860,6 +860,24 @@
     },
     "ifNeeded": "Si hace falta:"
   },
+  "lt": {
+    "now": "Ahora:",
+    "gold": "Tu oro: {{gold}}",
+    "buy": "Compra",
+    "towards": "para {{item}}",
+    "toGo": "Te faltan {{gold}} para {{item}}: guarda oro.",
+    "vsThem": "Contra ellos:",
+    "lanes": "Marcador por línea",
+    "even": "igual",
+    "cs": "{{n}} súbditos",
+    "items_one": "{{count}} objeto",
+    "items_other": "{{count}} objetos",
+    "tone": {
+      "danger": "va por delante",
+      "weak": "va por detrás",
+      "watch": "atento"
+    }
+  },
   "comp": {
     "title": "Composición",
     "archetype": {

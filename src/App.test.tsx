@@ -138,7 +138,7 @@ vi.mock("./components/TrackingStatusBar", () => ({ TrackingStatusBar: stub("Trac
 vi.mock("./components/ChangelogModal", () => ({ ChangelogModal: stub("ChangelogModal") }));
 vi.mock("./components/AppFooter", () => ({ AppFooter: stub("AppFooter") }));
 vi.mock("./components/ChampionPoolPanel", () => ({ ChampionPoolPanel: stub("ChampionPoolPanel") }));
-vi.mock("./components/InGameTimers", () => ({ InGameTimers: stub("InGameTimers") }));
+vi.mock("./components/detail/LiveTab", () => ({ LiveTab: stub("LiveTab") }));
 vi.mock("./components/PatchImpactPanel", () => ({ PatchImpactPanel: stub("PatchImpactPanel") }));
 vi.mock("./components/PlaystylePanel", () => ({ PlaystylePanel: stub("PlaystylePanel") }));
 // Palette stub exposes each command as a button so tests can run them.
@@ -564,7 +564,7 @@ describe("App — in-game wiring", () => {
     h.gamePhase.phase = "InProgress";
     await renderApp();
 
-    expect(screen.getByTestId("InGameTimers")).toBeInTheDocument();
+    expect(screen.getByTestId("LiveTab")).toBeInTheDocument();
     expect(screen.getByTestId("TrackingStatusBar")).toBeInTheDocument();
     await waitFor(() => expect(useDraftStore.getState().myRole).toBe("JUNGLE"));
     // In game the "En partida" tab opens on its own; the draft panels are one click away.
@@ -726,11 +726,9 @@ describe("App — simple view (default)", () => {
     await renderApp();
     expect(screen.getByTestId("SimpleLiveView")).toBeInTheDocument();
     expect(screen.queryByTestId("SimpleDraftView")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("LiveGamePanel")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("InGameTimers")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("LiveTab")).not.toBeInTheDocument();
     act(() => (h.props.SimpleLiveView.onShowDetails as () => void)());
-    expect(screen.getByTestId("LiveGamePanel")).toBeInTheDocument();
-    expect(screen.getByTestId("InGameTimers")).toBeInTheDocument();
+    expect(screen.getByTestId("LiveTab")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Volver a la vista sencilla/ }));
     expect(screen.getByTestId("SimpleLiveView")).toBeInTheDocument();
   });

@@ -860,6 +860,24 @@
     },
     "ifNeeded": "If needed:"
   },
+  "lt": {
+    "now": "Now:",
+    "gold": "Your gold: {{gold}}",
+    "buy": "Buy",
+    "towards": "towards {{item}}",
+    "toGo": "{{gold}} more for {{item}}: save up.",
+    "vsThem": "Against them:",
+    "lanes": "Score by lane",
+    "even": "even",
+    "cs": "{{n}} minions",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "tone": {
+      "danger": "is ahead",
+      "weak": "is behind",
+      "watch": "watch out"
+    }
+  },
   "comp": {
     "title": "Composition",
     "archetype": {

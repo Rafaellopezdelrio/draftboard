@@ -9,7 +9,6 @@ import { SimpleLiveView } from "./components/SimpleLiveView";
 import { SimpleHomeView } from "./components/SimpleHomeView";
 import { clearBoardAfterGame, useLcuSync } from "./state/lcuSync";
 import { EnemyScoutPanel } from "./components/EnemyScoutPanel";
-import { BuildPanel } from "./components/BuildPanel";
 import { OwnMasteriesPanel } from "./components/OwnMasteriesPanel";
 import { PhaseTimer } from "./components/PhaseTimer";
 import { Toaster } from "./components/Toaster";
@@ -103,7 +102,6 @@ const ProfileView = lazy(() =>
     default: m.ProfileView,
   }))
 );
-import { LiveGamePanel } from "./components/LiveGamePanel";
 import { PatchNewBanner } from "./components/PatchNewBanner";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { OverlayCompatBanner } from "./components/OverlayCompatBanner";
@@ -147,7 +145,6 @@ function SkeletonPanel({ rows, title }: { rows: number; title?: string }) {
 }
 import { displayPatch } from "./data/patchDisplay";
 import { ChampionPoolPanel } from "./components/ChampionPoolPanel";
-import { InGameTimers } from "./components/InGameTimers";
 import { PatchImpactPanel } from "./components/PatchImpactPanel";
 import { PlaystylePanel } from "./components/PlaystylePanel";
 import { CommandPalette } from "./components/CommandPalette";
@@ -163,6 +160,7 @@ import { useLobbyScout } from "./hooks/useLobbyScout";
 import { SoloQRoster } from "./components/SoloQRoster";
 import { SelectionTab } from "./components/detail/SelectionTab";
 import { BuildTab } from "./components/detail/BuildTab";
+import { LiveTab } from "./components/detail/LiveTab";
 import { draftCalls } from "./engine/teamDraftCalls";
 import { useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
@@ -670,7 +668,6 @@ function App() {
   // in game, in a draft (champ select or a board filled by hand), or home.
   const draftActive =
     gamePhase.phase === "ChampSelect" || allyKeys.length + enemyKeys.length > 0 || !!buildChampionKey;
-  const gapClass = prefs.compactMode ? "gap-2" : "gap-4";
   const mainView: "full" | "live" | "draft" | "home" =
     !prefs.simpleView || showDetails
       ? "full"
@@ -1073,19 +1070,10 @@ function App() {
       {/* In game the tab stays mounted (hidden on the other tabs) so the
           live voice coach keeps talking and doesn't repeat its alerts. */}
       {gamePhase.phase === "InProgress" ? (
-          <div className={`flex flex-col ${gapClass}`} hidden={centerTab !== "live"}>
-            <InGameTimers />
-            <div className={`grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${gapClass} items-start`}>
-              {/* Polls localhost:2999 (official Live Client API). */}
-              <PanelBoundary name="LiveGamePanel">
-                <LiveGamePanel db={db} />
-              </PanelBoundary>
-              {centerTab === "live" && prefs.showBuildPanel && buildChampionKey && buildRole && (
-                <PanelBoundary name="BuildPanel">
-                  <BuildPanel db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} gameMode={gameMode} />
-                </PanelBoundary>
-              )}
-            </div>
+          <div hidden={centerTab !== "live"}>
+            <PanelBoundary name="LiveTab">
+              <LiveTab db={db} noLaneMode={noLaneMode} />
+            </PanelBoundary>
           </div>
         ) : (
           centerTab === "live" && (
