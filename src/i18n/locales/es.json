@@ -540,6 +540,7 @@
       "dragonsLostTitle": "Dragones perdidos",
       "dragonsLostDetail": "Tu equipo cedió {{n}} dragones (alma del rival muy probable).",
       "dragonsLostAction": "Coordínate con el jungla en el spawn de drakes (cada 5 min). Empuja waves laterales antes.",
+      "dragonsLostActionJungle": "Haz tu ruta para estar en el río cuando salga cada dragón (cada 5 min). Pide a mid y bot que empujen su línea antes y pon visión en el río un minuto antes.",
       "baronLostTitle": "Baron al rival",
       "baronLostDetail": "El rival cogió Baron — recuerda contestar el siguiente con visión río preparada.",
       "adcGoldTitle": "Oro bajo como ADC",

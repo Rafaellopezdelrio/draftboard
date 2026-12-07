@@ -703,7 +703,7 @@ function checkObjectives(
       severity: "warn",
       title: T("dragonsLostTitle"),
       detail: T("dragonsLostDetail", { n: lostDragons }),
-      action: T("dragonsLostAction"),
+      action: T(me.position === "JUNGLE" ? "dragonsLostActionJungle" : "dragonsLostAction"),
     });
   }
   if (lostBarons >= 1 && me.position !== "JUNGLE") {

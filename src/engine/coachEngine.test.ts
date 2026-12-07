@@ -635,6 +635,14 @@ describe("coachEngine — objectives & build", () => {
     expect(d!.detail).toMatch(/cedió 4 dragones/);
   });
 
+  it("tells the jungler to path to dragon, not to coordinate with the jungler", () => {
+    const events = [elite(6, 7, "DRAGON"), elite(12, 8, "DRAGON"), elite(18, 9, "DRAGON"), elite(24, 10, "DRAGON")];
+    const jungle = titled(run(mkParticipant({ position: "JUNGLE" }), { events }), "Dragones perdidos");
+    expect(jungle!.action).toMatch(/Haz tu ruta/);
+    expect(jungle!.action).not.toMatch(/con el jungla/);
+    expect(titled(run(mkParticipant(), { events }), "Dragones perdidos")!.action).toMatch(/con el jungla/);
+  });
+
   it("3 lost dragons is not enough to warn", () => {
     const insights = run(mkParticipant(), {
       events: [elite(6, 7, "DRAGON"), elite(12, 8, "DRAGON"), elite(18, 9, "DRAGON"), elite(24, 1, "DRAGON")],

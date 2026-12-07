@@ -540,6 +540,7 @@
       "dragonsLostTitle": "Dragons lost",
       "dragonsLostDetail": "Your team gave up {{n}} dragons (enemy soul very likely).",
       "dragonsLostAction": "Coordinate with your jungler for every dragon spawn (every 5 min). Push the side waves first.",
+      "dragonsLostActionJungle": "Path your camps so you're in the river when each dragon spawns (every 5 min). Ask mid and bot to push their wave first and ward the river a minute before.",
       "baronLostTitle": "Enemy took Baron",
       "baronLostDetail": "The enemy took Baron — contest the next one with river vision ready.",
       "adcGoldTitle": "Low gold as ADC",
