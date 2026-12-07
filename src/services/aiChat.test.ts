@@ -105,7 +105,14 @@ describe("chatWithCoach", () => {
     expect(sys).toContain("Más jugados: Ahri: 10g 60%WR, #888: 4g 25%WR");
     expect(sys).not.toContain("Yasuo: 2g");
     expect(sys).toContain("Más maestría: Ahri (M7, 252k)");
-    expect(sys).toContain("Últimas 3 partidas (la más reciente primero, W = victoria, L = derrota, asesinatos/muertes/asistencias): W Ahri MIDDLE 5/2/7; L #999 TOP 1/6/0; W Ahri MIDDLE 5/2/7");
+    expect(sys).toContain("Últimas 3 partidas (la más reciente primero, W = victoria, L = derrota, asesinatos/muertes/asistencias, cola): W Ahri MIDDLE 5/2/7 · Solo/Dúo; L #999 TOP 1/6/0 · Solo/Dúo; W Ahri MIDDLE 5/2/7 · Solo/Dúo");
+    expect(sys).toContain("Partidas por cola: Solo/Dúo: 3 (2 ganadas)");
+    expect(sys).toContain("Su línea principal: medio");
+    expect(sys).toContain("no hay detalle de equipos guardado en este PC");
+    expect(sys).toContain('NO es la Flex (440)');
+    expect(sys).toContain("No sabes cuándo murió nadie");
+    // No forced closing tip: it repeated the same one on every answer.
+    expect(sys).not.toContain("Termina con UNA sola cosa concreta");
     expect(sys).toContain("Responde en español de España: tú, nunca vos.");
   });
 
@@ -151,7 +158,7 @@ describe("chatWithCoach", () => {
     expect(sys).toContain("Últimas 0 partidas: 0 ganadas (?%)");
     expect(sys).toContain("Más jugados: sin datos aún");
     expect(sys).toContain("Más maestría: sin datos aún");
-    expect(sys).toContain("Últimas 0 partidas (la más reciente primero, W = victoria, L = derrota, asesinatos/muertes/asistencias): ninguna");
+    expect(sys).toContain("Últimas 0 partidas (la más reciente primero, W = victoria, L = derrota, asesinatos/muertes/asistencias, cola): ninguna");
   });
 
   it("builds an English system prompt when language is en", async () => {
@@ -171,7 +178,7 @@ describe("chatWithCoach", () => {
     expect(sys).toContain("- Last 1 games: 0 won (0%)");
     expect(sys).toContain("- Top played: no data yet");
     expect(sys).toContain("- Top mastery: no data yet");
-    expect(sys).toContain("- Last 1 games (newest first, W = win, L = loss, kills/deaths/assists): L Ahri MIDDLE 5/2/7");
+    expect(sys).toContain("- Last 1 games (newest first, W = win, L = loss, kills/deaths/assists, queue): L Ahri MIDDLE 5/2/7 · Solo/Duo");
     expect(sys).toContain("Use English.");
     expect(sys).not.toContain("Responde en español");
   });
@@ -180,7 +187,7 @@ describe("chatWithCoach", () => {
     await chatWithCoach("groq", "", ask, ctx(), "en");
     const sys: string = callAi.mock.calls[0][0].systemPrompt;
     expect(sys).toContain("- Last 0 games: 0 won (?%)");
-    expect(sys).toContain("- Last 0 games (newest first, W = win, L = loss, kills/deaths/assists): none");
+    expect(sys).toContain("- Last 0 games (newest first, W = win, L = loss, kills/deaths/assists, queue): none");
   });
 
   it("does not leak the Spanish unranked placeholder into the English prompt", async () => {

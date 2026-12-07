@@ -38,6 +38,12 @@ import { aiReady } from "../services/aiProvider";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import type { ChampionDb } from "../types/champion";
 import { played } from "../engine/remake";
+import { loadSettings } from "../services/settingsRepo";
+import { cachedMatch } from "../services/matchCache";
+import { teamGameLine } from "../engine/coachTeamContext";
+
+/** Games whose two teams go into the coach's context. */
+const TEAM_GAMES = 8;
 
 interface Props {
   db: ChampionDb;
@@ -104,13 +110,24 @@ export function AiChatView({ db, onClose }: Props) {
       for (const c of Object.values(db.champions)) {
         championNamesById[Number(c.key)] = c.name;
       }
-      const [matches, stats, masteries, rank] = await Promise.all([
+      const [matches, stats, masteries, rank, cfg] = await Promise.all([
         recentMatches(20).then(played),
         personalStatsByChampion(),
         lcuMasteries(),
         lcuRank(),
+        loadSettings().catch(() => null),
       ]);
+      // Both teams of the latest games, only from details already on this PC.
+      const teamGames =
+        cfg?.region && cfg.puuid
+          ? matches
+              .slice(0, TEAM_GAMES)
+              .map((m) => cachedMatch(cfg, m.matchId))
+              .map((full) => (full ? teamGameLine(full, cfg.puuid!, championNamesById, lang) : null))
+              .filter((l): l is string => l !== null)
+          : [];
       setContext({
+        teamGames,
         recentMatches: matches,
         masteries,
         personalStats: stats,
@@ -120,7 +137,7 @@ export function AiChatView({ db, onClose }: Props) {
         championNamesById,
       });
     })();
-  }, [db]);
+  }, [db, lang]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({

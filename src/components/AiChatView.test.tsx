@@ -133,6 +133,7 @@ describe("AiChatView — context + sending", () => {
     expect(history).toEqual([{ role: "user", content: "¿Qué juego?" }]);
     expect(lang).toBe("en");
     expect(ctx).toEqual({
+      teamGames: [],
       recentMatches: MATCHES,
       masteries: MASTERIES,
       personalStats: STATS,
