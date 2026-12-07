@@ -18,6 +18,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.19",
+    date: "2026-12-07",
+    highlights: [
+      "🗂️ Vista detallada nueva en tres pestañas: Selección, Build y En partida",
+      "🧑‍🤝‍🧑 Selección: la SoloQ de cada jugador con sus campeones, qué elegir y banear, y el plan de la partida en palabras",
+      "🛠️ Build pensada contra su equipo: te dice qué runa u objeto cambia y por qué, y un botón pone runas y hechizos",
+      "⚔️ Contra tu rival: quién le gana, quién te gana a ti y cuándo es fuerte cada uno",
+      "🎮 En partida: qué hacer ahora, objetivos, qué comprar con tu oro, cómo va cada línea y qué rival va por delante",
+      "🤖 Coach IA: sabe en qué cola jugaste cada partida y con qué equipos, y no se inventa datos",
+      "💬 Draft en palabras: estado, huecos libres y plan de composición en español llano",
+    ],
+    highlightsEn: [
+      "🗂️ New detailed view in three tabs: Selection, Build and In game",
+      "🧑‍🤝‍🧑 Selection: each player's SoloQ with their champions, what to pick and ban, and the game plan in words",
+      "🛠️ Build made against their team: it says which rune or item changes and why, and one button sets runes and spells",
+      "⚔️ Against your opponent: who beats them, who beats you and when each one is strong",
+      "🎮 In game: what to do now, objectives, what to buy with your gold, how each lane is going and which enemy is ahead",
+      "🤖 AI coach: knows which queue each game was and the teams in it, and makes nothing up",
+      "💬 Draft in words: status, open slots and team plan in plain language",
+    ],
+  },
+  {
     version: "0.6.18",
     date: "2026-12-01",
     highlights: [

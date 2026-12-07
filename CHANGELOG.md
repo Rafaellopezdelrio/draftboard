@@ -6,6 +6,26 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.19] — 2026-12-07
+
+### Changed
+- Detailed view rebuilt as three tabs (Selection, Build, In game) from the
+  approved mockup; old panels moved out of `src/` to `archivo/paneles-viejos`.
+- Selection: each player's SoloQ with their champions, what to pick and ban,
+  and the game plan in plain words.
+- Build: runes and items adapted to the enemy team with "changed: X → Y
+  (why)", situational items, one button applies runes + summoner spells,
+  lane opponent (who beats them, who beats you), power spikes.
+- In game: what to do now, objective timers, gold turned into the next
+  purchase, lane score and which enemies are ahead.
+- AI coach gets each game's queue (Ranked 5s ≠ Flex) and both teams from the
+  last saved games; it no longer makes up missing data.
+- Draft status, empty slots, game plan and build described in words; pro
+  percentages hidden when there are few games.
+
+### Fixed
+- Keyboard shortcuts ignore keydown events with no key (autofill).
+
 ## [0.6.18] — 2026-12-01
 
 ### Changed
