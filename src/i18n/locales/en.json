@@ -876,7 +876,8 @@
       "danger": "is ahead",
       "weak": "is behind",
       "watch": "watch out"
-    }
+    },
+    "canBuy": "(you can afford it)"
   },
   "comp": {
     "title": "Composition",

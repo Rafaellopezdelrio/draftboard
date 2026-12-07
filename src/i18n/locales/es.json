@@ -876,7 +876,8 @@
       "danger": "va por delante",
       "weak": "va por detrás",
       "watch": "atento"
-    }
+    },
+    "canBuy": "(te llega)"
   },
   "comp": {
     "title": "Composición",

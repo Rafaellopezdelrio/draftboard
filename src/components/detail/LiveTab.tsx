@@ -47,7 +47,7 @@ interface Props {
 }
 
 export function LiveTab({ db, noLaneMode }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const liveState = useLiveGame(true);
   const { inGame, snapshot } = liveState;
   const gameTime = useLiveGameTime(liveState);
@@ -146,7 +146,9 @@ export function LiveTab({ db, noLaneMode }: Props) {
     ? suggestInGameAdaptations({ champion: myChamp, enemyPlayers: enemies, gameTime, myItems: myRecord?.items ?? [] }).slice(0, 2)
     : [];
   const item = (id: number) => localItemName(id, getItemMeta(db.patch, id)?.name ?? `#${id}`);
-  const fmt = (n: number) => n.toLocaleString("es-ES");
+  // Spanish only groups from five digits by default; the mockup reads 1.350.
+  const fmt = (n: number) =>
+    new Intl.NumberFormat(i18n.language === "en" ? "en-US" : "es-ES", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(n);
 
   const leads = noLaneMode ? [] : laneLeads(allies, enemies);
   const rivals = pickRivals(enemies);
@@ -179,7 +181,15 @@ export function LiveTab({ db, noLaneMode }: Props) {
           )}
           <div className={ROW} data-testid="live-gold">
             <p className={`${SECTION} mb-1`}>{t("lt.gold", { gold: fmt(gold) })}</p>
-            {next && buyNow.length > 0 && (
+            {next && next.toGo === 0 && (
+              <p className="flex items-center flex-wrap gap-1.5">
+                {t("lt.buy")}
+                <ItemIcon patch={db.patch} id={next.target} />
+                <span className="font-semibold text-white">{item(next.target)}</span>
+                <span className="text-good">{t("lt.canBuy")}</span>
+              </p>
+            )}
+            {next && next.toGo > 0 && buyNow.length > 0 && (
               <p className="flex items-center flex-wrap gap-1.5">
                 {t("lt.buy")}
                 {buyNow.map((p, i) => (
