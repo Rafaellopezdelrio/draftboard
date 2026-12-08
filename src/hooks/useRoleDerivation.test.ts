@@ -49,6 +49,27 @@ describe("useRoleDerivation", () => {
     expect(setMyRole).toHaveBeenCalledWith(null);
   });
 
+  // Off-role pick on an assigned position (Sion jungle, 08/12): keep it.
+  it.each([
+    [null, "JUNGLE"],
+    ["UTILITY", undefined],
+  ] as const)("role outside the champion's list, assigned %s -> %s", (assignedRole, expected) => {
+    const setMyRole = vi.fn();
+    renderHook(() =>
+      useRoleDerivation({
+        db,
+        myChampionLocked: "121",
+        myChampionIntent: null,
+        myRole: "UTILITY",
+        setMyRole,
+        assignedRole,
+        gameMode: "CLASSIC",
+      })
+    );
+    if (expected) expect(setMyRole).toHaveBeenCalledWith(expected);
+    else expect(setMyRole).not.toHaveBeenCalled();
+  });
+
   it("isNoLaneMode flags only ARAM/Arena", () => {
     expect(isNoLaneMode("ARAM")).toBe(true);
     expect(isNoLaneMode("CHERRY")).toBe(true);

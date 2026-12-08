@@ -486,17 +486,6 @@ function App() {
   // recovery. All three combined into one hook to keep the shell clean.
   useSystemToasts(pushToast);
 
-  // Role derivation — fixes nonsense role when queue assigns one the
-  // champion can't play (e.g. UTILITY + Kha'Zix → switch to JUNGLE).
-  useRoleDerivation({
-    db,
-    myChampionLocked,
-    myChampionIntent,
-    myRole,
-    setMyRole,
-    gameMode,
-  });
-
   // Auto-jump to the Build tab the moment the user locks a champion — that's
   // when the build/runes become what they want to see, no extra click. Only
   // fires on the null→locked transition; manual tab clicks win afterward.
@@ -534,6 +523,26 @@ function App() {
     if (!me) return { key: null, role: null };
     return { key: liveChampionKey(db, me), role: lcuPositionToRole(me.position) };
   }, [db, liveGame.inGame, liveGame.snapshot]);
+
+  // Role derivation — picks a role from the champion when nothing assigned
+  // one (blind, customs). The live game's position and the champ select
+  // position always win: in-game the board keeps the locked champion, so
+  // overriding the live role fought the effect below and looped until React
+  // gave up (error #185, Sion jungle 08/12).
+  const assignedRole =
+    liveDerived.role ??
+    lcuPositionToRole(
+      lcuSession?.myTeam?.find((p) => p.cellId === lcuSession.localPlayerCellId)?.assignedPosition
+    );
+  useRoleDerivation({
+    db,
+    myChampionLocked,
+    myChampionIntent,
+    myRole,
+    setMyRole,
+    assignedRole,
+    gameMode,
+  });
 
   const { allyKeys: lcuAllyKeys, enemyKeys: lcuEnemyKeys, enemyChampionIds, bannedKeys } =
     useDraftDerivations({ ally, enemy, bans });
@@ -654,8 +663,7 @@ function App() {
 
   // Adopt the live role in-game (authoritative lane). Inert out-of-game
   // (role null) so champ-select's useRoleDerivation keeps ownership there;
-  // the two never fight because that hook early-returns when locked/intent
-  // are both null (always the case in-game).
+  // in-game that hook gets the live role as assignedRole and never overrides it.
   useEffect(() => {
     if (liveDerived.role && liveDerived.role !== myRole) setMyRole(liveDerived.role);
   }, [liveDerived.role, myRole, setMyRole]);

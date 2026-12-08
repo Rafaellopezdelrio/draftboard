@@ -12,6 +12,10 @@
 //      use the wrong role, producing nonsense ("Soporte pick → Ignite"
 //      for a jungler) and empty build data because op.gg has no
 //      support stats for Kha'Zix.
+//      Only when champ select assigned no position (blind, customs: a role
+//      carried from the last game). An assigned position is the player's
+//      call: Sion is TOP-only in CHAMPION_ROLES, yet Sion jungle is real, and
+//      overriding it fought lcuSync (role flipped TOP/JUNGLE every update).
 //
 // We don't auto-override for borderline cases like Vayne TOP — those
 // are listed in CHAMPION_ROLES with both BOTTOM and TOP, so the role
@@ -28,6 +32,9 @@ interface Args {
   myChampionIntent: string | null;
   myRole: Role | null;
   setMyRole: (role: Role | null) => void;
+  /** Position champ select assigned to the local player (null in blind,
+   *  customs and outside champ select). Never overridden. */
+  assignedRole?: Role | null;
   /** Champ-select queue mode (e.g. "ARAM", "CHERRY"). Modes without SR
    *  lanes must keep myRole null, or every panel gets lane/jungle advice. */
   gameMode?: string | null;
@@ -40,6 +47,7 @@ export function useRoleDerivation({
   myChampionIntent,
   myRole,
   setMyRole,
+  assignedRole,
   gameMode,
 }: Args): void {
   useEffect(() => {
@@ -57,12 +65,12 @@ export function useRoleDerivation({
     if (!allowedRoles || allowedRoles.length === 0) return;
 
     if (!myRole) {
-      setMyRole(allowedRoles[0]);
+      setMyRole(assignedRole ?? allowedRoles[0]);
       return;
     }
-    if (!allowedRoles.includes(myRole)) {
+    if (!assignedRole && !allowedRoles.includes(myRole)) {
       // Hard role mismatch — switch to the champion's primary role.
       setMyRole(allowedRoles[0]);
     }
-  }, [myRole, myChampionLocked, myChampionIntent, db, setMyRole, gameMode]);
+  }, [myRole, myChampionLocked, myChampionIntent, db, setMyRole, assignedRole, gameMode]);
 }

@@ -14,6 +14,11 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   select position (no engage support for the ADC).
 
 ### Fixed
+- Off-role picks (Sion or Zaahen jungle): the app kept switching the assigned
+  role back to the champion's usual lane, so runes flipped TOP/jungle and,
+  once in game, the fight looped until the app showed "Something broke".
+  The position champ select assigns, or the live game reports, now always
+  wins; the champion's lane is only guessed in blind and custom games.
 - "Advice adherence" counts a pick as followed when it was any of the three
   suggestions shown, not only the #1; old drafts are judged the same way.
 - Texts that ignored the app language: the crash screen and "Unranked" badge
