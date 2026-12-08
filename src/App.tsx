@@ -659,6 +659,7 @@ function App() {
     suggestedKeys,
     teamMode: teamMode.active,
     teamStyle,
+    inChampSelect: gamePhase.phase === "ChampSelect",
   });
 
   // Adopt the live role in-game (authoritative lane). Inert out-of-game

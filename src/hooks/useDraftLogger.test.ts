@@ -26,6 +26,7 @@ const base = {
   suggestedKeys: ["61", "238", "1"], // #1 suggestion = "61"
   teamMode: false,
   teamStyle: null as string | null,
+  inChampSelect: true,
 };
 
 describe("useDraftLogger", () => {
@@ -37,6 +38,23 @@ describe("useDraftLogger", () => {
   it("does NOT log while no champion is locked", () => {
     renderHook(() => useDraftLogger({ ...base, myChampionLocked: null }));
     expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  // Sion 08/12: the board keeps the lock in game, a crash retry remounted the
+  // hook and logged the same game again (3 rows, one per remount).
+  it("does NOT log outside champ select (remount in game)", () => {
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "14", inChampSelect: false }));
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("waits for the suggestions when the app opens on a locked champion", () => {
+    const { rerender } = renderHook((props) => useDraftLogger(props), {
+      initialProps: { ...base, myChampionLocked: "14", suggestedKeys: [] as string[] },
+    });
+    expect(saveDraft).not.toHaveBeenCalled();
+    rerender({ ...base, myChampionLocked: "14" });
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(saveDraft).toHaveBeenCalledWith(expect.objectContaining({ suggestedKeys: ["61", "238", "1"] }));
   });
 
   it("logs once on lock-in with followedSuggestion=false when the pick is not among the shown three", () => {

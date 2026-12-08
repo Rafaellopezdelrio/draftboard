@@ -6,6 +6,13 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Fixed
+- One saved draft per game: opening the app on a locked champion, or the
+  board reloading in game (crash retry, restart), saved the same game again,
+  with no suggestions. Drafts are now saved only in champ select once the
+  suggestions are ready, and "Advice adherence" leaves out old drafts saved
+  without suggestions.
+
 ## [0.6.21] — 2026-12-08
 
 ### Changed

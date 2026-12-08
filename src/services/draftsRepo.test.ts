@@ -150,12 +150,12 @@ describe("drafts persistence (SQLite)", () => {
       { picked: "61", suggested: "61,238,1,99", win: 1 }, // #1
       { picked: "1", suggested: "61,238,1,99", win: 1 }, // #3: still shown
       { picked: "99", suggested: "61,238,1,99", win: 0 }, // #4: not shown
-      { picked: "5", suggested: "", win: 0 },
+      { picked: "5", suggested: "", win: 0 }, // no advice saved: left out
     ]);
     const s = await draftAdviceStats();
     expect(selectMock.mock.calls[0][0]).toContain("JOIN matches m ON d.match_id = m.match_id WHERE m.account = $1");
     expect(selectMock.mock.calls[0][1]).toEqual(["acc-1"]); // the current account only
-    expect(s).toEqual({ followedGames: 2, followedWins: 2, notFollowedGames: 2, notFollowedWins: 0 });
+    expect(s).toEqual({ followedGames: 2, followedWins: 2, notFollowedGames: 1, notFollowedWins: 0 });
   });
 
 });

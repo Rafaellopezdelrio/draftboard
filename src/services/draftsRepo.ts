@@ -165,11 +165,12 @@ export async function draftAdviceStats(): Promise<AdviceStats> {
      JOIN matches m ON d.match_id = m.match_id${mine}`,
     params
   );
+  // A draft saved without suggestions (old builds logged one when the app
+  // opened on a locked champion) had no advice to follow: leave it out.
   return aggregateAdviceRows(
-    rows.map((r) => ({
-      followed: followedAdvice(r.picked, (r.suggested ?? "").split(",").filter(Boolean)) ? 1 : 0,
-      win: r.win,
-      n: 1,
-    }))
+    rows
+      .map((r) => ({ ...r, keys: (r.suggested ?? "").split(",").filter(Boolean) }))
+      .filter((r) => r.keys.length > 0)
+      .map((r) => ({ followed: followedAdvice(r.picked, r.keys) ? 1 : 0, win: r.win, n: 1 }))
   );
 }

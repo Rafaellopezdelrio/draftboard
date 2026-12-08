@@ -19,6 +19,9 @@ interface Args {
   teamMode: boolean;
   /** Team style shown by the card, null when team mode is off. */
   teamStyle: string | null;
+  /** Client is in champ select. The board keeps the locked champion in game,
+   *  so a remount there (crash retry, app restart) must not log a new draft. */
+  inChampSelect: boolean;
 }
 
 // A trade happens in the same champ select, seconds after the lock. Past this
@@ -41,6 +44,7 @@ export function useDraftLogger({
   suggestedKeys,
   teamMode,
   teamStyle,
+  inChampSelect,
 }: Args): void {
   // One row per champ select. Reset when we leave champ select (locked null)
   // so the next game logs fresh.
@@ -51,6 +55,7 @@ export function useDraftLogger({
       logged.current = null;
       return;
     }
+    if (!inChampSelect) return;
     const prev = logged.current;
     if (prev?.champ === myChampionLocked) return;
     const now = Date.now();
@@ -68,6 +73,9 @@ export function useDraftLogger({
 
     // suggestedKeys ranks the player's own hover/lock too: suggest() drops the
     // local champion from the allies, so the live list is the one to compare.
+    // Empty right after the app opens on a locked champion: wait for them, a
+    // draft without advice can't say whether the advice was followed.
+    if (suggestedKeys.length === 0) return;
     const id = saveDraft({
       tsMs: now,
       allyKeys,
@@ -80,5 +88,5 @@ export function useDraftLogger({
       teamStyle: teamMode ? teamStyle : null,
     }).catch(() => 0);
     logged.current = { champ: myChampionLocked, tsMs: now, suggested: suggestedKeys, id };
-  }, [myChampionLocked, allyKeys, enemyKeys, bannedKeys, suggestedKeys, teamMode, teamStyle]);
+  }, [myChampionLocked, allyKeys, enemyKeys, bannedKeys, suggestedKeys, teamMode, teamStyle, inChampSelect]);
 }
