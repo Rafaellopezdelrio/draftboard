@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.21] — 2026-12-08
+
 ### Changed
 - Team mode style suggestion weighs each player's mains by mastery order and
   by how common the style is, and only counts styles half the group can play.

@@ -18,6 +18,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.21",
+    date: "2026-12-08",
+    highlights: [
+      "🧭 Si juegas un campeón fuera de su rol (Sion jungla), la app respeta tu rol: runas correctas y ya no se cuelga en partida",
+      "👥 Modo equipo: el estilo propuesto sale de lo que más jugáis cada uno, no siempre \"engage\", y los huecos solo se ofrecen a quien juega ese rol",
+      "📊 Adherencia al consejo: cuenta como seguido cualquiera de los tres campeones que te sugería, no solo el primero",
+      "🌐 La pantalla de error, \"Sin clasificar\" y el aviso del overlay salen en el idioma de la app",
+    ],
+    highlightsEn: [
+      "🧭 Playing a champion off-role (Sion jungle), the app keeps your role: right runes and no more crash in game",
+      "👥 Team mode: the proposed style comes from what each of you plays most, not always \"engage\", and gaps only go to whoever plays that role",
+      "📊 Advice adherence: any of the three suggested champions counts as followed, not only the first",
+      "🌐 The crash screen, \"Unranked\" and the overlay warning follow the app language",
+    ],
+  },
+  {
     version: "0.6.20",
     date: "2026-12-07",
     highlights: [
