@@ -24,7 +24,7 @@ describe("OverlayErrorScreen", () => {
     render(<OverlayErrorScreen error={new Error("x")} reset={() => {}} />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveAttribute("aria-live", "assertive");
-    expect(alert).toHaveTextContent(/Overlay crash/);
+    expect(alert).toHaveTextContent(/El overlay falló/);
   });
 
   it("calls reset when Reintentar clicked", () => {

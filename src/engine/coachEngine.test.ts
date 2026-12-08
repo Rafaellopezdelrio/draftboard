@@ -199,7 +199,7 @@ describe("coachEngine", () => {
       { timestamp: 7 * 60 * 1000, type: "CHAMPION_KILL", victimId: 1, assistingParticipantIds: [] } as never,
     ]);
     const insights = analyzeMatch({ match: mkMatch(me), timeline: tl, myPuuid: "me" });
-    // Exact title: "3 solo deaths" also contains "3", so a loose match would hide a broken early branch.
+    // Exact title: "3 muertes en solitario" also contains "3", so a loose match would hide a broken early branch.
     expect(insights.find((i) => i.title === "3 muertes en early")).toMatchObject({
       category: "deaths",
       severity: "bad",
@@ -433,23 +433,23 @@ describe("coachEngine — deaths", () => {
       events: [kill(3, 6, 1, [7]), kill(6, 7, 1, [8])],
     });
     expect(titled(insights, "2 muertes tempranas")).toMatchObject({ category: "deaths", severity: "warn" });
-    expect(insights.some((i) => i.title.includes("solo deaths"))).toBe(false);
+    expect(insights.some((i) => i.title.includes("muertes en solitario"))).toBe(false);
   });
 
   it("three late deaths without assists → solo-death warn, no early-death insight", () => {
     const insights = run(mkParticipant({ position: "BOTTOM" }), {
       events: [kill(10, 6, 1), kill(15, 7, 1, []), kill(20, 8, 1)],
     });
-    expect(titled(insights, "3 solo deaths")).toMatchObject({ category: "deaths", severity: "warn" });
+    expect(titled(insights, "3 muertes en solitario")).toMatchObject({ category: "deaths", severity: "warn" });
     expect(insights.some((i) => /muertes (en early|tempranas)/.test(i.title))).toBe(false);
   });
 
   it("top and mid, alone in their lane, need 4 solo deaths", () => {
     const three = [kill(10, 6, 1), kill(15, 7, 1), kill(20, 8, 1)];
     for (const position of ["TOP", "MIDDLE"]) {
-      expect(run(mkParticipant({ position }), { events: three }).some((i) => i.title.includes("solo deaths"))).toBe(false);
+      expect(run(mkParticipant({ position }), { events: three }).some((i) => i.title.includes("muertes en solitario"))).toBe(false);
       const four = run(mkParticipant({ position }), { events: [...three, kill(25, 6, 1)] });
-      expect(titled(four, "4 solo deaths")).toMatchObject({ severity: "warn" });
+      expect(titled(four, "4 muertes en solitario")).toMatchObject({ severity: "warn" });
     }
   });
 

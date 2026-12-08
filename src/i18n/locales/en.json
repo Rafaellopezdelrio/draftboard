@@ -1536,7 +1536,8 @@
     "yourMain": "your main",
     "hide": "Hide",
     "unknownError": "Unknown error",
-    "loadingDraft": "Loading the draft…"
+    "loadingDraft": "Loading the draft…",
+    "unranked": "Unranked"
   },
   "settings": {
     "title": "Settings",
@@ -1874,6 +1875,7 @@
   },
   "overlay": {
     "close": "Close overlay",
+    "crashed": "Overlay crashed",
     "yourTeam": "Your team",
     "enemyTeam": "Enemy team",
     "allies": "Allies",
@@ -2041,11 +2043,13 @@
   },
   "errors": {
     "generic": "Something broke",
-    "genericDetail": "The app encountered an unexpected error. The report has been sent automatically (no personal data) so we can fix it. If you can describe what you were doing when it happened, that helps a lot.",
+    "genericDetail": "The app hit an unexpected error. If you turned on error reports, we already have it (no personal data). If you can tell us what you were doing when it happened, that helps a lot.",
     "technicalDetails": "Technical details",
     "copyToClipboard": "Copy error to clipboard",
+    "copyDetails": "Copy error details to clipboard",
     "copied": "Copied",
     "tellUs": "Tell us what happened",
+    "crashPrefill": "Crash detected:\n{{msg}}\n\nDescribe what you were doing:\n",
     "dbLoad": {
       "title": "Could not load data",
       "body": "Something blocked the first download of champions and meta. Usually it is no network connection or the backend being down.",

@@ -206,7 +206,7 @@ describe("EnemyScoutPanel", () => {
 
     // Enemy #2: unranked, 40% over 5 games -> neutral, standard note.
     expect(screen.getByText("2W·3L")).toBeInTheDocument();
-    expect(screen.getByText("Sin rango")).toBeInTheDocument();
+    expect(screen.getByText("Sin clasificar")).toBeInTheDocument();
     expect(screen.getByText("Oponente estándar. Ejecuta tu plan de carril.")).toBeInTheDocument();
 
     expect(

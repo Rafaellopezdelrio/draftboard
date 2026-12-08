@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 interface Props {
   tier?: string;
   division?: string;
@@ -19,7 +21,8 @@ const RANK_COLORS: Record<string, { ring: string; text: string; bg: string }> = 
 };
 
 export function RankBadge({ tier, division, lp, size = "md" }: Props) {
-  if (!tier) return <span className="text-xs text-white/40">Sin rango</span>;
+  const { t } = useTranslation();
+  if (!tier) return <span className="text-xs text-white/40">{t("common.unranked")}</span>;
   const c = RANK_COLORS[tier.toUpperCase()] ?? RANK_COLORS.IRON;
   const sz = size === "sm" ? "text-[10px] px-1.5 py-0.5" : "text-xs px-2 py-1";
   return (

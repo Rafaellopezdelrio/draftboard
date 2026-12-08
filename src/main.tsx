@@ -7,7 +7,7 @@ import { ToastProvider } from "./components/ui/ToastContainer";
 import { initSentry, SentryErrorBoundary } from "./services/sentry";
 import { installLogBridge } from "./services/logger";
 import { OverlayErrorScreen } from "./components/OverlayErrorScreen";
-import { initI18n } from "./i18n";
+import { i18n, initI18n } from "./i18n";
 
 // Bootstrap i18n before any render so first paint uses the right locale.
 // We read the persisted UI locale synchronously from localStorage when
@@ -191,15 +191,11 @@ function ErrorScreen({ error, reset }: { error: unknown; reset: () => void }) {
   return (
     <main className="h-full flex items-center justify-center p-8">
       <div className="max-w-lg bg-bg-card border border-bad/40 rounded-lg p-6 space-y-3">
-        <h1 className="text-xl font-bold text-bad">Algo se rompió</h1>
-        <p className="text-sm text-white/70">
-          La app encontró un error inesperado. Si activaste los avisos de
-          errores, ya nos ha llegado (sin datos personales). Si puedes
-          contar qué hacías cuando pasó, nos ayuda muchísimo.
-        </p>
+        <h1 className="text-xl font-bold text-bad">{i18n.t("errors.generic")}</h1>
+        <p className="text-sm text-white/70">{i18n.t("errors.genericDetail")}</p>
         <details className="text-xs text-white/45">
           <summary className="cursor-pointer hover:text-white/70">
-            Detalles técnicos
+            {i18n.t("errors.technicalDetails")}
           </summary>
           <pre className="mt-2 p-2 bg-bg rounded text-[10px] overflow-auto max-h-40">
             {msg}
@@ -217,20 +213,20 @@ function ErrorScreen({ error, reset }: { error: unknown; reset: () => void }) {
             onClick={reset}
             className="flex-1 px-4 py-2 bg-accent text-white font-medium rounded hover:bg-accent-deep transition"
           >
-            Reintentar
+            {i18n.t("common.retry")}
           </button>
           <button
             onClick={() => setFeedbackOpen(true)}
             className="flex-1 px-4 py-2 bg-bg-elev border border-border-subtle text-white/85 rounded hover:bg-bg-card transition text-sm"
           >
-            Contarnos qué pasó
+            {i18n.t("errors.tellUs")}
           </button>
         </div>
       </div>
       {feedbackOpen && FeedbackComp && (
         <FeedbackComp
           contextTag="error-boundary"
-          prefill={`Crash detectado:\n${msg}\n\nDescribe qué estabas haciendo:\n`}
+          prefill={i18n.t("errors.crashPrefill", { msg })}
           onClose={() => setFeedbackOpen(false)}
         />
       )}
@@ -257,9 +253,9 @@ function CopyErrorButton({
       type="button"
       onClick={() => copy(formatErrorForClipboard(error))}
       className="mt-2 text-[11px] text-white/55 hover:text-white underline underline-offset-2"
-      aria-label="Copiar detalles del error al portapapeles"
+      aria-label={i18n.t("errors.copyDetails")}
     >
-      {copied ? "✓ Copiado" : "Copiar error al portapapeles"}
+      {copied ? `✓ ${i18n.t("errors.copied")}` : i18n.t("errors.copyToClipboard")}
     </button>
   );
 }

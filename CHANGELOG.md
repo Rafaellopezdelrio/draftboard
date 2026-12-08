@@ -16,6 +16,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 ### Fixed
 - "Advice adherence" counts a pick as followed when it was any of the three
   suggestions shown, not only the #1; old drafts are judged the same way.
+- Texts that ignored the app language: the crash screen and "Unranked" badge
+  were always Spanish, the overlay crash pill always English, and two Spanish
+  coach/playstyle lines were left in English. The crash screen no longer
+  claims the report was sent when error reports are off.
 
 ## [0.6.20] — 2026-12-07
 

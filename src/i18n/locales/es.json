@@ -525,7 +525,7 @@
       "manyDeathsTitle": "Muchas muertes",
       "manyDeathsDetail": "{{n}} muertes en {{min}}min.",
       "manyDeathsAction": "Cuando vayas perdiendo, juega seguro y espera a que el equipo se reagrupe. Cada muerte da oro al rival.",
-      "soloDeathsTitle": "{{n}} solo deaths",
+      "soloDeathsTitle": "{{n}} muertes en solitario",
       "soloDeathsDetail": "Te pillaron solo varias veces. Es el patrón más punible en SoloQ.",
       "soloDeathsAction": "No empujes sin visión. No te salgas hacia el enemigo cuando los aliados están lejos.",
       "kpLowTitle": "Participación baja",
@@ -1141,7 +1141,7 @@
       "longGames": "Tendencia a partidas largas",
       "fastGames": "Cierra rápido",
       "assistHeavy": "Asistencias > kills (peeler/playmaker)",
-      "killHeavy": "Solo carry, kills > assists"
+      "killHeavy": "Carry en solitario: kills > asistencias"
     }
   },
   "masteries": {
@@ -1536,7 +1536,8 @@
     "yourMain": "tu main",
     "hide": "Ocultar",
     "unknownError": "Error desconocido",
-    "loadingDraft": "Cargando el draft…"
+    "loadingDraft": "Cargando el draft…",
+    "unranked": "Sin clasificar"
   },
   "settings": {
     "title": "Configuración",
@@ -1874,6 +1875,7 @@
   },
   "overlay": {
     "close": "Cerrar overlay",
+    "crashed": "El overlay falló",
     "yourTeam": "Tu equipo",
     "enemyTeam": "Equipo enemigo",
     "allies": "Aliados",
@@ -2041,11 +2043,13 @@
   },
   "errors": {
     "generic": "Algo se rompió",
-    "genericDetail": "La app encontró un error inesperado. El reporte se ha enviado automáticamente (sin datos personales) para que lo arreglemos. Si puedes describir qué hacías cuando pasó, nos ayuda muchísimo.",
+    "genericDetail": "La app encontró un error inesperado. Si activaste los avisos de errores, ya nos ha llegado (sin datos personales). Si puedes contar qué hacías cuando pasó, nos ayuda muchísimo.",
     "technicalDetails": "Detalles técnicos",
     "copyToClipboard": "Copiar error al portapapeles",
+    "copyDetails": "Copiar detalles del error al portapapeles",
     "copied": "Copiado",
     "tellUs": "Contarnos qué pasó",
+    "crashPrefill": "Crash detectado:\n{{msg}}\n\nDescribe qué estabas haciendo:\n",
     "dbLoad": {
       "title": "No pude cargar los datos",
       "body": "Algo bloqueó la primera descarga de campeones y meta. Suele ser red sin conexión o el backend caído.",

@@ -61,7 +61,7 @@ export function OverlayErrorScreen({ reset }: Props) {
         alignItems: "center",
       }}
     >
-      <span>Overlay crash</span>
+      <span>{t("overlay.crashed")}</span>
       <button
         onClick={reset}
         style={{
