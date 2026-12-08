@@ -1,5 +1,5 @@
-// "Advice adherence" stat: your win rate when you followed the engine's top
-// suggestion vs when you didn't. Sourced from the drafts→matches link
+// "Advice adherence" stat: your win rate when you picked one of the
+// suggestions the app showed vs when you didn't. Sourced from the drafts→matches link
 // (draftsRepo). Renders nothing until a few drafts have been linked to
 // outcomes, so it stays invisible until there's a meaningful signal.
 

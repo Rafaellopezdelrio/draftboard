@@ -1,11 +1,11 @@
 // Records a draft snapshot the moment you lock in your champion, capturing
 // the ally/enemy/ban state + the engine's suggestion + whether your pick
-// matched the top suggestion. personalDataSync later links it to the match
+// was one of the suggestions shown (followedAdvice). personalDataSync later links it to the match
 // outcome (see draftsRepo) so we can measure whether following the advice
 // correlates with winning.
 
 import { useEffect, useRef } from "react";
-import { saveDraft, updateDraftPick } from "../services/draftsRepo";
+import { followedAdvice, saveDraft, updateDraftPick } from "../services/draftsRepo";
 
 interface Args {
   /** Local player's locked champion key (null until lock-in). */
@@ -29,7 +29,7 @@ interface Logged {
   champ: string;
   tsMs: number;
   /** Suggestions at your pick turn — kept through a trade. */
-  suggestedTop: string | undefined;
+  suggested: string[];
   id: Promise<number>;
 }
 
@@ -59,7 +59,7 @@ export function useDraftLogger({
     // changes the lock mid-select: update that row, never add a second one.
     if (prev && now - prev.tsMs < TRADE_WINDOW_MS) {
       prev.champ = myChampionLocked;
-      const followed = prev.suggestedTop === myChampionLocked;
+      const followed = followedAdvice(myChampionLocked, prev.suggested);
       void prev.id
         .then((id) => updateDraftPick(id, myChampionLocked, allyKeys, followed))
         .catch(() => {});
@@ -75,10 +75,10 @@ export function useDraftLogger({
       bannedKeys,
       pickedKey: myChampionLocked,
       suggestedKeys,
-      followedSuggestion: suggestedKeys[0] === myChampionLocked,
+      followedSuggestion: followedAdvice(myChampionLocked, suggestedKeys),
       teamMode,
       teamStyle: teamMode ? teamStyle : null,
     }).catch(() => 0);
-    logged.current = { champ: myChampionLocked, tsMs: now, suggestedTop: suggestedKeys[0], id };
+    logged.current = { champ: myChampionLocked, tsMs: now, suggested: suggestedKeys, id };
   }, [myChampionLocked, allyKeys, enemyKeys, bannedKeys, suggestedKeys, teamMode, teamStyle]);
 }

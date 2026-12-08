@@ -13,6 +13,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 - "Who covers the gap" only offers a teammate mains that fit their champ
   select position (no engage support for the ADC).
 
+### Fixed
+- "Advice adherence" counts a pick as followed when it was any of the three
+  suggestions shown, not only the #1; old drafts are judged the same way.
+
 ## [0.6.20] — 2026-12-07
 
 ### Added

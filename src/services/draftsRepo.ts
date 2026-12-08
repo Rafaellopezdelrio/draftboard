@@ -105,6 +105,16 @@ export interface AdviceStats {
   notFollowedWins: number;
 }
 
+/** Picks the Selection tab shows under "what to pick". */
+export const SHOWN_PICKS = 3;
+
+/** You followed the advice when you locked one of the picks the app showed,
+ *  not only the #1: counting only #1 put 21 of Rafael's 22 drafts under "you
+ *  didn't follow it" (08/12). */
+export function followedAdvice(pickedKey: string, suggestedKeys: string[]): boolean {
+  return suggestedKeys.slice(0, SHOWN_PICKS).includes(pickedKey);
+}
+
 /** Fold the grouped (followed, win, n) rows into AdviceStats. Pure + exported
  *  for tests — this is the aggregation the adherence panel's numbers rest on. */
 export function aggregateAdviceRows(
@@ -128,8 +138,10 @@ export function aggregateAdviceRows(
   return s;
 }
 
-/** Win rate when you followed the top suggestion vs when you didn't, over the
- *  drafts that have been linked to a match outcome. */
+/** Win rate when you followed the suggestions vs when you didn't, over the
+ *  drafts that have been linked to a match outcome. "Followed" is worked out
+ *  here from the stored lists (followedAdvice), so drafts saved when only
+ *  the #1 counted are judged the same way. */
 export async function draftAdviceStats(): Promise<AdviceStats> {
   const empty: AdviceStats = {
     followedGames: 0,
@@ -147,12 +159,17 @@ export async function draftAdviceStats(): Promise<AdviceStats> {
     params.push(account);
     mine = " WHERE m.account = $1";
   }
-  const rows = await db.select<Array<{ followed: number; win: number; n: number }>>(
-    `SELECT d.followed_suggestion AS followed, m.win AS win, COUNT(*) AS n
+  const rows = await db.select<Array<{ picked: string; suggested: string; win: number }>>(
+    `SELECT d.picked_key AS picked, d.suggested_keys AS suggested, m.win AS win
      FROM drafts d
-     JOIN matches m ON d.match_id = m.match_id${mine}
-     GROUP BY d.followed_suggestion, m.win`,
+     JOIN matches m ON d.match_id = m.match_id${mine}`,
     params
   );
-  return aggregateAdviceRows(rows);
+  return aggregateAdviceRows(
+    rows.map((r) => ({
+      followed: followedAdvice(r.picked, (r.suggested ?? "").split(",").filter(Boolean)) ? 1 : 0,
+      win: r.win,
+      n: 1,
+    }))
+  );
 }

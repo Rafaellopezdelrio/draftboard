@@ -19,6 +19,7 @@ import { profileTeam, deriveWinConditions } from "../../engine/winConditions";
 import { profileEnemyComp } from "../../engine/adaptiveBuildEngine";
 import { inferEnemyRoles } from "../../data/matchupTips";
 import { useBanSuggestions } from "../../hooks/useBanSuggestions";
+import { SHOWN_PICKS } from "../../services/draftsRepo";
 
 const ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 const SECTION = "text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold";
@@ -224,7 +225,7 @@ function Choose({ db, myRole, myLocked, suggestions, counters, enemyKeys, calls,
     enemySummonerIds,
     enemyKeys,
   });
-  const picks = myLocked ? [] : suggestions.slice(0, 3);
+  const picks = myLocked ? [] : suggestions.slice(0, SHOWN_PICKS);
   if (picks.length === 0 && bans.length === 0 && calls.length === 0) return null;
   const nameOf = (k: string) => db.champions[k]?.name ?? k;
   const reasonOf = (s: ScoredSuggestion): string => {

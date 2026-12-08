@@ -3,7 +3,8 @@ import { renderHook, act } from "@testing-library/react";
 
 const saveDraft = vi.fn();
 const updateDraftPick = vi.fn();
-vi.mock("../services/draftsRepo", () => ({
+vi.mock("../services/draftsRepo", async (importOriginal) => ({
+  followedAdvice: (await importOriginal<typeof import("../services/draftsRepo")>()).followedAdvice,
   // Return a real promise so the hook's `.catch(...)` is valid.
   saveDraft: (...args: unknown[]) => {
     saveDraft(...args);
@@ -38,12 +39,12 @@ describe("useDraftLogger", () => {
     expect(saveDraft).not.toHaveBeenCalled();
   });
 
-  it("logs once on lock-in with followedSuggestion=false when pick ≠ top suggestion", () => {
-    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "238" }));
+  it("logs once on lock-in with followedSuggestion=false when the pick is not among the shown three", () => {
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "99" }));
     expect(saveDraft).toHaveBeenCalledTimes(1);
     expect(saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({
-        pickedKey: "238",
+        pickedKey: "99",
         followedSuggestion: false,
         allyKeys: ["266"],
         enemyKeys: ["238"],
@@ -57,6 +58,13 @@ describe("useDraftLogger", () => {
     renderHook(() => useDraftLogger({ ...base, myChampionLocked: "61" }));
     expect(saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({ pickedKey: "61", followedSuggestion: true })
+    );
+  });
+
+  it("the #3 suggestion counts as followed too: the app shows three", () => {
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "1" }));
+    expect(saveDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ pickedKey: "1", followedSuggestion: true })
     );
   });
 

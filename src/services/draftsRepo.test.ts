@@ -145,15 +145,17 @@ describe("drafts persistence (SQLite)", () => {
     expect(params).toEqual(["EUW1_99", "103", end, end - 7_200_000]);
   });
 
-  it("draftAdviceStats folds the joined grouped rows", async () => {
+  it("draftAdviceStats counts a pick among the shown three as followed", async () => {
     selectMock.mockResolvedValue([
-      { followed: 1, win: 1, n: 3 },
-      { followed: 0, win: 0, n: 2 },
+      { picked: "61", suggested: "61,238,1,99", win: 1 }, // #1
+      { picked: "1", suggested: "61,238,1,99", win: 1 }, // #3: still shown
+      { picked: "99", suggested: "61,238,1,99", win: 0 }, // #4: not shown
+      { picked: "5", suggested: "", win: 0 },
     ]);
     const s = await draftAdviceStats();
     expect(selectMock.mock.calls[0][0]).toContain("JOIN matches m ON d.match_id = m.match_id WHERE m.account = $1");
     expect(selectMock.mock.calls[0][1]).toEqual(["acc-1"]); // the current account only
-    expect(s).toEqual({ followedGames: 3, followedWins: 3, notFollowedGames: 2, notFollowedWins: 0 });
+    expect(s).toEqual({ followedGames: 2, followedWins: 2, notFollowedGames: 2, notFollowedWins: 0 });
   });
 
 });
