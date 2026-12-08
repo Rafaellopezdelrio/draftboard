@@ -606,6 +606,16 @@ function App() {
       ),
     [lcuSession]
   );
+  // Each teammate's champ select position, so a gap is only offered to
+  // whoever plays a role that champion fits (empty in blind and customs).
+  const teamRoles = useMemo(() => {
+    const roles = new Map<number, Role>();
+    for (const p of lcuSession?.myTeam ?? []) {
+      const role = lcuPositionToRole(p.assignedPosition);
+      if (role && (p.summonerId ?? 0) > 0) roles.set(p.summonerId!, role);
+    }
+    return roles;
+  }, [lcuSession]);
   const teamTakenKeys = useMemo(
     () => new Set([...allyKeys, ...enemyKeys, ...bannedKeys]),
     [allyKeys, enemyKeys, bannedKeys]
@@ -989,6 +999,7 @@ function App() {
                 pools={teamMode.pools}
                 freeIds={teamFreeIds}
                 takenKeys={teamTakenKeys}
+                roles={teamRoles}
                 calls={teamCalls}
               />
             ) : null
@@ -1050,7 +1061,7 @@ function App() {
           calls={teamCalls}
           team={
             teamMode.active
-              ? { style: teamStyle, pools: teamMode.pools, freeIds: teamFreeIds, takenKeys: teamTakenKeys }
+              ? { style: teamStyle, pools: teamMode.pools, freeIds: teamFreeIds, takenKeys: teamTakenKeys, roles: teamRoles }
               : null
           }
           noLaneMode={noLaneMode}

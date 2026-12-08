@@ -6,6 +6,13 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Changed
+- Team mode style suggestion weighs each player's mains by mastery order and
+  by how common the style is, and only counts styles half the group can play.
+  Before, engage won almost every lobby on a tie.
+- "Who covers the gap" only offers a teammate mains that fit their champ
+  select position (no engage support for the ADC).
+
 ## [0.6.20] — 2026-12-07
 
 ### Added

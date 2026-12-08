@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Archetype, Champion } from "../types/champion";
+import type { Archetype, Champion, Role } from "../types/champion";
 import { fitsStyle, gapPicks, isTeamParty, liveStyle, orderByStyle, orderForTeam, styleGaps, suggestStyle } from "./teamStyle";
 
 const c = (...archetypes: Archetype[]) => ({ archetypes });
@@ -79,8 +79,16 @@ describe("suggestStyle", () => {
     const pools = [[c("engage")], [c("frontline"), c("poke")], [c("poke")], [c("poke"), c("peel")], [c("burst")]];
     expect(suggestStyle(pools)).toBe("poke");
   });
-  it("ties go to the plan easiest to agree on (engage first)", () => {
-    expect(suggestStyle([[c("engage")], [c("poke")]])).toBe("engage");
+  it("not engage by default: five pick players get pick even if each has one engage main", () => {
+    const pool = [c("engage", "frontline"), c("pick", "burst"), c("peel", "sustain-dps"), c("pick"), c("burst")];
+    expect(suggestStyle([pool, pool, pool, pool, pool])).toBe("pick");
+  });
+  it("the most played main weighs more", () => {
+    expect(suggestStyle([[c("poke"), c("engage")], [c("poke"), c("engage")]])).toBe("poke");
+    expect(suggestStyle([[c("engage"), c("poke")], [c("engage"), c("poke")]])).toBe("engage");
+  });
+  it("only styles at least half the players can play", () => {
+    expect(suggestStyle([[c("splitpush")], [c("engage")], [c("engage")], [c("pick")]])).toBe("engage");
   });
   it("needs at least two players with known champions", () => {
     expect(suggestStyle([[c("engage")], [], []])).toBeNull();
@@ -134,6 +142,19 @@ describe("gapPicks", () => {
   it("skips players who already have a champion and champions already taken", () => {
     expect(gapPicks(["frontline"], pools, new Set([2]), new Set())).toEqual([]);
     expect(gapPicks(["engage"], pools, new Set([1, 2]), new Set(["Ornn"])).map((p) => p.player)).toEqual(["Pepe"]);
+  });
+
+  it("with champ select roles, only mains of the player's role", () => {
+    const top = { key: "Ornn", name: "Ornn", archetypes: ["engage"], roles: ["TOP"] } as unknown as Champion;
+    const sup = { key: "Leona", name: "Leona", archetypes: ["engage"], roles: ["UTILITY"] } as unknown as Champion;
+    const byRole = [
+      { summonerId: 1, name: "Ana", champions: [sup] },
+      { summonerId: 2, name: "Pepe", champions: [top] },
+    ];
+    const free = new Set([1, 2]);
+    expect(gapPicks(["engage"], byRole, free, new Set()).map((p) => p.player)).toEqual(["Ana"]);
+    const roles = new Map<number, Role>([[1, "BOTTOM"], [2, "TOP"]]);
+    expect(gapPicks(["engage"], byRole, free, new Set(), roles).map((p) => [p.player, p.champion.key])).toEqual([["Pepe", "Ornn"]]);
   });
 
   it("one player per gap", () => {

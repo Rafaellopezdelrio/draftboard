@@ -41,6 +41,8 @@ export interface TeamGapInput {
   pools: PlayerPool[];
   freeIds: Set<number>;
   takenKeys: Set<string>;
+  /** Champ select position per member (summonerId -> role). */
+  roles?: Map<number, Role>;
 }
 
 interface Props {
@@ -302,7 +304,7 @@ function Plan({ db, allyKeys, enemyKeys, myRole, myChampionKey, myLocked, sugges
   let covers: Array<{ kind: Archetype; who: string; champ: string }> = [];
   if (team?.style) {
     gaps = teamChamps.length < 5 ? styleGaps(team.style, teamChamps) : [];
-    covers = gapPicks(gaps, team.pools, team.freeIds, team.takenKeys).map((g) => ({
+    covers = gapPicks(gaps, team.pools, team.freeIds, team.takenKeys, team.roles).map((g) => ({
       kind: g.kind,
       who: g.player,
       champ: g.champion.name,

@@ -4,7 +4,8 @@
 // Rafael and the testers, 24/11: "we start picking with no idea what to
 // play; better to settle on a style first".
 
-import type { Archetype, Champion } from "../types/champion";
+import type { Archetype, Champion, Role } from "../types/champion";
+import { CHAMPION_ARCHETYPES } from "../data/championArchetypes";
 
 export type TeamStyle = "engage" | "poke" | "protect" | "pick" | "split";
 
@@ -77,19 +78,45 @@ export function orderForTeam<T extends LaneAware>(list: T[], style: TeamStyle | 
   return [...lead, ...list.filter((s) => !first(s))];
 }
 
-/** The style most of the group can play: for each style, how many players
- * have at least one of their main champions that fits it. The same lobby
- * gives the same answer in every friend's app. Null without enough data. */
+/** Share of all champions that fit each style: engage, pick and protect fit
+ * about half the roster, split only a tenth. */
+const STYLE_BASE_RATE: Record<TeamStyle, number> = (() => {
+  const all = Object.values(CHAMPION_ARCHETYPES).map((archetypes) => ({ archetypes }));
+  const rate = {} as Record<TeamStyle, number>;
+  for (const style of TEAM_STYLES) {
+    rate[style] = Math.max(all.filter((c) => fitsStyle(c, style)).length / Math.max(all.length, 1), 0.05);
+  }
+  return rate;
+})();
+
+/** The style the group leans to. Only styles that at least half the players
+ * can play (one main that fits) count; among them, the one their mains fit
+ * most, weighting the most played main highest and comparing with how common
+ * the style is (fitting engage is easy, fitting split is not). Counting only
+ * "has one main that fits" gave engage almost every time: with five mains
+ * each, engage, pick and protect all reached 5 of 5 and the tie went to
+ * engage (Rafael, 07/12). The same lobby gives the same answer in every
+ * friend's app. Null without enough data. */
 export function suggestStyle(pools: Array<Array<Pick<Champion, "archetypes">>>): TeamStyle | null {
   const players = pools.filter((p) => p.length > 0);
   if (players.length < 2) return null;
+  const minPlayers = Math.ceil(players.length / 2);
   let best: TeamStyle | null = null;
-  let bestCount = 0;
+  let bestScore = 0;
   for (const style of TEAM_STYLES) {
     const count = players.filter((pool) => pool.some((c) => fitsStyle(c, style))).length;
-    if (count > bestCount) {
+    if (count < minPlayers) continue;
+    let score = 0;
+    for (const pool of players) {
+      // Mains come best mastery first: weights n..1.
+      const total = (pool.length * (pool.length + 1)) / 2;
+      const fit = pool.reduce((s, c, i) => s + (fitsStyle(c, style) ? pool.length - i : 0), 0);
+      score += fit / total;
+    }
+    score /= STYLE_BASE_RATE[style];
+    if (score > bestScore + 1e-9) {
       best = style;
-      bestCount = count;
+      bestScore = score;
     }
   }
   return best;
@@ -136,19 +163,28 @@ export interface GapPick {
 /** Who can cover each missing kind, and with which of their mains: for each
  * gap, the first player still without a champion who has a free main of that
  * kind. One player per gap. Rafael, 07/12: "it says what we lack but not who
- * should pick it". */
+ * should pick it". With roles (champ select positions, summonerId -> role) a
+ * player is only offered mains that play their role: no engage support for
+ * the ADC. Champions with no role data are not filtered out. */
 export function gapPicks(
   gaps: Archetype[],
   pools: PlayerPool[],
   freeIds: Set<number>,
-  takenKeys: Set<string>
+  takenKeys: Set<string>,
+  roles?: Map<number, Role>
 ): GapPick[] {
   const used = new Set<number>();
   const out: GapPick[] = [];
   for (const kind of gaps) {
     for (const p of pools) {
       if (!freeIds.has(p.summonerId) || used.has(p.summonerId)) continue;
-      const champion = p.champions.find((c) => c.archetypes?.includes(kind) && !takenKeys.has(c.key));
+      const role = roles?.get(p.summonerId);
+      const champion = p.champions.find(
+        (c) =>
+          c.archetypes?.includes(kind) &&
+          !takenKeys.has(c.key) &&
+          (!role || !c.roles?.length || c.roles.includes(role))
+      );
       if (!champion) continue;
       used.add(p.summonerId);
       out.push({ kind, player: p.name, champion });

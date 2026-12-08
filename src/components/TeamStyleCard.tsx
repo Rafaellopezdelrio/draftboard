@@ -3,7 +3,7 @@
 // means and what is still missing. Nobody has to choose it (Rafael, 30/11).
 
 import { useTranslation } from "react-i18next";
-import type { Champion } from "../types/champion";
+import type { Champion, Role } from "../types/champion";
 import { gapPicks, styleGaps, type PlayerPool, type TeamStyle } from "../engine/teamStyle";
 import type { DraftCall } from "../engine/teamDraftCalls";
 
@@ -14,6 +14,8 @@ interface Props {
   freeIds?: Set<number>;
   /** Champions already picked or banned by anyone. */
   takenKeys?: Set<string>;
+  /** Champ select position per member (summonerId -> role). */
+  roles?: Map<number, Role>;
   /** Rival comfort picks to ban or to take (draftCalls). */
   calls?: DraftCall[];
   /** The style the draft is taking (liveStyle). */
@@ -28,11 +30,11 @@ interface Props {
 
 const TEAM_SIZE = 5;
 
-export function TeamStyleCard({ style, suggested, team, compact = false, pools = [], freeIds, takenKeys, calls = [] }: Props) {
+export function TeamStyleCard({ style, suggested, team, compact = false, pools = [], freeIds, takenKeys, roles, calls = [] }: Props) {
   const { t } = useTranslation();
   const name = (s: TeamStyle) => t(`teamMode.styles.${s}.name`);
   const gaps = style && team.length > 0 && team.length < TEAM_SIZE ? styleGaps(style, team) : [];
-  const picks = freeIds ? gapPicks(gaps, pools, freeIds, takenKeys ?? new Set()) : [];
+  const picks = freeIds ? gapPicks(gaps, pools, freeIds, takenKeys ?? new Set(), roles) : [];
   return (
     <section
       className="rounded-2xl bg-bg-elev/60 border border-accent/40 p-4 flex flex-col gap-1.5"
