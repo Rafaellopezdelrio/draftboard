@@ -24,6 +24,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { DraftAdherencePanel } from "./DraftAdherencePanel";
 import { SparkLine } from "./ui/SparkLine";
 import { queueName } from "./ui/queueName";
+import { ARENA_QUEUE_IDS } from "../data/queueNames";
 import { AiCoachDialog } from "./coach/AiCoachDialog";
 import { TrendingUp } from "lucide-react";
 
@@ -104,7 +105,6 @@ const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label?: string }> = [
   { value: 430, label: "Normal Blind" },
   { value: 490, label: "Quickplay" },
   { value: 450, label: "ARAM" },
-  { value: 6000, label: "ARAM Chaos" },
   { value: 1700, label: "Arena" },
   { value: 900, label: "URF" },
   { value: 1300, label: "Nexus Blitz" },
@@ -144,7 +144,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
       (m) =>
         !isRemake(m) &&
         (role === "ALL" || m.position === role) &&
-        (queue === "ALL" || m.queueId === queue)
+        (queue === "ALL" || m.queueId === queue || (queue === 1700 && ARENA_QUEUE_IDS.has(m.queueId)))
     );
   }, [matches, role, queue]);
 

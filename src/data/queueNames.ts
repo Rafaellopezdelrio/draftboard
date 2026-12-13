@@ -21,12 +21,15 @@ export const QUEUE_NAMES: Record<number, string> = {
   1300: "Nexus Blitz",
   1400: "Ultimate Spellbook",
   1700: "Arena",
+  1710: "Arena",
+  // Not in queues.json; Arena (gameMode CHERRY, map 30) per match-v5 (13/12/2026).
+  1750: "Arena",
   1900: "URF",
   2000: "Tutorial 1",
   2010: "Tutorial 2",
   2020: "Tutorial 3",
   2300: "Brawl",
-  2400: "Brawl",
+  2400: "ARAM: Mayhem",
   3140: "Custom/Bot",
 };
 
@@ -37,8 +40,11 @@ export const QUEUE_NAMES: Record<number, string> = {
 // Queues we consider "real PvP ranked-relevant matches" — used to filter noise
 // (custom games, tutorials, very old modes).
 export const RELEVANT_QUEUE_IDS = new Set<number>([
-  400, 420, 430, 440, 450, 480, 490, 700, 710, 720, 900, 1020, 1300, 1400, 1700, 1900,
+  400, 420, 430, 440, 450, 480, 490, 700, 710, 720, 900, 1020, 1300, 1400, 1700, 1710, 1750, 1900,
 ]);
+
+/** Every Arena queue id; filters treat them as one mode. */
+export const ARENA_QUEUE_IDS = new Set<number>([1700, 1710, 1750]);
 
 export function isRelevantQueue(queueId: number): boolean {
   return RELEVANT_QUEUE_IDS.has(queueId);

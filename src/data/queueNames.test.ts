@@ -58,6 +58,10 @@ describe("queueLabel", () => {
     expect(queueLabel(440)).toBe("Flex");
     expect(queueLabel(450)).toBe("ARAM");
     expect(queueLabel(1700)).toBe("Arena");
+    // 1750: Arena per match-v5 (CHERRY), missing from queues.json.
+    expect(queueLabel(1750)).toBe("Arena");
+    expect(isRelevantQueue(1750)).toBe(true);
+    expect(queueLabel(2400)).toBe("ARAM: Mayhem");
   });
 
   it("falls back gracefully on unknown ids", () => {

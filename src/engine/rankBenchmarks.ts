@@ -102,7 +102,7 @@ export const DAMAGE_SHARE_TARGET: Record<string, number> = {
 // Queues not played on Summoner's Rift, or SR modes where lane/vision/death
 // rules make no sense: ARAM, Arena, URF, Nexus Blitz, Brawl, Swarm...
 const NON_RIFT_QUEUES = new Set<number>([
-  100, 450, 720, 900, 1010, 1300, 1700, 1710, 1810, 1820, 1830, 1840, 1900, 2300, 2400,
+  100, 450, 720, 900, 1010, 1300, 1700, 1710, 1750, 1810, 1820, 1830, 1840, 1900, 2300, 2400,
 ]);
 
 /** True when a queue's games can be judged with Summoner's Rift lane rules. */

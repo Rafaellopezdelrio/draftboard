@@ -309,6 +309,8 @@ describe("role- and queue-aware scoring", () => {
     const parts = [mkParticipant({ puuid: "me", position: "" })];
     expect(computeGpi({ ...mkMatch(parts), queueId: 450 }, "me")).toBeNull();
     expect(computeGpi({ ...mkMatch(parts), queueId: 1700 }, "me")).toBeNull();
+    // Arena games saved with queue 1750 (09/11) were scored as Rift games.
+    expect(computeGpi({ ...mkMatch(parts), queueId: 1750 }, "me")).toBeNull();
   });
 
   it("exposes the player's role on the score", () => {

@@ -16,6 +16,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   champion first.
 - In game tab build: when the game gives no position, it uses your champ
   select role instead of showing no build (off-role picks like Sion jungle).
+- Arena games saved as queue 1750 (not in Riot's list) were judged with
+  Summoner's Rift rules (farm, lanes) and named "Queue 1750". They are now
+  Arena everywhere, and the Trends Arena filter includes them. Queue 2400 is
+  named ARAM: Mayhem; the fake "ARAM Chaos" filter is gone.
 
 ## [0.6.22] — 2026-12-13
 
