@@ -20,7 +20,13 @@ vi.mock("../../services/overlay", () => ({ setOverlayVisible: vi.fn(async () => 
 vi.mock("../../data/powerSpikes", () => ({ getPowerSpikes: () => null }));
 vi.mock("../LiveGamePanel", () => ({ LiveVoice: () => null }));
 vi.mock("../build/icons", () => ({ ItemIcon: ({ id }: { id: number }) => <span>{`[${id}]`}</span> }));
-vi.mock("../overlay/BuildPathCard", () => ({ usePlannedBuild: () => [3071] }));
+const planned = vi.hoisted(() => ({ roles: [] as unknown[] }));
+vi.mock("../overlay/BuildPathCard", () => ({
+  usePlannedBuild: (_id: unknown, role: unknown) => {
+    planned.roles.push(role);
+    return [3071];
+  },
+}));
 const ITEMS: Record<number, { name: string; goldTotal: number; from: number[] }> = {
   3071: { name: "Cortacielos", goldTotal: 3000, from: [3044, 3133] },
   3044: { name: "Fobia", goldTotal: 1100, from: [] },
@@ -126,5 +132,25 @@ describe("LiveTab", () => {
     live.state = { inGame: false, snapshot: null, reason: "loading" };
     render(<LiveTab db={db} noLaneMode={false} />);
     expect(screen.queryByTestId("live-tab")).toBeNull();
+  });
+});
+
+// Sion jungle 12/12: with no position from the game, the build fell to
+// nothing; the champ select role fills in.
+describe("LiveTab role", () => {
+  it("uses the game's position, else the champ select role", async () => {
+    const { useDraftStore } = await import("../../state/draftStore");
+    useDraftStore.getState().setMyRole("JUNGLE");
+    const s = snapshot();
+    (s.allPlayers[0] as { position: string }).position = "";
+    live.state = { inGame: true, snapshot: s, reason: "in-game" };
+    planned.roles.length = 0;
+    render(<LiveTab db={db} noLaneMode={false} />);
+    expect(planned.roles[planned.roles.length - 1]).toBe("JUNGLE");
+
+    useDraftStore.getState().setMyRole("TOP");
+    live.state = { inGame: true, snapshot: snapshot(), reason: "in-game" };
+    render(<LiveTab db={db} noLaneMode={false} />);
+    expect(planned.roles[planned.roles.length - 1]).toBe("JUNGLE");
   });
 });

@@ -17,6 +17,7 @@ import { suggestInGameAdaptations } from "../../engine/inGameAdapter";
 import { planNextPurchase } from "../../engine/buildPath";
 import { getPowerSpikes } from "../../data/powerSpikes";
 import { usePrefsStore } from "../../state/prefsStore";
+import { useDraftStore } from "../../state/draftStore";
 import { LiveVoice } from "../LiveGamePanel";
 import { laneLeads, pickRivals } from "../SimpleLiveView";
 import { usePlannedBuild } from "../overlay/BuildPathCard";
@@ -52,6 +53,7 @@ export function LiveTab({ db, noLaneMode }: Props) {
   const { inGame, snapshot } = liveState;
   const gameTime = useLiveGameTime(liveState);
   const showOverlay = usePrefsStore((s) => s.prefs.showInGameOverlay);
+  const draftRole = useDraftStore((s) => s.myRole);
   useEffect(() => {
     void setOverlayVisible(inGame && showOverlay);
   }, [inGame, showOverlay]);
@@ -76,7 +78,9 @@ export function LiveTab({ db, noLaneMode }: Props) {
   const myRecord = snapshot ? findMyPlayer(me, snapshot.allPlayers) : null;
   const myChampKey = myRecord ? liveChampionKey(db, myRecord) : null;
   const myChamp = myChampKey ? db.champions[myChampKey] : null;
-  const role = ROLES.includes(myRecord?.position as Role) ? (myRecord?.position as Role) : null;
+  // The game's own position first; when it gives none, the role from champ
+  // select (an off-role Sion jungle keeps its jungle build).
+  const role = ROLES.includes(myRecord?.position as Role) ? (myRecord?.position as Role) : draftRole;
   const plan = usePlannedBuild(myChamp?.id ?? null, role);
 
   if (!inGame || !snapshot) {

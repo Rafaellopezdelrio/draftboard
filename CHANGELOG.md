@@ -14,6 +14,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 - Build tab with no champion yet: a click bounced straight back to Champ
   select, so the button looked broken. It now opens and says to lock a
   champion first.
+- In game tab build: when the game gives no position, it uses your champ
+  select role instead of showing no build (off-role picks like Sion jungle).
 
 ## [0.6.22] — 2026-12-13
 
