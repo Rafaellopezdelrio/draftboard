@@ -22,6 +22,7 @@ import { LiveVoice } from "../LiveGamePanel";
 import { laneLeads, pickRivals } from "../SimpleLiveView";
 import { usePlannedBuild } from "../overlay/BuildPathCard";
 import { ItemIcon } from "../build/icons";
+import { AiMatchupRow } from "../MatchupTipsPanel";
 
 const SECTION = "text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold";
 const ROW = "py-2 border-t border-border-subtle first:border-t-0 text-[13px] leading-relaxed";
@@ -156,6 +157,10 @@ export function LiveTab({ db, noLaneMode }: Props) {
 
   const leads = noLaneMode ? [] : laneLeads(allies, enemies);
   const rivals = pickRivals(enemies);
+  // Tips against your lane opponent, as in the Build tab (Rafael, 13/12).
+  const tipsRival = noLaneMode ? null : laneOpponent ?? (role ? enemies.find((p) => p.position === role) ?? null : null);
+  const tipsRivalKey = tipsRival ? liveChampionKey(db, tipsRival) : null;
+  const tipsRivalChamp = tipsRivalKey ? db.champions[tipsRivalKey] : null;
 
   return (
     <div className="flex flex-col gap-3" data-testid="live-tab">
@@ -167,6 +172,17 @@ export function LiveTab({ db, noLaneMode }: Props) {
         </p>
         {second && <p className="text-sm text-white/60 mt-1">{say(second)}</p>}
       </section>
+
+      {myChampKey && role && tipsRivalKey && tipsRivalChamp && (
+        <section className={CARD} data-testid="live-tips">
+          <p className={`${SECTION} mb-1.5 flex items-center gap-2`}>
+            {t("bt.vsRival")}
+            <img src={tipsRivalChamp.iconUrl} alt="" className="w-5 h-5 rounded" />
+            <span className="normal-case tracking-normal text-white">{tipsRivalChamp.name}</span>
+          </p>
+          <AiMatchupRow db={db} myChampionKey={myChampKey} enemyKey={tipsRivalKey} role={role} enemyRole={role} auto />
+        </section>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
         <section className={CARD}>

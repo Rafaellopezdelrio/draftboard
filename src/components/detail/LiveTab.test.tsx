@@ -20,6 +20,11 @@ vi.mock("../../services/overlay", () => ({ setOverlayVisible: vi.fn(async () => 
 vi.mock("../../data/powerSpikes", () => ({ getPowerSpikes: () => null }));
 vi.mock("../LiveGamePanel", () => ({ LiveVoice: () => null }));
 vi.mock("../build/icons", () => ({ ItemIcon: ({ id }: { id: number }) => <span>{`[${id}]`}</span> }));
+vi.mock("../MatchupTipsPanel", () => ({
+  AiMatchupRow: (p: { myChampionKey: string; enemyKey: string; role: string; auto: boolean }) => (
+    <span data-testid="ai-row">{`${p.myChampionKey}>${p.enemyKey}@${p.role}${p.auto ? " auto" : ""}`}</span>
+  ),
+}));
 const planned = vi.hoisted(() => ({ roles: [] as unknown[] }));
 vi.mock("../overlay/BuildPathCard", () => ({
   usePlannedBuild: (_id: unknown, role: unknown) => {
@@ -126,6 +131,19 @@ describe("LiveTab", () => {
   it("hides the lane score in modes without lanes", () => {
     render(<LiveTab db={db} noLaneMode />);
     expect(screen.queryByTestId("live-lanes")).toBeNull();
+  });
+
+  // Rafael 13/12: the tips against your rival only lived in the Build tab.
+  it("shows the tips against your lane opponent", () => {
+    render(<LiveTab db={db} noLaneMode={false} />);
+    const tips = screen.getByTestId("live-tips");
+    expect(tips).toHaveTextContent("Kha'Zix");
+    expect(screen.getByTestId("ai-row")).toHaveTextContent("64>121@JUNGLE auto");
+  });
+
+  it("no rival tips in modes without lanes", () => {
+    render(<LiveTab db={db} noLaneMode />);
+    expect(screen.queryByTestId("live-tips")).toBeNull();
   });
 
   it("waits for the game to load", () => {
