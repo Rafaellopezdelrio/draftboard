@@ -154,6 +154,7 @@ describe("drafts persistence (SQLite)", () => {
     ]);
     const s = await draftAdviceStats();
     expect(selectMock.mock.calls[0][0]).toContain("JOIN matches m ON d.match_id = m.match_id WHERE m.account = $1");
+    expect(selectMock.mock.calls[0][0]).toContain("AND NOT (m.duration_sec > 0 AND m.duration_sec < 300)");
     expect(selectMock.mock.calls[0][1]).toEqual(["acc-1"]); // the current account only
     expect(s).toEqual({ followedGames: 2, followedWins: 2, notFollowedGames: 1, notFollowedWins: 0 });
   });

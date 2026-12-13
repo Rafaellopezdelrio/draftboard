@@ -6,6 +6,12 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Fixed
+- Remade games (under 5 minutes) no longer count as losses in your worst
+  matchups (ban suggestions) or in advice adherence.
+- Solo queue mains in champ select: the player is found by PUUID inside
+  each history game (the client can list all ten players).
+
 ## [0.6.22] — 2026-12-13
 
 ### Changed

@@ -251,7 +251,9 @@ describe("personalMatchupsByRole", () => {
     ]);
     const out = await personalMatchupsByRole("MIDDLE");
     const [sql, params] = selectMock.mock.calls[0];
-    expect(sql).toContain("WHERE position = $1 AND opponent_champion_id > 0 AND account = $3");
+    expect(sql).toContain("WHERE position = $1 AND opponent_champion_id > 0");
+    // Remakes are not real games (11/12: a 78 s remake counted as a loss vs Amumu).
+    expect(sql).toContain("AND NOT (duration_sec > 0 AND duration_sec < 300) AND account = $3");
     expect(sql).toContain("HAVING games >= $2");
     expect(params).toEqual(["MIDDLE", 2, "acc-1"]);
     expect(out).toEqual([

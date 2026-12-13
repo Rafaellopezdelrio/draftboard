@@ -223,7 +223,8 @@ export async function personalMatchupsByRole(
     >(
       `SELECT opponent_champion_id, COUNT(*) as games, SUM(win) as wins
        FROM matches
-       WHERE position = $1 AND opponent_champion_id > 0${mine}
+       WHERE position = $1 AND opponent_champion_id > 0
+         AND NOT (duration_sec > 0 AND duration_sec < ${REMAKE_SEC})${mine}
        GROUP BY opponent_champion_id
        HAVING games >= $2
        ORDER BY (CAST(wins AS REAL) / games) ASC, games DESC`,

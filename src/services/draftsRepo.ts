@@ -8,6 +8,7 @@
 // the repo half. Writes come from useDraftLogger (on lock-in); the match link
 // is set by personalDataSync after a match syncs.
 
+import { REMAKE_SEC } from "../engine/remake";
 import { getDb, isTauri } from "../db/client";
 import { loadSettings } from "./settingsRepo";
 
@@ -162,7 +163,8 @@ export async function draftAdviceStats(): Promise<AdviceStats> {
   const rows = await db.select<Array<{ picked: string; suggested: string; win: number }>>(
     `SELECT d.picked_key AS picked, d.suggested_keys AS suggested, m.win AS win
      FROM drafts d
-     JOIN matches m ON d.match_id = m.match_id${mine}`,
+     JOIN matches m ON d.match_id = m.match_id${mine}
+       AND NOT (m.duration_sec > 0 AND m.duration_sec < ${REMAKE_SEC})`,
     params
   );
   // A draft saved without suggestions (old builds logged one when the app
