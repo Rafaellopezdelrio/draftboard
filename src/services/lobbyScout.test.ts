@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => mockInvoke(...args),
 }));
 
-import { habitsOf, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
+import { habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
   beforeEach(() => {
@@ -239,5 +239,24 @@ describe("habitsOf", () => {
     expect(out.mainRole).toBeNull();
     expect(out.streak).toBeNull();
     expect(habitsOf([]).streak).toBeNull();
+  });
+});
+
+describe("onlyPlayer", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => ({ participantId: i + 1, championId: 100 + i }));
+
+  it("finds the player among ten by participantIdentities", () => {
+    const g = { participants: ten, participantIdentities: [{ participantId: 7, player: { puuid: "me" } }] };
+    expect(onlyPlayer(g, "me")?.participants).toEqual([{ participantId: 7, championId: 106 }]);
+  });
+
+  it("finds the player by the puuid on the participant", () => {
+    const g = { participants: ten.map((p, i) => ({ ...p, puuid: i === 3 ? "me" : `x${i}` })) };
+    expect(onlyPlayer(g, "me")?.participants?.[0].championId).toBe(103);
+  });
+
+  it("a single participant is the player; ten without a match are skipped", () => {
+    expect(onlyPlayer({ participants: [{ championId: 5 }] }, "me")?.participants?.[0].championId).toBe(5);
+    expect(onlyPlayer({ participants: ten }, "me")).toBeNull();
   });
 });

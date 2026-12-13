@@ -161,10 +161,26 @@ interface LcuHistoryGame {
   queueId?: number;
   gameDuration?: number;
   participants?: Array<{
+    participantId?: number;
+    puuid?: string;
     championId?: number;
     stats?: { win?: boolean };
     timeline?: { lane?: string; role?: string };
   }>;
+  participantIdentities?: Array<{ participantId?: number; player?: { puuid?: string } }>;
+}
+
+/** The game reduced to the scouted player only. The client may list all ten
+ * players (lcuPersonalData handles both shapes); the first one is then not
+ * the player, so find them by PUUID. Null when they cannot be found. */
+export function onlyPlayer(g: LcuHistoryGame, puuid: string): LcuHistoryGame | null {
+  const ps = g.participants ?? [];
+  const id = g.participantIdentities?.find((x) => x.player?.puuid === puuid)?.participantId;
+  const me =
+    (id !== undefined ? ps.find((p) => p.participantId === id) ?? ps[id - 1] : undefined) ??
+    ps.find((p) => p.puuid === puuid) ??
+    (ps.length === 1 ? ps[0] : undefined);
+  return me ? { ...g, participants: [me] } : null;
 }
 
 type Position = "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
@@ -237,6 +253,7 @@ export const HISTORY_PAGES = 5;
 async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
   const games: LcuHistoryGame[] = [];
   const seen = new Set<number>();
+  let notFound = 0;
   try {
     for (let page = 0; page < HISTORY_PAGES; page++) {
       const beg = page * HISTORY_PAGE;
@@ -245,7 +262,11 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
       });
       const batch = (res?.games?.games ?? []).filter((g) => g.gameId === undefined || !seen.has(g.gameId));
       batch.forEach((g) => g.gameId !== undefined && seen.add(g.gameId));
-      games.push(...batch);
+      for (const g of batch) {
+        const mine = onlyPlayer(g, p.puuid!);
+        if (mine) games.push(mine);
+        else notFound++;
+      }
       // A short page is the end of the history; a repeated one means the
       // client ignored begIndex.
       if (batch.length < HISTORY_PAGE || soloChampsOf(games).recent >= SOLO_TARGET) break;
@@ -255,6 +276,9 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
       console.warn("[lobbyScout] match history unavailable for a player:", e);
       return;
     }
+  }
+  if (notFound > 0) {
+    console.warn(`[lobbyScout] player not found in ${notFound} of ${seen.size} history games`);
   }
   const { recent, champs } = soloChampsOf(games);
   p.soloRecent = recent;
