@@ -11,6 +11,9 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   matchups (ban suggestions) or in advice adherence.
 - Solo queue mains in champ select: the player is found by PUUID inside
   each history game (the client can list all ten players).
+- Build tab with no champion yet: a click bounced straight back to Champ
+  select, so the button looked broken. It now opens and says to lock a
+  champion first.
 
 ## [0.6.22] — 2026-12-13
 

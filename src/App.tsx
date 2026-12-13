@@ -709,13 +709,14 @@ function App() {
     allyKeys.length > 0 || enemyKeys.length > 0 || bannedKeys.length > 0;
   const showDraftBoard = !lcuStatus.connected || hasRosterData;
 
-  // Never sit on an empty Build tab: when no champion is resolved, fall back to
-  // Picks so the actionable column shows the suggestions instead of a dead
-  // "lock your champion" panel. The lock→Build auto-jump (above) brings them
-  // back the moment a champ resolves.
+  // When the champion goes away (new champ select, dodge) leave the Build tab
+  // for Picks, where the suggestions are. Only on that change: a click on
+  // Build with no champion yet must open it and show its "pick a champion"
+  // note (it bounced back at once and the button looked broken, 13/12). The
+  // lock→Build auto-jump (above) brings them back the moment a champ resolves.
   useEffect(() => {
-    if (!buildChampionKey && centerTab === "build") setCenterTab("picks");
-  }, [buildChampionKey, centerTab]);
+    if (!buildChampionKey) setCenterTab((tab) => (tab === "build" ? "picks" : tab));
+  }, [buildChampionKey]);
 
   if (error) {
     return (

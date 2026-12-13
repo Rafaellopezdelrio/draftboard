@@ -548,6 +548,15 @@ describe("App — center tabs", () => {
     act(() => useDraftStore.getState().setLocalSelection(1, null, null));
     await waitFor(() => expect(tab("Selección")).toHaveAttribute("aria-pressed", "true"));
   });
+
+  // 13/12: with no champion the click bounced straight back to Selección,
+  // so the Build button looked broken.
+  it("a click on Build with no champion opens it with the hint", async () => {
+    await renderApp();
+    fireEvent.click(tab("Build"));
+    expect(tab("Build")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Bloquea tu campeón para ver build, runas y consejos.")).toBeInTheDocument();
+  });
 });
 
 describe("App — in-game wiring", () => {
