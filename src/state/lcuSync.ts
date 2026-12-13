@@ -128,7 +128,6 @@ export function useLcuSync() {
 }
 
 let lastLockedChamp: string | null = null;
-let lastLoggedAramShape = "";
 // Last champ-select timer phase seen. Used to tell "champ select ended ->
 // game is loading" (FINALIZATION/GAME_STARTING) from "champ select ended ->
 // dodge / back to lobby" (any earlier phase). On the former we PRESERVE the
@@ -141,10 +140,6 @@ let lastChampSelectPhase: string | null = null;
 let lastSpokenMyBanTurnId: number | null = null;
 let lastSpokenMyPickTurnId: number | null = null;
 let lastSpokenEnemyBanIds: Set<number> = new Set();
-// Blind-pick diagnostic: tracks the cell we last warned about to
-// dedup the "my champ + intent both 0" log so it doesn't spam every
-// frame.
-let lastBlindWarnedCell: number | null = null;
 // Throttle for the [lcu-shape] raw-payload capture below (1 dump / 10s max).
 let lastShapeDumpMs = 0;
 
@@ -215,8 +210,6 @@ function leaveChampSelect() {
   lastSpokenMyPickTurnId = null;
   lastSpokenEnemyBanIds = new Set();
   lastLockedChamp = null;
-  lastBlindWarnedCell = null;
-  lastLoggedAramShape = "";
   lastDiagSignature = "";
   voiceCoach.resetSession();
 
@@ -337,26 +330,6 @@ function applySession(s: LcuChampSelectSession | null | undefined) {
   boardKeptForGame = false;
   refreshGameMode();
 
-  // ARAM diagnostic: when both teams come in fully populated but champion
-  // IDs are still 0, log once per shape change so we can see what field
-  // the LCU is actually using. Removed once the shape is confirmed.
-  if (
-    myTeam.length === 5 &&
-    theirTeam.length === 5 &&
-    myTeam.every((p) => !p.championId) &&
-    theirTeam.every((p) => !p.championId)
-  ) {
-    const shape = JSON.stringify({
-      myKeys: Object.keys(myTeam[0] ?? {}),
-      theirKeys: Object.keys(theirTeam[0] ?? {}),
-    });
-    if (shape !== lastLoggedAramShape) {
-      lastLoggedAramShape = shape;
-      // eslint-disable-next-line no-console
-      console.warn("[lcuSync] champ select session has no championIds — fields:", shape);
-    }
-  }
-
   const store = useDraftStore.getState();
   // Resolve the local player by PUUID first (stable), then fall back to
   // localPlayerCellId. The local player is ALWAYS on myTeam, so we search
@@ -432,30 +405,6 @@ function applySession(s: LcuChampSelectSession | null | undefined) {
     // actions[][] map (blind pick — populated there but not in myTeam).
     const locked = fromMyTeam.locked ?? fromActions.locked;
     const intent = fromMyTeam.intent ?? fromActions.intent;
-
-    // Diagnostic — still warn once if BOTH paths returned null, which
-    // would mean Riot's session shape is unrecognised (new queue type,
-    // schema change). Helps catch regressions vs the silent-empty state.
-    // Dedup on `=== null`, NOT `!lastBlindWarnedCell`: cell 0 is falsy, so the
-    // truthy check re-warned every poll for the local player at cellId 0 (the
-    // common case) — flooding the log with identical "no champ" warnings.
-    if (locked === null && intent === null && lastBlindWarnedCell === null) {
-      lastBlindWarnedCell = myCell;
-      // eslint-disable-next-line no-console
-      // Log the ACTUAL values, not just field names — custom games + new
-      // queue shapes need this to tell apart "championId genuinely 0" from a
-      // localPlayerCellId / cellId mismatch (my cell points at the wrong slot).
-      console.warn(
-        `[lcuSync] my cell ${myCell} has no champ in myTeam OR actions —`,
-        `championId=${myPlayer.championId}`,
-        `pickIntent=${myPlayer.championPickIntent}`,
-        `localPlayerCellId=${s.localPlayerCellId}`,
-        `myTeamCells=[${myTeam.map((p) => `${p.cellId}:${p.championId}`).join(",")}]`,
-        `actionPickCells=[${[...cellPickMap.keys()].join(",") || "none"}]`,
-        `fields=${Object.keys(myPlayer ?? {}).join(",")}`
-      );
-    }
-    if (locked !== null) lastBlindWarnedCell = null;
 
     // Shape capture for the anonymized-champ-select investigation (2026-06):
     // dump the raw actions + myPlayer to the disk log (console.warn is
