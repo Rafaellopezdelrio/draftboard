@@ -8,8 +8,11 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ### Added
 - Safe blind picks for your lane in the Selection tab: picked in 1.25%+ of
-  games, over 51.7% wins and no counter at 43% or below (op.gg). Picks without
-  enough matchup games say "counters not checked". Once allies pick, those
+  games, over 51.7% wins and no counter at 43% or below (op.gg). The worst
+  counter is named only with 5+ matchups with games; fewer say "counters not
+  checked" (Elise no longer shows a lone 77-game "Lee Sin 69%"). The op.gg tier
+  list now uses exact win rates (wins / games) and pick rates worked out from
+  games instead of op.gg's whole percents. Once allies pick, those
   with a duo win rate over 50% next to one of them go first ("with Lux 58%").
   Hidden once you lock or an enemy picks your lane. The duo data needs the new
   worker route /opgg/synergies (not deployed yet).

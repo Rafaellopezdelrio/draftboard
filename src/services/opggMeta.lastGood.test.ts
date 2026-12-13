@@ -38,6 +38,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("fetchOpggMetaAllRoles: exact rates", () => {
+  it("uses wins / games and works the pick rate out from games", async () => {
+    // op.gg rounds: 51.71 % arrives as 0.52, 1.3 % as 0.01.
+    mFetch.mockResolvedValueOnce({
+      top: [
+        { ...row("Garen"), pickRate: 0.1, games: 1000, exactWinRate: 0.5171 },
+        { ...row("Ahri"), pickRate: 0.01, games: 130 },
+      ],
+      mid: [],
+      jungle: [],
+      adc: [],
+      support: [],
+    });
+    const [garen, ahri] = await fetchOpggMetaAllRoles(NAMES);
+    expect(garen.winRate).toBe(0.5171);
+    expect(ahri.winRate).toBe(0.52);
+    expect(ahri.pickRate).toBeCloseTo(0.013);
+    expect(garen).not.toHaveProperty("games");
+  });
+});
+
 describe("fetchOpggMetaAllRoles: last good list", () => {
   it("uses the saved list when op.gg fails afterwards", async () => {
     mFetch.mockResolvedValueOnce(LIST);

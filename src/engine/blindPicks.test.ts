@@ -47,12 +47,24 @@ describe("rankBlindPicks", () => {
 
   it("drops a pick whose worst counter is 43 % or less; no data keeps it unchecked", () => {
     const counters = new Map([
-      ["1", { opponentId: 9, winRate: 43 }],
-      ["2", { opponentId: 9, winRate: 44 }],
+      ["1", { opponentId: 9, winRate: 43, matchups: 5 }],
+      ["2", { opponentId: 9, winRate: 44, matchups: 5 }],
     ]);
     const picks = rankBlindPicks(cands, counters, []);
     expect(picks.map((p) => p.championKey)).toEqual(["2", "3"]);
+    expect(picks[0].worstCounter).toEqual({ opponentId: 9, winRate: 44, matchups: 5 });
     expect(picks[1].worstCounter).toBeNull();
+  });
+
+  it("under 5 matchups names no worst counter, but a known one at 43 % still drops it", () => {
+    // Elise jungle: one 77-game row, Lee Sin 69 %, is not "her worst counter".
+    const counters = new Map([
+      ["1", { opponentId: 64, winRate: 69, matchups: 1 }],
+      ["2", { opponentId: 9, winRate: 42, matchups: 2 }],
+    ]);
+    const picks = rankBlindPicks(cands, counters, []);
+    expect(picks.map((p) => p.championKey)).toEqual(["1", "3"]);
+    expect(picks[0].worstCounter).toBeNull();
   });
 
   it("puts picks with a duo over 50 % first, naming the ally", () => {
@@ -70,7 +82,11 @@ describe("rankBlindPicks", () => {
 
 describe("worstMatchup", () => {
   it("returns the lowest win rate, null without rows", () => {
-    expect(worstMatchup([{ championId: 1, winRate: 50 }, { championId: 2, winRate: 44 }])).toEqual({ opponentId: 2, winRate: 44 });
+    expect(worstMatchup([{ championId: 1, winRate: 50 }, { championId: 2, winRate: 44 }, { winRate: 30 }])).toEqual({
+      opponentId: 2,
+      winRate: 44,
+      matchups: 2,
+    });
     expect(worstMatchup([])).toBeNull();
   });
 });

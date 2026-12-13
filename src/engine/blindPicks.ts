@@ -2,7 +2,8 @@
 // before seeing your lane opponent. Rules:
 //   - picked in at least 1.25 % of games of the lane,
 //   - win rate over 51.7 %,
-//   - no counter below 43 % (worst matchup with real games),
+//   - no counter at or below 43 % (worst of its matchups with real games;
+//     named only when there are 5 of them, else "counters not checked"),
 //   - once allies have picked, those with a duo win rate over 50 % next to
 //     one of them go first and say with whom.
 import type { MetaTier, Role } from "../types/champion";
@@ -20,10 +21,17 @@ export interface BlindCandidate {
   pickRate: number;
 }
 
+/** Matchups needed before the worst one counts as "the worst counter": the
+ * rule looks at a champion's 5 worst matchups (Rafael's Scout sheet). With
+ * fewer, a lone 77-game row (Elise vs Lee Sin 69 %) would pass for it. */
+export const BLIND_COUNTERS_CHECKED = 5;
+
 /** Worst matchup with enough games, as the worker sends it (play >= 50). */
 export interface CounterCheck {
   opponentId: number;
   winRate: number;
+  /** Matchups with enough games behind the check. */
+  matchups: number;
 }
 
 export interface DuoRow {
@@ -82,8 +90,11 @@ export function rankBlindPicks(
 ): BlindPick[] {
   const picks: BlindPick[] = [];
   for (const c of candidates) {
-    const worstCounter = counters.get(c.championKey) ?? null;
-    if (worstCounter && worstCounter.winRate <= BLIND_MIN_COUNTER_WR) continue;
+    const worst = counters.get(c.championKey) ?? null;
+    // Any known matchup at or below the bar rules it out; under 5 matchups
+    // the counters count as not checked.
+    if (worst && worst.winRate <= BLIND_MIN_COUNTER_WR) continue;
+    const worstCounter = worst && worst.matchups >= BLIND_COUNTERS_CHECKED ? worst : null;
     const best = duos
       .filter((d) => d.championKey === c.championKey && d.winRate > BLIND_MIN_SYNERGY_WR)
       .sort((a, b) => b.winRate - a.winRate)[0];
@@ -99,9 +110,9 @@ export function rankBlindPicks(
 /** Worst matchup among the rows (op.gg 0-100 win rates), or null when there are none. */
 export function worstMatchup(rows: { championId?: number; winRate: number }[]): CounterCheck | null {
   let worst: CounterCheck | null = null;
-  for (const r of rows) {
-    if (!r.championId) continue;
-    if (!worst || r.winRate < worst.winRate) worst = { opponentId: r.championId, winRate: r.winRate };
+  const known = rows.filter((r) => r.championId);
+  for (const r of known) {
+    if (!worst || r.winRate < worst.winRate) worst = { opponentId: r.championId!, winRate: r.winRate, matchups: known.length };
   }
   return worst;
 }

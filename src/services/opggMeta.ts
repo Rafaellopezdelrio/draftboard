@@ -9,6 +9,7 @@ import { getRiotProxyUrl } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";
 import { trackFetch } from "./breadcrumbs";
 import { emitFetchFailure } from "./fetchNotify";
+import { lanePickRates } from "../engine/blindPicks";
 
 interface OpggLaneEntry {
   name: string;
@@ -18,6 +19,8 @@ interface OpggLaneEntry {
   banRate: number;
   kda: number;
   rank: number;
+  games?: number;
+  exactWinRate?: number;
 }
 
 interface OpggTierListResponse {
@@ -94,21 +97,28 @@ function toMetaTiers(
   let unknownCount = 0;
   for (const laneKey of Object.keys(LANE_TO_ROLE) as Array<keyof OpggTierListResponse>) {
     const role = LANE_TO_ROLE[laneKey];
+    const lane: MetaTier[] = [];
     for (const e of data[laneKey] ?? []) {
       const key = nameToKey.get(e.name);
       if (!key) {
         unknownCount++;
         continue;
       }
-      result.push({
+      lane.push({
         championKey: key,
         role,
         tier: e.tier,
-        winRate: e.winRate,
+        // op.gg rounds both rates to whole percents; the server sends
+        // wins / games, and the games give the pick rate (lanePickRates).
+        winRate: e.exactWinRate ?? e.winRate,
         pickRate: e.pickRate,
         banRate: e.banRate,
+        games: e.games,
       });
     }
+    const rates = lanePickRates(lane);
+    // games stay off the rows: on a MetaTier they mean "per-rank list".
+    for (const { games: _games, ...row } of lane) result.push({ ...row, pickRate: rates.get(row.championKey) ?? row.pickRate });
   }
   return { result, unknownCount };
 }
