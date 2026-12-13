@@ -18,6 +18,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.24",
+    date: "2026-12-13",
+    highlights: [
+      "🏆 SoloQ en la selección: los 3 campeones más jugados de la temporada (partidas y % de victorias) de quien juega casi solo SoloQ; a los que juegan Flex o 5s se les completa con sus últimas partidas de SoloQ",
+      "🔁 Si el cliente va lento al empezar la selección, se reintenta y ya no se queda un equipo entero sin SoloQ ni baneos",
+      "💡 Los consejos contra tu rival de línea también en la pestaña En partida",
+    ],
+    highlightsEn: [
+      "🏆 Solo queue in champ select: the season's 3 most played champions (games and win rate) for players who mostly play solo queue; Flex or 5s players get their latest solo queue games filled in",
+      "🔁 A slow client at the start of champ select is retried, so a whole team no longer misses solo queue picks and bans",
+      "💡 The tips against your lane opponent also in the In game tab",
+    ],
+  },
+  {
     version: "0.6.23",
     date: "2026-12-13",
     highlights: [

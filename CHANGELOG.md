@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.24] — 2026-12-13
+
 ### Added
 - In game tab: the tips against your lane opponent (same card as the Build
   tab, cached tips).
