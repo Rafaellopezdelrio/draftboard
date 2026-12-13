@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => mockInvoke(...args),
 }));
 
-import { habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
+import { HISTORY_RETRY_MS, HISTORY_TRIES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
   beforeEach(() => {
@@ -180,6 +180,45 @@ describe("scoutTeam", () => {
     const paths = historyMock((beg) => page(beg, 710));
     await scoutTeam([{ cellId: 0, championId: 1, summonerId: 1 }]);
     expect(paths).toHaveLength(5);
+  });
+
+  // Rafael 13/12: the client was slow at the start of champ select and a
+  // whole team came back without solo queue.
+  it("retries a history page the client fails to answer", async () => {
+    vi.useFakeTimers();
+    try {
+      let fails = 2;
+      mockInvoke.mockImplementation(async (_cmd: string, args?: { path?: string }) => {
+        if (!args?.path?.includes("match-history")) return null;
+        if (fails-- > 0) throw new Error("LCU GET request");
+        return { games: { games: page(0, 420, 5).map((g) => ({ ...g, gameDuration: 1800, participants: [{ championId: 7, stats: { win: true } }] })) } };
+      });
+      const done = scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+      await vi.advanceTimersByTimeAsync(2 * HISTORY_RETRY_MS);
+      const [p] = await done;
+      expect(p?.soloRecent).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops retrying after three failures", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      mockInvoke.mockImplementation(async (_cmd: string, args?: { path?: string }) => {
+        if (!args?.path?.includes("match-history")) return null;
+        calls++;
+        throw new Error("LCU GET request");
+      });
+      const done = scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+      await vi.advanceTimersByTimeAsync(HISTORY_TRIES * HISTORY_RETRY_MS);
+      const [p] = await done;
+      expect(calls).toBe(HISTORY_TRIES);
+      expect(p?.soloRecent).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

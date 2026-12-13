@@ -247,6 +247,22 @@ const HISTORY_PAGE = 20;
 export const SOLO_TARGET = 10;
 export const HISTORY_PAGES = 5;
 
+/** At the start of champ select the client can take over 5 s to answer and
+ * the request fails (Rafael, 13/12: a whole team without solo queue). */
+export const HISTORY_TRIES = 3;
+export const HISTORY_RETRY_MS = 1500;
+
+async function historyPage(path: string): Promise<{ games?: { games?: LcuHistoryGame[] } }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await invoke("lcu_get_json", { path });
+    } catch (e) {
+      if (attempt >= HISTORY_TRIES) throw e;
+      await new Promise((r) => setTimeout(r, HISTORY_RETRY_MS));
+    }
+  }
+}
+
 /** What they play in solo queue, from the client's history of the player
  * (official local API, no Riot key spent). Recent games, not the season.
  * Position and streak use only the newest page (any queue). */
@@ -257,9 +273,9 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
   try {
     for (let page = 0; page < HISTORY_PAGES; page++) {
       const beg = page * HISTORY_PAGE;
-      const res = await invoke<{ games?: { games?: LcuHistoryGame[] } }>("lcu_get_json", {
-        path: `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=${beg}&endIndex=${beg + HISTORY_PAGE}`,
-      });
+      const res = await historyPage(
+        `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=${beg}&endIndex=${beg + HISTORY_PAGE}`
+      );
       const batch = (res?.games?.games ?? []).filter((g) => g.gameId === undefined || !seen.has(g.gameId));
       batch.forEach((g) => g.gameId !== undefined && seen.add(g.gameId));
       for (const g of batch) {
