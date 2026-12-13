@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.23] — 2026-12-13
+
 ### Added
 - Safe blind picks for your lane in the Selection tab: picked in 1.25%+ of
   games, over 51.7% wins and no counter at 43% or below (op.gg). The worst
@@ -14,8 +16,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   list now uses exact win rates (wins / games) and pick rates worked out from
   games instead of op.gg's whole percents. Once allies pick, those
   with a duo win rate over 50% next to one of them go first ("with Lux 58%").
-  Hidden once you lock or an enemy picks your lane. The duo data needs the new
-  worker route /opgg/synergies (not deployed yet).
+  Hidden once you lock or an enemy picks your lane. The duo data comes from the
+  new worker route /opgg/synergies.
 
 ### Fixed
 - Remade games (under 5 minutes) no longer count as losses in your worst

@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.23",
+    date: "2026-12-13",
+    highlights: [
+      "🛡️ Blind picks seguros en Selección: campeones de tu línea elegidos 1,25 % o más, con más de 51,7 % de victorias y sin counters por debajo del 43 %; cuando un aliado elige, suben los que mejor van con él",
+      "📊 La tier list de op.gg usa el % exacto de victorias y de elección, no el redondeado",
+      "🔨 La pestaña Build se abre aunque aún no hayas bloqueado campeón, y En partida usa tu rol de la selección si el juego no lo da",
+      "🏟️ Las partidas de Arena guardadas como cola 1750 ya cuentan como Arena",
+      "🔁 Las partidas rehechas (menos de 5 minutos) ya no cuentan como derrotas en tus peores enfrentamientos",
+    ],
+    highlightsEn: [
+      "🛡️ Safe blind picks in Selection: champions of your lane picked 1.25%+ with over 51.7% wins and no counter under 43%; once an ally picks, the ones that do best with them go first",
+      "📊 The op.gg tier list uses exact win and pick rates, not rounded ones",
+      "🔨 The Build tab opens before you lock a champion, and In game uses your champ select role when the game gives none",
+      "🏟️ Arena games saved as queue 1750 now count as Arena",
+      "🔁 Remade games (under 5 minutes) no longer count as losses in your worst matchups",
+    ],
+  },
+  {
     version: "0.6.22",
     date: "2026-12-13",
     highlights: [
