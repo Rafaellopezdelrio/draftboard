@@ -6,6 +6,8 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.22] — 2026-12-13
+
 ### Changed
 - The detailed view (Selection / Build / In game tabs) is now the default;
   the simple view has its own switch in Preferences > Interface.

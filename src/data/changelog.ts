@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.22",
+    date: "2026-12-13",
+    highlights: [
+      "🗂️ La vista detallada (Selección, Build, En partida) sale por defecto; la sencilla se activa en Preferencias > Interfaz",
+      "🧑‍🤝‍🧑 Cola de 5 y Flex: para los mains de SoloQ de cada jugador se buscan hasta 100 partidas atrás, no solo las últimas 20",
+      "🧭 Sion jungla ya no pasa a TOP mientras carga la partida, y las runas solo se cambian en la selección",
+      "📝 Una sola partida guardada por draft, y solo cuando ya hay sugerencias",
+      "🏆 Fuera de temporada, la app ya no pide partidas profesionales en cada arranque",
+    ],
+    highlightsEn: [
+      "🗂️ The detailed view (Selection, Build, In game) is now the default; turn on the simple view in Preferences > Interface",
+      "🧑‍🤝‍🧑 5-player queue and Flex: each player's solo queue mains look up to 100 games back, not only the last 20",
+      "🧭 Sion jungle no longer turns TOP while the game loads, and runes are only changed in champ select",
+      "📝 One saved game per draft, and only once suggestions are ready",
+      "🏆 In the off-season the app no longer asks for pro games on every start",
+    ],
+  },
+  {
     version: "0.6.21",
     date: "2026-12-08",
     highlights: [
