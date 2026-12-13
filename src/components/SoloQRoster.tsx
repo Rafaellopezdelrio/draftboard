@@ -23,7 +23,7 @@ export function SoloQRoster({ db, scout }: { db: ChampionDb; scout: LobbyScout }
           <p className={`text-[10px] uppercase tracking-widest font-semibold mb-1 ${team.color}`}>{team.label}</p>
           <ul className="space-y-1">
             {team.players.map((p) => (
-              <li key={p.summonerId} className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs">
+              <li key={p.puuid ?? p.cellId} className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs">
                 <span className="text-white font-medium min-w-[7rem] truncate">{p.summonerName}</span>
                 {(p.soloChamps ?? []).length === 0 && (
                   <span className="text-white/40">{t("lobby.soloChamps", { count: 0 })}</span>

@@ -136,6 +136,16 @@ export async function scoutTeam(
     valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId ?? 0, { puuid: p.puuid, gameName: p.gameName }))
   );
   await Promise.all(out.map((p) => (p?.puuid ? addSoloChamps(p) : null)));
+  if (valid.length > 0) {
+    // One line per team so a champ select with no mains can be diagnosed
+    // from the log (players found / histories read / solo games each).
+    // eslint-disable-next-line no-console
+    console.info(
+      `[lobbyScout] ${out.filter(Boolean).length}/${valid.length} found, ` +
+        `${out.filter((p) => p?.soloRecent !== undefined).length} histories, ` +
+        `solo games [${out.map((p) => p?.soloRecent ?? "-").join(",")}]`
+    );
+  }
   return out;
 }
 

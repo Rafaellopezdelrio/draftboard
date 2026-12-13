@@ -20,10 +20,11 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   5-player queue or Flex together had almost no solo games in its last 20, so
   no mains showed. The scout now looks up to 100 games back until it finds 10
   solo games.
-- Champ select found no player at all (no rank, no champions): the summoner
-  lookup by id came back empty for everyone. Players are now looked up by
-  the PUUID and name champ select already gives, with the old lookup only
-  as a fallback; failed lookups are logged.
+- Champ select showed no solo queue champions in the 5-player queue (cause
+  not confirmed yet). Players are now looked up by the PUUID and name champ
+  select already gives, with the summoner lookup as a fallback, and the log
+  gets one line per team (players found, histories read, solo games) plus
+  every failed lookup.
 - Off-role picks no longer flip back while the game loads: leaving champ
   select dropped the assigned position before the game gave the live one,
   so Sion jungle turned TOP and a Sion TOP rune page overwrote the jungle
