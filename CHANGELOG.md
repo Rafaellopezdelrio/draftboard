@@ -6,6 +6,18 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Added
+- In game tab: the tips against your lane opponent (same card as the Build
+  tab, cached tips).
+
+### Fixed
+- Solo queue champions in champ select: the client gives other players'
+  newest 21 games only, so players who mostly play Flex or 5s showed one or
+  two champions. Under three, Riot's solo queue list (last 10 games) fills in.
+- A slow client at the start of champ select left a whole team without solo
+  queue champions for 10 minutes: history pages are retried and a roster
+  missing someone is looked up again.
+
 ## [0.6.23] — 2026-12-13
 
 ### Added
