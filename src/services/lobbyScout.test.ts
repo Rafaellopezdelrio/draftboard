@@ -113,6 +113,13 @@ describe("scoutTeam", () => {
     expect(out).toHaveLength(1);
   });
 
+  it("uses the PUUID and name champ select gives, without the summoner lookup", async () => {
+    const out = await scoutTeam([{ cellId: 3, championId: 0, summonerId: 0, puuid: "abc", gameName: "Amigo" }]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ cellId: 3, puuid: "abc", summonerName: "Amigo", loaded: true });
+    expect(mockInvoke.mock.calls.some(([cmd]) => cmd === "lcu_summoner_by_id")).toBe(false);
+  });
+
   it("runs lookups in parallel (single batch via Promise.all)", async () => {
     let inFlight = 0;
     let maxInFlight = 0;

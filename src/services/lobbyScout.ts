@@ -71,17 +71,18 @@ interface RawRankedStats {
 export async function scoutPlayer(
   cellId: number,
   championId: number,
-  summonerId: number
+  summonerId: number,
+  known?: { puuid?: string; gameName?: string }
 ): Promise<ScoutedPlayer | null> {
   if (!isTauri()) return null;
   try {
-    const profile = await invoke<{
-      summonerId: number;
-      displayName?: string;
-      gameName?: string;
-      summonerLevel?: number;
-      puuid?: string;
-    }>("lcu_summoner_by_id", { summonerId });
+    // Champ select already gives the PUUID and name of every player it
+    // shows; the summoner lookup by id is only a fallback (it found nobody
+    // in the 5-player queue, Rafael 13/12).
+    const profile: { displayName?: string; gameName?: string; summonerLevel?: number; puuid?: string } =
+      known?.puuid
+        ? { puuid: known.puuid, gameName: known.gameName || undefined }
+        : await invoke("lcu_summoner_by_id", { summonerId });
 
     const out: ScoutedPlayer = {
       cellId,
@@ -117,7 +118,8 @@ export async function scoutPlayer(
       }
     }
     return out;
-  } catch {
+  } catch (e) {
+    console.warn("[lobbyScout] player lookup failed:", e);
     return null;
   }
 }
@@ -127,11 +129,11 @@ export async function scoutPlayer(
  * for any player we couldn't load). Order preserved.
  */
 export async function scoutTeam(
-  players: Array<{ cellId: number; championId: number; summonerId?: number }>
+  players: Array<{ cellId: number; championId: number; summonerId?: number; puuid?: string; gameName?: string }>
 ): Promise<Array<ScoutedPlayer | null>> {
-  const valid = players.filter((p) => p.summonerId && p.summonerId > 0);
+  const valid = players.filter((p) => !!p.puuid || (p.summonerId ?? 0) > 0);
   const out = await Promise.all(
-    valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId!))
+    valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId ?? 0, { puuid: p.puuid, gameName: p.gameName }))
   );
   await Promise.all(out.map((p) => (p?.puuid ? addSoloChamps(p) : null)));
   return out;

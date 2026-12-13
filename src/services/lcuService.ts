@@ -136,6 +136,8 @@ export interface LcuPlayer {
    *  instead of `localPlayerCellId`, which the LCU reports transiently wrong
    *  during early PLANNING before settling. */
   puuid?: string;
+  /** Riot ID name, filled for players the game shows. */
+  gameName?: string;
   /** "HIDDEN" when the game hides this player on purpose (ranked champ
    *  select, streamer mode); "VISIBLE" / "UNHIDDEN" otherwise. */
   nameVisibilityType?: string;

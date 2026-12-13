@@ -22,10 +22,12 @@ const CACHE_MAX = 8;
 
 export function useLobbyScout(session: LcuChampSelectSession | null, meCell: number | null | undefined): LobbyScout {
   const [teams, setTeams] = useState<{ key: string; mine: Teams[0]; theirs: Teams[1] } | null>(null);
-  // You are always yourself; an id of 0 is skipped by scoutTeam.
-  const idOf = (p: LcuPlayer) => (hiddenByGame(p) && p.cellId !== meCell ? 0 : p.summonerId);
+  // Hidden players are never looked up, except yourself. Champ select gives
+  // the PUUID of every player it shows; summonerId is the older fallback.
+  const lookable = (p: LcuPlayer) => !hiddenByGame(p) || p.cellId === meCell;
+  const idOf = (p: LcuPlayer) => (lookable(p) ? p.puuid || p.summonerId || "" : "");
   const hiddenCount = session
-    ? [...session.myTeam, ...session.theirTeam].filter((p) => idOf(p) === 0 && hiddenByGame(p)).length
+    ? [...session.myTeam, ...session.theirTeam].filter((p) => !lookable(p)).length
     : 0;
   // Re-scout only on roster changes (dodges, swaps), not on hovers or locks.
   const roster = (team: LcuPlayer[] | undefined) => (team ?? []).map(idOf).filter(Boolean).sort().join(",");
@@ -37,7 +39,11 @@ export function useLobbyScout(session: LcuChampSelectSession | null, meCell: num
     let promise = hit && Date.now() - hit.at < CACHE_MS ? hit.promise : undefined;
     if (!promise) {
       const asInput = (team: LcuPlayer[]) =>
-        team.map((p) => ({ cellId: p.cellId, championId: p.championId, summonerId: idOf(p) }));
+        team.map((p) =>
+          lookable(p)
+            ? { cellId: p.cellId, championId: p.championId, summonerId: p.summonerId, puuid: p.puuid, gameName: p.gameName }
+            : { cellId: p.cellId, championId: p.championId }
+        );
       promise = Promise.all([scoutTeam(asInput(session.myTeam)), scoutTeam(asInput(session.theirTeam))]);
       cache.delete(key);
       cache.set(key, { at: Date.now(), promise });
