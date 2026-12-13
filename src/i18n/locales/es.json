@@ -816,6 +816,16 @@
     "soloq": "SoloQ:",
     "noSoloq": "sin SoloQ reciente",
     "choose": "Qué elegir",
+    "blind": {
+      "title": "Blind picks seguros",
+      "rule": "Elegidos en 1,25 %+ de partidas, más de 51,7 % de victorias y ningún counter por debajo del 43 % (op.gg).",
+      "stats": "{{wr}} % victorias · elegido {{pr}} %",
+      "worst": "peor counter: {{name}} {{wr}} %",
+      "unchecked": "counters sin comprobar",
+      "synergy": "con {{name}} {{wr}} %",
+      "loading": "Buscando blind picks…",
+      "none": "Ningún campeón de tu línea cumple las reglas ahora mismo."
+    },
     "beats": "le gana a {{list}}",
     "vsLane": "{{wr}} % contra {{name}}",
     "and": " y ",

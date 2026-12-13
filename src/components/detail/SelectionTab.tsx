@@ -20,6 +20,8 @@ import { profileEnemyComp } from "../../engine/adaptiveBuildEngine";
 import { inferEnemyRoles } from "../../data/matchupTips";
 import { useBanSuggestions } from "../../hooks/useBanSuggestions";
 import { SHOWN_PICKS } from "../../services/draftsRepo";
+import { CHAMPION_ROLES } from "../../data/championRoles";
+import { useBlindPicks, type PickedAlly } from "../../hooks/useBlindPicks";
 
 const ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 const SECTION = "text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold";
@@ -96,6 +98,7 @@ export function SelectionTab(props: Props) {
         </section>
         <div className="flex flex-col gap-3 min-w-0">
           <Choose {...props} />
+          <BlindPicks {...props} />
           <Plan {...props} db={db} />
         </div>
       </div>
@@ -282,6 +285,67 @@ function Choose({ db, myRole, myLocked, suggestions, counters, enemyKeys, calls,
             </span>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Most blind picks shown. */
+const SHOWN_BLIND = 8;
+
+/** Allies already picked and their lane (champ select position, else the champion's usual one). */
+function pickedAllies(db: ChampionDb, session: LcuChampSelectSession | null, meCell: number | null, allyKeys: string[]): PickedAlly[] {
+  const usual = (key: string) => CHAMPION_ROLES[db.champions[key]?.id ?? ""]?.[0] ?? null;
+  const rows = session
+    ? session.myTeam
+        .filter((p) => p.cellId !== meCell && p.championId > 0)
+        .map((p) => ({ key: String(p.championId), role: (p.assignedPosition?.toUpperCase() as Role) || usual(String(p.championId)) }))
+    : allyKeys.map((key) => ({ key, role: usual(key) }));
+  return rows.filter((a): a is PickedAlly => !!a.role && ORDER.includes(a.role));
+}
+
+// Safe blind picks for your lane (engine/blindPicks): shown until you lock
+// and while no enemy has picked a champion for your lane.
+function BlindPicks({ db, session, meCell, myRole, myLocked, noLaneMode, allyKeys, enemyKeys, bannedKeys }: Props) {
+  const { t, i18n } = useTranslation();
+  const enemyInLane = inferEnemyRoles(enemyKeys.map((k) => db.champions[k]?.id)).includes(myRole);
+  const show = !noLaneMode && !!myRole && !myLocked && !enemyInLane;
+  const allies = pickedAllies(db, session, meCell, allyKeys).filter((a) => a.role !== myRole);
+  const picks = useBlindPicks(db, myRole, [...allyKeys, ...enemyKeys, ...bannedKeys], allies, show);
+  if (!show) return null;
+  const pct = (x: number) => x.toLocaleString(i18n.language, { maximumFractionDigits: 1 });
+  const nameOf = (key: string) => db.champions[key]?.name ?? key;
+  return (
+    <section className="rounded-2xl bg-bg-elev/60 border border-border-subtle p-4" data-testid="sel-blind">
+      <p className={`${SECTION} mb-1`} title={t("sel.blind.rule")}>
+        {t("sel.blind.title")}
+      </p>
+      {picks === null && <p className="text-xs text-white/40">{t("sel.blind.loading")}</p>}
+      {picks?.length === 0 && <p className="text-xs text-white/40">{t("sel.blind.none")}</p>}
+      <ul>
+        {picks?.slice(0, SHOWN_BLIND).map((p) => {
+          const champ = db.champions[p.championKey];
+          if (!champ) return null;
+          return (
+            <li key={p.championKey} className={`${ROW} flex items-center gap-2 flex-wrap`} data-testid="sel-blind-pick">
+              <img src={champ.iconUrl} alt="" className="w-7 h-7 rounded shrink-0" loading="lazy" />
+              <span className="font-semibold text-white">{champ.name}</span>
+              <span className="text-white/55">
+                · {t("sel.blind.stats", { wr: Math.round(p.winRate * 100), pr: pct(p.pickRate * 100) })}
+              </span>
+              {p.synergy && (
+                <span className="text-[11px] px-1.5 rounded bg-good/15 text-good">
+                  {t("sel.blind.synergy", { name: nameOf(p.synergy.allyKey), wr: Math.round(p.synergy.winRate) })}
+                </span>
+              )}
+              <span className={`text-xs ${p.worstCounter ? "text-white/45" : "text-meh"}`}>
+                {p.worstCounter
+                  ? t("sel.blind.worst", { name: nameOf(String(p.worstCounter.opponentId)), wr: Math.round(p.worstCounter.winRate) })
+                  : t("sel.blind.unchecked")}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

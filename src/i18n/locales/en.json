@@ -816,6 +816,16 @@
     "soloq": "Solo queue:",
     "noSoloq": "no recent solo queue",
     "choose": "What to pick",
+    "blind": {
+      "title": "Safe blind picks",
+      "rule": "Picked in 1.25%+ of games, over 51.7% wins and no counter below 43% (op.gg).",
+      "stats": "{{wr}}% wins · picked {{pr}}%",
+      "worst": "worst counter: {{name}} {{wr}}%",
+      "unchecked": "counters not checked",
+      "synergy": "with {{name}} {{wr}}%",
+      "loading": "Looking for blind picks…",
+      "none": "No champion in your lane meets the rules right now."
+    },
     "beats": "beats {{list}}",
     "vsLane": "{{wr}}% against {{name}}",
     "and": " and ",

@@ -11,6 +11,14 @@ vi.mock("../../hooks/useBanSuggestions", () => ({
   ],
 }));
 
+const blind = vi.hoisted(() => ({ picks: null as unknown, calls: [] as unknown[][] }));
+vi.mock("../../hooks/useBlindPicks", () => ({
+  useBlindPicks: (...args: unknown[]) => {
+    blind.calls.push(args);
+    return blind.picks;
+  },
+}));
+
 import { SelectionTab } from "./SelectionTab";
 
 const champ = (key: string, id: string, name: string, tags: string[], archetypes: string[] = []): Champion =>
@@ -145,5 +153,31 @@ describe("SelectionTab", () => {
     renderTab({ session: null });
     expect(screen.getByTestId("manual-board")).toBeInTheDocument();
     expect(screen.queryByTestId("sel-player")).toBeNull();
+  });
+  // Blind picks (Rafael, 13/12): safe picks for your lane, with the worst
+  // counter, or a synergy with an ally already picked.
+  it("lists blind picks with their numbers, synergy and worst counter", () => {
+    blind.calls = [];
+    blind.picks = [
+      { championKey: "103", winRate: 0.53, pickRate: 0.046, worstCounter: { opponentId: 238, winRate: 46.5 }, synergy: { allyKey: "86", winRate: 57.4 } },
+      { championKey: "134", winRate: 0.52, pickRate: 0.0125, worstCounter: null, synergy: null },
+    ];
+    renderTab();
+    const rows = screen.getAllByTestId("sel-blind-pick");
+    expect(rows[0]).toHaveTextContent("Ahri· 53 % victorias · elegido 4,6 %con Garen 57 %peor counter: Zed 47 %");
+    expect(rows[1]).toHaveTextContent("Syndra· 52 % victorias · elegido 1,3 %counters sin comprobar");
+    // Asked for your lane, with the picked ally (Garen top) and every taken champion.
+    expect(blind.calls[0]).toEqual([db, "MIDDLE", ["86", "122"], [{ key: "86", role: "TOP" }], true]);
+  });
+
+  it("hides blind picks once you lock or an enemy picks your lane", () => {
+    blind.picks = [];
+    renderTab({ myLocked: true });
+    expect(screen.queryByTestId("sel-blind")).toBeNull();
+    // Zed is a mid laner: your lane opponent is known.
+    renderTab({ enemyKeys: ["238"] });
+    expect(screen.queryByTestId("sel-blind")).toBeNull();
+    renderTab();
+    expect(screen.getByTestId("sel-blind")).toHaveTextContent("Ningún campeón de tu línea cumple las reglas");
   });
 });

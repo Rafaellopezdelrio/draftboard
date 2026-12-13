@@ -6,6 +6,14 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Added
+- Safe blind picks for your lane in the Selection tab: picked in 1.25%+ of
+  games, over 51.7% wins and no counter at 43% or below (op.gg). Picks without
+  enough matchup games say "counters not checked". Once allies pick, those
+  with a duo win rate over 50% next to one of them go first ("with Lux 58%").
+  Hidden once you lock or an enemy picks your lane. The duo data needs the new
+  worker route /opgg/synergies (not deployed yet).
+
 ### Fixed
 - Remade games (under 5 minutes) no longer count as losses in your worst
   matchups (ban suggestions) or in advice adherence.

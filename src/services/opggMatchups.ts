@@ -32,7 +32,7 @@ export interface OpggMatchupResponse {
 const cache = new Map<string, { ts: number; data: OpggMatchup[] }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
-const ROLE_TO_OPGG: Record<Role, string> = {
+export const ROLE_TO_OPGG: Record<Role, string> = {
   TOP: "top",
   JUNGLE: "jungle",
   MIDDLE: "mid",
