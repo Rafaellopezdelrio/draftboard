@@ -113,6 +113,17 @@ describe("useAutoActions — LCU write de-duplication (F4/F5)", () => {
     // but the spells path proves the lock handler ran with a resolved role.
   });
 
+  // 12/12: the role flipped while the game loaded and a Sion TOP page
+  // overwrote the Sion JUNGLE one. Runes are locked by then: never write.
+  it("outside champ select neither hover nor lock writes runes", async () => {
+    renderHook(() => useAutoActions({ db, inChampSelect: false }));
+    act(() => useDraftStore.getState().setLocalSelection(0, "266", null));
+    act(() => useDraftStore.getState().setMyRole("JUNGLE"));
+    lock("266");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(applyRunes).not.toHaveBeenCalled();
+  });
+
   it("safe mode blocks every auto-action", async () => {
     setPrefs({ safeMode: true });
     renderHook(() => useAutoActions({ db }));

@@ -20,6 +20,11 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   lookup by id came back empty for everyone. Players are now looked up by
   the PUUID and name champ select already gives, with the old lookup only
   as a fallback; failed lookups are logged.
+- Off-role picks no longer flip back while the game loads: leaving champ
+  select dropped the assigned position before the game gave the live one,
+  so Sion jungle turned TOP and a Sion TOP rune page overwrote the jungle
+  one. The role is corrected only when the champion changes, and runes are
+  written only during champ select.
 
 ## [0.6.21] — 2026-12-08
 

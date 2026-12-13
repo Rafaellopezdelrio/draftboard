@@ -70,6 +70,28 @@ describe("useRoleDerivation", () => {
     else expect(setMyRole).not.toHaveBeenCalled();
   });
 
+  // Leaving champ select drops the assigned position before the game gives
+  // the live one (12/12: Sion JUNGLE -> TOP runes while loading). Same
+  // champion, so the off-role pick stays.
+  it("keeps an off-role pick when the assigned position goes away", () => {
+    const setMyRole = vi.fn();
+    const { rerender } = renderHook(
+      ({ assignedRole }: { assignedRole: "UTILITY" | null }) =>
+        useRoleDerivation({
+          db,
+          myChampionLocked: "121",
+          myChampionIntent: null,
+          myRole: "UTILITY",
+          setMyRole,
+          assignedRole,
+          gameMode: "CLASSIC",
+        }),
+      { initialProps: { assignedRole: "UTILITY" as "UTILITY" | null } }
+    );
+    rerender({ assignedRole: null });
+    expect(setMyRole).not.toHaveBeenCalled();
+  });
+
   it("isNoLaneMode flags only ARAM/Arena", () => {
     expect(isNoLaneMode("ARAM")).toBe(true);
     expect(isNoLaneMode("CHERRY")).toBe(true);

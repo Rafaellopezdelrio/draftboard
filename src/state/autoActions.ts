@@ -24,13 +24,17 @@ import type { Champion, ChampionDb, Role } from "../types/champion";
 
 interface Args {
   db: ChampionDb | null;
+  /** Runes are only written in champ select: once it ends they are locked
+   *  for the game, and a late write (12/12: role flip while the game loaded)
+   *  only overwrote the page. Defaults to true for callers without phase. */
+  inChampSelect?: boolean;
 }
 
 /**
  * Listens to draft events from the LCU and triggers auto-actions
  * gated by user preferences.
  */
-export function useAutoActions({ db }: Args) {
+export function useAutoActions({ db, inChampSelect = true }: Args) {
   const prefs = usePrefsStore((s) => s.prefs);
   const myRole = useDraftStore((s) => s.myRole);
   const intent = useDraftStore((s) => s.myChampionIntent);
@@ -44,6 +48,9 @@ export function useAutoActions({ db }: Args) {
   // champ. A ref (not module-global) keeps it per-hook-instance + test-clean.
   const lastRunesRef = useRef<string | null>(null);
   const runeQueueRef = useRef<RuneQueue>({ gen: 0, tail: Promise.resolve() });
+  // Read by the lock handler, which is subscribed outside render.
+  const inChampSelectRef = useRef(inChampSelect);
+  inChampSelectRef.current = inChampSelect;
   // A failed apply clears the dedup key so the lock can try again.
   const clearRuneKey = () => {
     lastRunesRef.current = null;
@@ -53,7 +60,7 @@ export function useAutoActions({ db }: Args) {
   useEffect(() => {
     // Once locked, the lock handler owns rune application — the hover effect
     // must not also fire for the same champ (was the double-write race).
-    if (locked) return;
+    if (locked || !inChampSelect) return;
     if (prefs.safeMode || !prefs.autoApplyOnHover || !intent || !myRole || !db) return;
     const key = `${intent}:${myRole}`;
     if (lastRunesRef.current === key) return;
@@ -61,7 +68,7 @@ export function useAutoActions({ db }: Args) {
     queueRuneApply(runeQueueRef.current, db, intent, myRole, clearRuneKey);
     // clearRuneKey only touches a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefs.safeMode, prefs.autoApplyOnHover, intent, locked, myRole, db]);
+  }, [prefs.safeMode, prefs.autoApplyOnHover, intent, locked, myRole, db, inChampSelect]);
 
   // Clear the dedup key when the local selection is fully cleared (left champ
   // select / new draft) so re-picking the same champion re-applies its runes.
@@ -86,7 +93,7 @@ export function useAutoActions({ db }: Args) {
       // re-subscribed with the new role → wrong-role runes/spells/items.
       const role = useDraftStore.getState().myRole;
       if (!role) return;
-      if (prefs.autoApplyRunes) {
+      if (prefs.autoApplyRunes && inChampSelectRef.current) {
         const key = `${detail.championKey}:${role}`;
         if (lastRunesRef.current !== key) {
           lastRunesRef.current = key;

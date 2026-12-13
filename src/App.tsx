@@ -307,7 +307,7 @@ function App() {
     setShowCoach,
   });
 
-  useAutoActions({ db });
+  useAutoActions({ db, inChampSelect: gamePhase.phase === "ChampSelect" });
   // Auto-pin the overlay to LoL's window + follow it when user drags LoL
   // across monitors. No-op when overlay-follow pref is off or running
   // outside Tauri (tests, browser).
