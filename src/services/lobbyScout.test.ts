@@ -131,6 +131,49 @@ describe("scoutTeam", () => {
     // At least 2 lookups inflight at the same time -> parallel.
     expect(maxInFlight).toBeGreaterThan(1);
   });
+
+  // A 5s / Flex group: the newest pages hold no solo games (Rafael, 13/12).
+  const historyMock = (pageOf: (beg: number) => Array<{ gameId: number; queueId: number }>) => {
+    const paths: string[] = [];
+    mockInvoke.mockImplementation(async (cmd: string, args?: { path?: string }) => {
+      if (cmd === "lcu_summoner_by_id") return { summonerId: 1, gameName: "X", summonerLevel: 30, puuid: "p" };
+      if (!args?.path?.includes("match-history")) return null;
+      paths.push(args.path);
+      const beg = Number(/begIndex=(\d+)/.exec(args.path)![1]);
+      const games = pageOf(beg).map((g) => ({ ...g, gameDuration: 1800, participants: [{ championId: 7, stats: { win: true } }] }));
+      return { games: { games } };
+    });
+    return paths;
+  };
+  const page = (beg: number, queueId: number, n = 20) =>
+    Array.from({ length: n }, (_, i) => ({ gameId: beg + i, queueId }));
+
+  it("looks past the newest 20 games until it finds enough solo games", async () => {
+    const paths = historyMock((beg) => page(beg, beg < 40 ? 710 : 420));
+    const [p] = await scoutTeam([{ cellId: 0, championId: 1, summonerId: 1 }]);
+    expect(paths).toHaveLength(3);
+    expect(p?.soloRecent).toBe(20);
+    expect(p?.soloChamps?.[0]).toEqual({ championId: 7, games: 20, wins: 20 });
+    // Position and streak come from the newest page only.
+    expect(p?.champGames?.[7]).toBe(20);
+  });
+
+  it("stops at the end of the history and at a page the client repeats", async () => {
+    const short = historyMock((beg) => (beg === 0 ? page(0, 710) : page(beg, 710, 5)));
+    let [p] = await scoutTeam([{ cellId: 0, championId: 1, summonerId: 1 }]);
+    expect(short).toHaveLength(2);
+    expect(p?.soloRecent).toBe(0);
+    const repeated = historyMock(() => page(0, 440));
+    [p] = await scoutTeam([{ cellId: 0, championId: 1, summonerId: 1 }]);
+    expect(repeated).toHaveLength(2);
+    expect(p?.soloChamps).toEqual([]);
+  });
+
+  it("gives up after five pages", async () => {
+    const paths = historyMock((beg) => page(beg, 710));
+    await scoutTeam([{ cellId: 0, championId: 1, summonerId: 1 }]);
+    expect(paths).toHaveLength(5);
+  });
 });
 
 describe("soloChampsOf", () => {

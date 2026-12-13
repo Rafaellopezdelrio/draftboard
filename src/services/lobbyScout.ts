@@ -32,7 +32,7 @@ export interface ScoutedPlayer {
   /** Whether we managed to fetch this player at all. */
   loaded: boolean;
   puuid?: string;
-  /** Solo queue games among their last 20 games (any queue). */
+  /** Solo queue games found in their recent history (see addSoloChamps). */
   soloRecent?: number;
   /** Their most played champions in those solo queue games. */
   soloChamps?: SoloChamp[];
@@ -145,6 +145,7 @@ const REMAKE_SEC = 300;
 export const SOLO_CHAMPS_SHOWN = 3;
 
 interface LcuHistoryGame {
+  gameId?: number;
   queueId?: number;
   gameDuration?: number;
   participants?: Array<{
@@ -210,20 +211,41 @@ export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs:
   return { recent, champs: champs.slice(0, SOLO_CHAMPS_SHOWN) };
 }
 
+/** The client serves history 20 games per page. */
+const HISTORY_PAGE = 20;
+/** A group that plays the 5-player queue or Flex together has few solo
+ * games among its last 20 (Rafael, 13/12: no mains in 5s), so look further
+ * back until this many solo games or HISTORY_PAGES pages. */
+export const SOLO_TARGET = 10;
+export const HISTORY_PAGES = 5;
+
 /** What they play in solo queue, from the client's history of the player
- * (official local API, no Riot key spent). The client gives only the last
- * 20 games of any queue, so this is "recent", not the whole season. */
+ * (official local API, no Riot key spent). Recent games, not the season.
+ * Position and streak use only the newest page (any queue). */
 async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
+  const games: LcuHistoryGame[] = [];
+  const seen = new Set<number>();
   try {
-    const res = await invoke<{ games?: { games?: LcuHistoryGame[] } }>("lcu_get_json", {
-      path: `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=0&endIndex=20`,
-    });
-    const games = res?.games?.games ?? [];
-    const { recent, champs } = soloChampsOf(games);
-    p.soloRecent = recent;
-    p.soloChamps = champs;
-    Object.assign(p, habitsOf(games));
-  } catch {
-    // History unavailable: rank only.
+    for (let page = 0; page < HISTORY_PAGES; page++) {
+      const beg = page * HISTORY_PAGE;
+      const res = await invoke<{ games?: { games?: LcuHistoryGame[] } }>("lcu_get_json", {
+        path: `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=${beg}&endIndex=${beg + HISTORY_PAGE}`,
+      });
+      const batch = (res?.games?.games ?? []).filter((g) => g.gameId === undefined || !seen.has(g.gameId));
+      batch.forEach((g) => g.gameId !== undefined && seen.add(g.gameId));
+      games.push(...batch);
+      // A short page is the end of the history; a repeated one means the
+      // client ignored begIndex.
+      if (batch.length < HISTORY_PAGE || soloChampsOf(games).recent >= SOLO_TARGET) break;
+    }
+  } catch (e) {
+    if (games.length === 0) {
+      console.warn("[lobbyScout] match history unavailable for a player:", e);
+      return;
+    }
   }
+  const { recent, champs } = soloChampsOf(games);
+  p.soloRecent = recent;
+  p.soloChamps = champs;
+  Object.assign(p, habitsOf(games.slice(0, HISTORY_PAGE)));
 }

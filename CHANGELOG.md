@@ -12,6 +12,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   with no suggestions. Drafts are now saved only in champ select once the
   suggestions are ready, and "Advice adherence" leaves out old drafts saved
   without suggestions.
+- Each player's solo queue champions in champ select: a group that plays the
+  5-player queue or Flex together had almost no solo games in its last 20, so
+  no mains showed. The scout now looks up to 100 games back until it finds 10
+  solo games.
 
 ## [0.6.21] — 2026-12-08
 
