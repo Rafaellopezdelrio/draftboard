@@ -5,7 +5,21 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => mockInvoke(...args),
 }));
 
-import { HISTORY_RETRY_MS, HISTORY_TRIES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
+const riot = vi.hoisted(() => ({
+  ids: vi.fn(async (..._a: unknown[]) => [] as string[]),
+  load: vi.fn(async (..._a: unknown[]) => [] as unknown[]),
+  proxy: "https://proxy",
+}));
+vi.mock("./riotApi", () => ({
+  getRecentMatchIds: (...a: unknown[]) => riot.ids(...a),
+  getRiotProxyUrl: () => riot.proxy,
+}));
+vi.mock("./matchCache", () => ({ loadMatches: (...a: unknown[]) => riot.load(...a) }));
+vi.mock("./accountResolve", () => ({
+  settingsOrDefault: async () => ({ apiKey: "", region: "euw1", riotIdName: "", riotIdTag: "" }),
+}));
+
+import { HISTORY_RETRY_MS, HISTORY_TRIES, RIOT_SOLO_GAMES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
   beforeEach(() => {
@@ -91,6 +105,8 @@ describe("scoutPlayer", () => {
 describe("scoutTeam", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
+    riot.ids.mockReset().mockResolvedValue([]);
+    riot.load.mockReset().mockResolvedValue([]);
     Object.defineProperty(globalThis, "__TAURI_INTERNALS__", {
       value: {},
       writable: true,
@@ -200,6 +216,44 @@ describe("scoutTeam", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Rafael 13/12: "son 3 personajes no 2". The client gives other players'
+  // newest 21 games only; Riot's solo queue list fills in.
+  it("fills in from Riot's solo queue list when the client gives under three champions", async () => {
+    riot.ids.mockReset().mockResolvedValue(["EUW1_1", "EUW1_2", "EUW1_3", "EUW1_4"]);
+    riot.load.mockReset().mockResolvedValue([
+      { matchId: "EUW1_2", durationSec: 1800, participants: [{ puuid: "p", championId: 8, win: true }] },
+      { matchId: "EUW1_3", durationSec: 1700, participants: [{ puuid: "p", championId: 9, win: false }] },
+      { matchId: "EUW1_4", durationSec: 200, participants: [{ puuid: "p", championId: 10, win: false }] }, // remake
+    ]);
+    historyMock(() => [{ gameId: 1, queueId: 420 }, { gameId: 50, queueId: 440 }]);
+    const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+    expect(riot.ids).toHaveBeenCalledWith(expect.anything(), "p", RIOT_SOLO_GAMES, 420);
+    // Game 1 came from the client: not asked to Riot again.
+    expect(riot.load.mock.calls[0][1]).toEqual(["EUW1_2", "EUW1_3", "EUW1_4"]);
+    expect(p?.soloRecent).toBe(3);
+    expect(p?.soloChamps?.map((c) => c.championId)).toEqual([7, 8, 9]);
+  });
+
+  it("does not ask Riot when the client already gives three champions", async () => {
+    riot.ids.mockReset().mockResolvedValue([]);
+    mockInvoke.mockImplementation(async (_cmd: string, args?: { path?: string }) => {
+      if (!args?.path?.includes("match-history")) return null;
+      const games = [7, 8, 9].map((championId, i) => ({ gameId: i, queueId: 420, gameDuration: 1800, participants: [{ championId, stats: { win: true } }] }));
+      return { games: { games } };
+    });
+    const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+    expect(p?.soloChamps).toHaveLength(3);
+    expect(riot.ids).not.toHaveBeenCalled();
+  });
+
+  it("keeps the client's games when Riot fails", async () => {
+    riot.ids.mockReset().mockRejectedValue(new Error("429"));
+    historyMock(() => [{ gameId: 1, queueId: 420 }]);
+    const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+    expect(p?.soloRecent).toBe(1);
+    expect(p?.soloChamps?.[0].championId).toBe(7);
   });
 
   it("stops retrying after three failures", async () => {

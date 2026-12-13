@@ -8,6 +8,9 @@
 // match history under /lol-* endpoints visible to any local app.
 
 import { invoke } from "@tauri-apps/api/core";
+import { settingsOrDefault } from "./accountResolve";
+import { loadMatches } from "./matchCache";
+import { getRecentMatchIds, getRiotProxyUrl, type RiotConfig } from "./riotApi";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -135,7 +138,13 @@ export async function scoutTeam(
   const out = await Promise.all(
     valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId ?? 0, { puuid: p.puuid, gameName: p.gameName }))
   );
-  await Promise.all(out.map((p) => (p?.puuid ? addSoloChamps(p) : null)));
+  const histories = new Map<ScoutedPlayer, LcuHistoryGame[]>();
+  await Promise.all(
+    out.map(async (p) => {
+      if (p?.puuid) histories.set(p, await addSoloChamps(p));
+    })
+  );
+  await addRiotSolo(histories);
   if (valid.length > 0) {
     // One line per team so a champ select with no mains can be diagnosed
     // from the log (players found / histories read / solo games each).
@@ -221,22 +230,80 @@ export function habitsOf(games: LcuHistoryGame[]): {
   return { mainRole, streak, champGames };
 }
 
-/** Champions by solo queue games in a player's history (the client's list
- * holds only that player), most played first. */
-export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs: SoloChamp[] } {
-  const by = new Map<number, SoloChamp>();
-  let recent = 0;
+interface SoloGame {
+  gameId: number;
+  championId: number;
+  win: boolean;
+}
+
+/** The player's real solo queue games (no remakes), from the client's list. */
+function soloGamesOf(games: LcuHistoryGame[]): SoloGame[] {
+  const out: SoloGame[] = [];
   for (const g of games) {
     const p = g.participants?.[0];
     if (g.queueId !== SOLO_QUEUE || (g.gameDuration ?? 0) < REMAKE_SEC || !p?.championId) continue;
-    recent++;
-    const c = by.get(p.championId) ?? { championId: p.championId, games: 0, wins: 0 };
+    out.push({ gameId: g.gameId ?? -out.length - 1, championId: p.championId, win: !!p.stats?.win });
+  }
+  return out;
+}
+
+function champsOf(games: SoloGame[]): { recent: number; champs: SoloChamp[] } {
+  const by = new Map<number, SoloChamp>();
+  for (const g of games) {
+    const c = by.get(g.championId) ?? { championId: g.championId, games: 0, wins: 0 };
     c.games++;
-    if (p.stats?.win) c.wins++;
-    by.set(p.championId, c);
+    if (g.win) c.wins++;
+    by.set(g.championId, c);
   }
   const champs = [...by.values()].sort((a, b) => b.games - a.games || b.wins - a.wins);
-  return { recent, champs: champs.slice(0, SOLO_CHAMPS_SHOWN) };
+  return { recent: games.length, champs: champs.slice(0, SOLO_CHAMPS_SHOWN) };
+}
+
+/** Champions by solo queue games in a player's history (the client's list
+ * holds only that player), most played first. */
+export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs: SoloChamp[] } {
+  return champsOf(soloGamesOf(games));
+}
+
+/** The client gives only the newest 21 games of other players (checked
+ * 13/12: asking further back returns nothing), and groups that play Flex or
+ * 5s have one or two solo games there. Riot's solo queue list fills in, a
+ * few games per player: the key is shared by every user (100 / 2 min). */
+export const RIOT_SOLO_GAMES = 10;
+
+async function addRiotSolo(histories: Map<ScoutedPlayer, LcuHistoryGame[]>): Promise<void> {
+  const short = [...histories].filter(([p]) => p.soloRecent !== undefined && (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN);
+  if (short.length === 0) return;
+  let cfg: RiotConfig;
+  try {
+    cfg = await settingsOrDefault();
+  } catch {
+    return;
+  }
+  if (!cfg.apiKey && !getRiotProxyUrl()) return;
+  // One player at a time, so a full lobby never bursts the shared key.
+  for (const [p, history] of short) {
+    try {
+      const ids = await getRecentMatchIds(cfg, p.puuid!, RIOT_SOLO_GAMES, SOLO_QUEUE);
+      const known = new Map(soloGamesOf(history).map((g) => [g.gameId, g]));
+      const idNum = (id: string) => Number(id.slice(id.lastIndexOf("_") + 1));
+      const missing = ids.filter((id) => !known.has(idNum(id)));
+      const fetched = await loadMatches(cfg, missing, 4, false);
+      const games = new Map(known);
+      for (const m of fetched) {
+        const me = m.participants.find((x) => x.puuid === p.puuid);
+        if (!me || m.durationSec < REMAKE_SEC) continue;
+        games.set(idNum(m.matchId), { gameId: idNum(m.matchId), championId: me.championId, win: me.win });
+      }
+      const { recent, champs } = champsOf([...games.values()]);
+      if (recent > (p.soloRecent ?? 0)) {
+        p.soloRecent = recent;
+        p.soloChamps = champs;
+      }
+    } catch (e) {
+      console.warn("[lobbyScout] Riot solo queue list unavailable for a player:", e);
+    }
+  }
 }
 
 /** The client serves history 20 games per page. */
@@ -265,8 +332,9 @@ async function historyPage(path: string): Promise<{ games?: { games?: LcuHistory
 
 /** What they play in solo queue, from the client's history of the player
  * (official local API, no Riot key spent). Recent games, not the season.
- * Position and streak use only the newest page (any queue). */
-async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
+ * Position and streak use only the newest page (any queue). Returns the
+ * player's games read (none when the history failed). */
+async function addSoloChamps(p: ScoutedPlayer): Promise<LcuHistoryGame[]> {
   const games: LcuHistoryGame[] = [];
   const seen = new Set<number>();
   let notFound = 0;
@@ -290,7 +358,7 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
   } catch (e) {
     if (games.length === 0) {
       console.warn("[lobbyScout] match history unavailable for a player:", e);
-      return;
+      return games;
     }
   }
   if (notFound > 0) {
@@ -300,4 +368,5 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<void> {
   p.soloRecent = recent;
   p.soloChamps = champs;
   Object.assign(p, habitsOf(games.slice(0, HISTORY_PAGE)));
+  return games;
 }
