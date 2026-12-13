@@ -144,7 +144,14 @@ export const SECTIONS: Section[] = [
   },
   {
     title: "prefsConfig.sections.ui",
-    items: [{ key: "compactMode", label: "prefsConfig.items.compactMode.label" }],
+    items: [
+      { key: "compactMode", label: "prefsConfig.items.compactMode.label" },
+      {
+        key: "simpleView",
+        label: "prefsConfig.items.simpleView.label",
+        detail: "prefsConfig.items.simpleView.detail",
+      },
+    ],
   },
   {
     title: "prefsConfig.sections.privacy",

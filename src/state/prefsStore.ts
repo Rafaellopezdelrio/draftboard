@@ -57,7 +57,8 @@ export interface Preferences {
 
   // UI
   compactMode: boolean;
-  /** Simple main screen (ban / pick / buy); the full panels sit behind "more details". */
+  /** Simple main screen (ban / pick / buy); the full panels sit behind "more details".
+   *  Off by default since 13/12: the detailed tabs are the improved view. */
   simpleView: boolean;
 
   /** UI locale for the Draftboard interface (Spanish / English). Distinct
@@ -195,7 +196,7 @@ export const DEFAULT_PREFS: Preferences = {
   liveScoutRefresh: true,
 
   compactMode: false,
-  simpleView: true,
+  simpleView: false,
 
   uiLocale: "es",
   updateChannel: "stable",

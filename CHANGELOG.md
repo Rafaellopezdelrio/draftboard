@@ -6,6 +6,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+### Changed
+- The detailed view (Selection / Build / In game tabs) is now the default;
+  the simple view has its own switch in Preferences > Interface.
+
 ### Fixed
 - One saved draft per game: opening the app on a locked champion, or the
   board reloading in game (crash retry, restart), saved the same game again,

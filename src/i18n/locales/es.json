@@ -1839,6 +1839,10 @@
       "compactMode": {
         "label": "Modo compacto: todo más junto"
       },
+      "simpleView": {
+        "label": "Vista sencilla en la selección",
+        "detail": "Solo qué banear, qué coger y qué comprar. Lo demás queda detrás de «Ver más detalles». Apagada, se ven las pestañas Selección, Build y En partida."
+      },
       "telemetryEnabled": {
         "label": "Enviar avisos de errores y uso anónimo",
         "detail": "Fallos de la app, qué pantallas usas cada día y qué funciones se usaron o fallaron (voz, IA, datos), con un número al azar que no está unido a tu cuenta. Sin nombres, sin chat, sin partidas. Solo al servidor de Draftboard."

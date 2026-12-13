@@ -1839,6 +1839,10 @@
       "compactMode": {
         "label": "Compact mode: everything closer together"
       },
+      "simpleView": {
+        "label": "Simple view in champ select",
+        "detail": "Only what to ban, pick and buy; the rest sits behind \"More details\". Off, you see the Selection, Build and In game tabs."
+      },
       "telemetryEnabled": {
         "label": "Send error reports and anonymous usage",
         "detail": "App errors, which screens you use each day and which features ran or failed (voice, AI, data), with a random number not linked to your account. No names, no chat, no matches. Only to the Draftboard server."
