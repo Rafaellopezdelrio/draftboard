@@ -814,6 +814,8 @@
     "hidden": "Hidden player",
     "picking": "picking",
     "soloq": "Solo queue:",
+    "soloqSeason": "Solo queue season:",
+    "soloqRecent": "Solo queue last {{n}}:",
     "noSoloq": "no recent solo queue",
     "choose": "What to pick",
     "blind": {

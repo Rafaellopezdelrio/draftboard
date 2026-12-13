@@ -63,7 +63,7 @@ const player = (cellId: number, name: string, extra: Partial<ScoutedPlayer> = {}
 
 const scout = {
   myTeam: [player(0, "Ana", { soloRecent: 12, soloChamps: [{ championId: 86, games: 9, wins: 6 }] })],
-  theirTeam: [player(5, "Kaito", { soloRank: "DIAMOND IV", streak: { win: true, n: 4 }, soloRecent: 15, soloChamps: [{ championId: 122, games: 15, wins: 10 }] })],
+  theirTeam: [player(5, "Kaito", { soloRank: "DIAMOND IV", streak: { win: true, n: 4 }, soloRecent: 15, soloSeason: 240, soloChamps: [{ championId: 122, games: 15, wins: 10 }] })],
   loading: false,
   hiddenCount: 0,
 };
@@ -114,7 +114,9 @@ describe("SelectionTab", () => {
     expect(rows[0]).toHaveTextContent("Ana");
     expect(rows[0]).toHaveTextContent("Arriba");
     expect(rows[0]).toHaveTextContent("Esmeralda II");
+    expect(within(rows[0]).getByTestId("sel-soloq")).toHaveTextContent("SoloQ últimas 12:");
     expect(within(rows[0]).getByTestId("sel-soloq")).toHaveTextContent("Garen 9 p. · 67 %");
+    expect(within(rows[2]).getByTestId("sel-soloq")).toHaveTextContent("SoloQ temporada:");
     // You, still picking.
     expect(rows[1]).toHaveTextContent("Tú");
     expect(rows[1]).toHaveTextContent("eligiendo");

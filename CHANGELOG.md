@@ -9,6 +9,10 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 ### Added
 - In game tab: the tips against your lane opponent (same card as the Build
   tab, cached tips).
+- Champ select solo queue row: the season's three most played champions
+  (op.gg, games and win rate) for players whose ranked games are 80%+ solo
+  queue, labelled "season"; others keep their recent solo games, labelled
+  "last N". Worker route /opgg/summoner.
 
 ### Fixed
 - Solo queue champions in champ select: the client gives other players'

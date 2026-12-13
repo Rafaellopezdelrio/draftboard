@@ -11,6 +11,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { settingsOrDefault } from "./accountResolve";
 import { loadMatches } from "./matchCache";
 import { getRecentMatchIds, getRiotProxyUrl, type RiotConfig } from "./riotApi";
+import { fetchProxyJson } from "./proxyFetch";
+import { OPGG_REGION } from "./livePlayerHistory";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -37,8 +39,12 @@ export interface ScoutedPlayer {
   puuid?: string;
   /** Solo queue games found in their recent history (see addSoloChamps). */
   soloRecent?: number;
-  /** Their most played champions in those solo queue games. */
+  /** Their most played champions in those solo queue games, or this
+   * season's when soloSeason is set. */
   soloChamps?: SoloChamp[];
+  /** Solo queue games this season when soloChamps are the season's most
+   * played (op.gg, see addSeasonMains). */
+  soloSeason?: number;
   /** Usual position in their last 20 games; null when mixed. */
   mainRole?: "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | null;
   /** Current run of wins or losses (3+), newest games first. */
@@ -144,6 +150,7 @@ export async function scoutTeam(
       if (p?.puuid) histories.set(p, await addSoloChamps(p));
     })
   );
+  await addSeasonMains([...histories.keys()]);
   await addRiotSolo(histories);
   if (valid.length > 0) {
     // One line per team so a champ select with no mains can be diagnosed
@@ -271,8 +278,53 @@ export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs:
  * few games per player: the key is shared by every user (100 / 2 min). */
 export const RIOT_SOLO_GAMES = 10;
 
+/** op.gg's season champions count every ranked queue together, so they
+ * stand for solo queue only when nearly all ranked games are solo. */
+export const SEASON_SOLO_SHARE = 0.8;
+
+interface OpggSummoner {
+  soloGames: number;
+  rankedGames: number;
+  champions: Array<{ championId: number; play: number; win: number }>;
+}
+
+/** Most played champions this season (op.gg via our worker) for players
+ * whose ranked games are mostly solo queue (Rafael, 13/12: most played, not
+ * recent). The Riot ID tag comes from the client by PUUID. */
+async function addSeasonMains(players: ScoutedPlayer[]): Promise<void> {
+  const proxy = getRiotProxyUrl();
+  if (!proxy || players.length === 0) return;
+  let region: string | undefined;
+  try {
+    region = OPGG_REGION[(await settingsOrDefault()).region];
+  } catch {
+    return;
+  }
+  if (!region) return;
+  await Promise.all(
+    players.map(async (p) => {
+      try {
+        const id = await invoke<{ gameName?: string; tagLine?: string }>("lcu_get_json", {
+          path: `/lol-summoner/v2/summoners/puuid/${p.puuid}`,
+        });
+        if (!id?.gameName || !id.tagLine) return;
+        const q = new URLSearchParams({ name: id.gameName, tag: id.tagLine, region: region! });
+        const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`);
+        const champs = (s.champions ?? []).slice(0, SOLO_CHAMPS_SHOWN);
+        if (!(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
+        p.soloSeason = s.soloGames;
+        p.soloChamps = champs.map((c) => ({ championId: c.championId, games: c.play, wins: c.win }));
+      } catch (e) {
+        console.warn("[lobbyScout] op.gg season unavailable for a player:", e);
+      }
+    })
+  );
+}
+
 async function addRiotSolo(histories: Map<ScoutedPlayer, LcuHistoryGame[]>): Promise<void> {
-  const short = [...histories].filter(([p]) => p.soloRecent !== undefined && (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN);
+  const short = [...histories].filter(
+    ([p]) => p.soloSeason === undefined && p.soloRecent !== undefined && (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN
+  );
   if (short.length === 0) return;
   let cfg: RiotConfig;
   try {

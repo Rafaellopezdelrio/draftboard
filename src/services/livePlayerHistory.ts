@@ -144,7 +144,7 @@ export function standOuts(s: HistorySummary): StandOut[] {
   return out.slice(0, 4);
 }
 
-const OPGG_REGION: Record<string, string> = {
+export const OPGG_REGION: Record<string, string> = {
   euw1: "euw", eun1: "eune", na1: "na", kr: "kr", br1: "br", la1: "lan", la2: "las", oc1: "oce",
   tr1: "tr", ru: "ru", jp1: "jp", ph2: "ph", sg2: "sg", th2: "th", tw2: "tw", vn2: "vn", me1: "me",
 };

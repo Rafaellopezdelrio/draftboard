@@ -15,6 +15,8 @@ vi.mock("./riotApi", () => ({
   getRiotProxyUrl: () => riot.proxy,
 }));
 vi.mock("./matchCache", () => ({ loadMatches: (...a: unknown[]) => riot.load(...a) }));
+const opgg = vi.hoisted(() => ({ fetch: vi.fn(async (_url: string): Promise<unknown> => { throw new Error("off"); }) }));
+vi.mock("./proxyFetch", () => ({ fetchProxyJson: (url: string) => opgg.fetch(url) }));
 vi.mock("./accountResolve", () => ({
   settingsOrDefault: async () => ({ apiKey: "", region: "euw1", riotIdName: "", riotIdTag: "" }),
 }));
@@ -107,6 +109,7 @@ describe("scoutTeam", () => {
     mockInvoke.mockReset();
     riot.ids.mockReset().mockResolvedValue([]);
     riot.load.mockReset().mockResolvedValue([]);
+    opgg.fetch.mockReset().mockRejectedValue(new Error("off"));
     Object.defineProperty(globalThis, "__TAURI_INTERNALS__", {
       value: {},
       writable: true,
@@ -117,6 +120,59 @@ describe("scoutTeam", () => {
         return { summonerId: 1, gameName: "X", summonerLevel: 30, puuid: "p" };
       }
       return null;
+    });
+  });
+
+  describe("season mains from op.gg", () => {
+    const oneSoloGame = () =>
+      mockInvoke.mockImplementation(async (_cmd: string, args?: { path?: string }) => {
+        if (args?.path?.startsWith("/lol-summoner/v2/summoners/puuid/")) return { gameName: "Amigo", tagLine: "EUW" };
+        if (args?.path?.includes("match-history")) {
+          return {
+            games: {
+              games: [{ gameId: 1, queueId: 420, gameDuration: 1800, participants: [{ puuid: "abc", championId: 7, stats: { win: true } }] }],
+            },
+          };
+        }
+        return null;
+      });
+    const season = (soloGames: number, rankedGames: number) => ({
+      soloGames,
+      rankedGames,
+      champions: [
+        { championId: 60, play: 90, win: 50 },
+        { championId: 59, play: 40, win: 20 },
+        { championId: 56, play: 30, win: 18 },
+        { championId: 121, play: 10, win: 5 },
+      ],
+    });
+
+    it("mostly solo queue -> the season's three most played, Riot not asked", async () => {
+      oneSoloGame();
+      opgg.fetch.mockResolvedValue(season(170, 180));
+      const [p] = await scoutTeam([{ cellId: 0, championId: 0, puuid: "abc", gameName: "Amigo" }]);
+      expect(opgg.fetch.mock.calls[0][0]).toBe("https://proxy/opgg/summoner?name=Amigo&tag=EUW&region=euw");
+      expect(p?.soloSeason).toBe(170);
+      expect(p?.soloChamps).toEqual([
+        { championId: 60, games: 90, wins: 50 },
+        { championId: 59, games: 40, wins: 20 },
+        { championId: 56, games: 30, wins: 18 },
+      ]);
+      expect(riot.ids).not.toHaveBeenCalled();
+    });
+
+    it("mostly Flex or 5s -> keeps the recent solo games and asks Riot", async () => {
+      oneSoloGame();
+      opgg.fetch.mockResolvedValue(season(20, 180));
+      const [p] = await scoutTeam([{ cellId: 0, championId: 0, puuid: "abc", gameName: "Amigo" }]);
+      expect(p?.soloSeason).toBeUndefined();
+      expect(p?.soloChamps).toEqual([{ championId: 7, games: 1, wins: 1 }]);
+      expect(riot.ids).toHaveBeenCalled();
+    });
+
+    it("no tag from the client -> op.gg not asked", async () => {
+      await scoutTeam([{ cellId: 0, championId: 0, puuid: "abc", gameName: "Amigo" }]);
+      expect(opgg.fetch).not.toHaveBeenCalled();
     });
   });
 

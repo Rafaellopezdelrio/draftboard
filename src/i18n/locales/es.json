@@ -814,6 +814,8 @@
     "hidden": "Jugador oculto",
     "picking": "eligiendo",
     "soloq": "SoloQ:",
+    "soloqSeason": "SoloQ temporada:",
+    "soloqRecent": "SoloQ últimas {{n}}:",
     "noSoloq": "sin SoloQ reciente",
     "choose": "Qué elegir",
     "blind": {

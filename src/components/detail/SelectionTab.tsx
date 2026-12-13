@@ -190,7 +190,13 @@ function PlayerLine({
       </div>
       {scouted?.soloRecent !== undefined && (
         <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 mt-0.5 pl-9 text-xs" data-testid="sel-soloq">
-          <span className="text-white/45">{t("sel.soloq")}</span>
+          <span className="text-white/45">
+            {scouted.soloSeason !== undefined
+              ? t("sel.soloqSeason")
+              : scouted.soloRecent > 0
+                ? t("sel.soloqRecent", { n: scouted.soloRecent })
+                : t("sel.soloq")}
+          </span>
           {(scouted.soloChamps ?? []).length === 0 && <span className="text-white/40">{t("sel.noSoloq")}</span>}
           {(scouted.soloChamps ?? []).map((c) => {
             const sc = db.champions[String(c.championId)];
