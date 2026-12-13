@@ -49,3 +49,21 @@ describe("startAutoProSync", () => {
     expect(patchMarked()).toBe(false);
   });
 });
+
+describe("startAutoProSync off-season", () => {
+  it("remembers an empty sync and skips Leaguepedia for a day", async () => {
+    vi.mocked(aggregateFromProPlay).mockResolvedValue({ games: 0, rows: 0 });
+    await runSync();
+    expect(executeMock.mock.calls.some(([sql]) => String(sql).includes("proplay_empty_at"))).toBe(true);
+
+    vi.mocked(aggregateFromProPlay).mockClear();
+    selectMock.mockResolvedValue([{ key: "proplay_empty_at", value: String(Date.now() - 60_000) }]);
+    startAutoProSync(DB);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(aggregateFromProPlay).not.toHaveBeenCalled();
+
+    selectMock.mockResolvedValue([{ key: "proplay_empty_at", value: String(Date.now() - 25 * 3600_000) }]);
+    await runSync();
+    expect(aggregateFromProPlay).toHaveBeenCalled();
+  });
+});

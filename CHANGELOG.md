@@ -25,6 +25,9 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
   so Sion jungle turned TOP and a Sion TOP rune page overwrote the jungle
   one. The role is corrected only when the champion changes, and runes are
   written only during champ select.
+- Pro play sync in the off-season: with no pro games (December) every app
+  start asked Leaguepedia again. An empty sync now waits a day before the
+  next try.
 
 ## [0.6.21] — 2026-12-08
 
