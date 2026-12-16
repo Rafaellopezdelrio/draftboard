@@ -8,9 +8,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 const riot = vi.hoisted(() => ({
   ids: vi.fn(async (..._a: unknown[]) => [] as string[]),
   load: vi.fn(async (..._a: unknown[]) => [] as unknown[]),
+  account: vi.fn(async (..._a: unknown[]) => ({ puuid: "riot-p" })),
   proxy: "https://proxy",
 }));
 vi.mock("./riotApi", () => ({
+  getAccountByRiotId: (...a: unknown[]) => riot.account(...a),
   getRecentMatchIds: (...a: unknown[]) => riot.ids(...a),
   getRiotProxyUrl: () => riot.proxy,
 }));
@@ -21,7 +23,7 @@ vi.mock("./accountResolve", () => ({
   settingsOrDefault: async () => ({ apiKey: "", region: "euw1", riotIdName: "", riotIdTag: "" }),
 }));
 
-import { HISTORY_RETRY_MS, HISTORY_TRIES, RIOT_SOLO_GAMES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
+import { ENRICH_MS, HISTORY_RETRY_MS, HISTORY_TRIES, RIOT_SOLO_GAMES, RIOT_TEAM_MATCHES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
   beforeEach(() => {
@@ -109,6 +111,7 @@ describe("scoutTeam", () => {
     mockInvoke.mockReset();
     riot.ids.mockReset().mockResolvedValue([]);
     riot.load.mockReset().mockResolvedValue([]);
+    riot.account.mockReset().mockResolvedValue({ puuid: "riot-p" });
     opgg.fetch.mockReset().mockRejectedValue(new Error("off"));
     Object.defineProperty(globalThis, "__TAURI_INTERNALS__", {
       value: {},
@@ -216,6 +219,7 @@ describe("scoutTeam", () => {
     const paths: string[] = [];
     mockInvoke.mockImplementation(async (cmd: string, args?: { path?: string }) => {
       if (cmd === "lcu_summoner_by_id") return { summonerId: 1, gameName: "X", summonerLevel: 30, puuid: "p" };
+      if (args?.path?.startsWith("/lol-summoner/v2/summoners/puuid/")) return { gameName: "X", tagLine: "EUW" };
       if (!args?.path?.includes("match-history")) return null;
       paths.push(args.path);
       const beg = Number(/begIndex=(\d+)/.exec(args.path)![1]);
@@ -278,14 +282,17 @@ describe("scoutTeam", () => {
   // newest 21 games only; Riot's solo queue list fills in.
   it("fills in from Riot's solo queue list when the client gives under three champions", async () => {
     riot.ids.mockReset().mockResolvedValue(["EUW1_1", "EUW1_2", "EUW1_3", "EUW1_4"]);
+    // Riot's API takes its own PUUID, not the client's ("p"), so the Riot ID
+    // is resolved first (Codex review, 16/12).
     riot.load.mockReset().mockResolvedValue([
-      { matchId: "EUW1_2", durationSec: 1800, participants: [{ puuid: "p", championId: 8, win: true }] },
-      { matchId: "EUW1_3", durationSec: 1700, participants: [{ puuid: "p", championId: 9, win: false }] },
-      { matchId: "EUW1_4", durationSec: 200, participants: [{ puuid: "p", championId: 10, win: false }] }, // remake
+      { matchId: "EUW1_2", durationSec: 1800, participants: [{ puuid: "riot-p", championId: 8, win: true }] },
+      { matchId: "EUW1_3", durationSec: 1700, participants: [{ puuid: "riot-p", championId: 9, win: false }] },
+      { matchId: "EUW1_4", durationSec: 200, participants: [{ puuid: "riot-p", championId: 10, win: false }] }, // remake
     ]);
     historyMock(() => [{ gameId: 1, queueId: 420 }, { gameId: 50, queueId: 440 }]);
     const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
-    expect(riot.ids).toHaveBeenCalledWith(expect.anything(), "p", RIOT_SOLO_GAMES, 420);
+    expect(riot.account).toHaveBeenCalledWith(expect.anything(), "X", "EUW", true);
+    expect(riot.ids).toHaveBeenCalledWith(expect.anything(), "riot-p", RIOT_SOLO_GAMES, 420);
     // Game 1 came from the client: not asked to Riot again.
     expect(riot.load.mock.calls[0][1]).toEqual(["EUW1_2", "EUW1_3", "EUW1_4"]);
     expect(p?.soloRecent).toBe(3);
@@ -302,6 +309,72 @@ describe("scoutTeam", () => {
     const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
     expect(p?.soloChamps).toHaveLength(3);
     expect(riot.ids).not.toHaveBeenCalled();
+  });
+
+  it("downloads at most RIOT_TEAM_MATCHES games per team", async () => {
+    riot.ids.mockReset().mockResolvedValue(Array.from({ length: 40 }, (_, i) => `EUW1_${100 + i}`));
+    historyMock(() => [{ gameId: 1, queueId: 420 }]);
+    await scoutTeam([
+      { cellId: 0, championId: 1, puuid: "p" },
+      { cellId: 1, championId: 1, puuid: "q" },
+    ]);
+    const loaded = riot.load.mock.calls.reduce((n, c) => n + (c[1] as string[]).length, 0);
+    expect(loaded).toBe(RIOT_TEAM_MATCHES);
+    // Four at a time, so the deadline can stop it between groups.
+    expect(riot.load.mock.calls.every((c) => (c[1] as string[]).length <= 4)).toBe(true);
+  });
+
+  it("no Riot ID from the client -> Riot not asked", async () => {
+    mockInvoke.mockImplementation(async (_cmd: string, args?: { path?: string }) => {
+      if (!args?.path?.includes("match-history")) return null;
+      return { games: { games: [{ gameId: 1, queueId: 420, gameDuration: 1800, participants: [{ championId: 7, stats: { win: true } }] }] } };
+    });
+    const [p] = await scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+    expect(p?.soloRecent).toBe(1);
+    expect(riot.account).not.toHaveBeenCalled();
+    expect(riot.ids).not.toHaveBeenCalled();
+  });
+
+  it("a stuck op.gg / Riot never holds the client's data back", async () => {
+    vi.useFakeTimers();
+    try {
+      historyMock(() => [{ gameId: 1, queueId: 420 }]);
+      const profile = { soloGames: 90, rankedGames: 100, champions: [{ championId: 99, name: "Lux", play: 50, win: 30 }] };
+      opgg.fetch.mockImplementation(() => new Promise((r) => setTimeout(() => r(profile), ENRICH_MS + 1000)));
+      let done = false;
+      const out = scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]).then((r) => ((done = true), r));
+      await vi.advanceTimersByTimeAsync(ENRICH_MS - 100);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      const [p] = await out;
+      expect(p?.soloChamps?.[0].championId).toBe(7);
+      // A late op.gg answer changes nothing already on screen, and Riot is
+      // not asked afterwards (Codex review 16/12).
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(opgg.fetch).toHaveBeenCalled();
+      expect(p?.soloSeason).toBeUndefined();
+      expect(p?.soloChamps?.[0].championId).toBe(7);
+      expect(riot.account).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a slow Riot stops asking once the scout is on screen", async () => {
+    vi.useFakeTimers();
+    try {
+      historyMock(() => [{ gameId: 1, queueId: 420 }]);
+      riot.account.mockImplementation(() => new Promise((r) => setTimeout(() => r({ puuid: "riot-p" }), ENRICH_MS + 1000)));
+      const out = scoutTeam([{ cellId: 0, championId: 1, puuid: "p" }]);
+      await vi.advanceTimersByTimeAsync(ENRICH_MS + 100);
+      const [p] = await out;
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(riot.account).toHaveBeenCalled();
+      expect(riot.ids).not.toHaveBeenCalled();
+      expect(p?.soloRecent).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the client's games when Riot fails", async () => {

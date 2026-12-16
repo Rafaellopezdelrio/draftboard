@@ -103,6 +103,14 @@ function renderTab(over: Partial<Parameters<typeof SelectionTab>[0]> = {}) {
 }
 
 describe("SelectionTab", () => {
+  // Codex review 16/12: the client's history failed but op.gg had the season.
+  it("shows the season row even when the client's history failed", () => {
+    const seasonOnly = player(5, "Kaito", { soloSeason: 240, soloChamps: [{ championId: 122, games: 90, wins: 50 }] });
+    renderTab({ scout: { ...scout, theirTeam: [seasonOnly] } });
+    const row = screen.getAllByTestId("sel-player")[2];
+    expect(within(row).getByTestId("sel-soloq")).toHaveTextContent("SoloQ temporada:");
+  });
+
   it("shows the draft win chance", () => {
     renderTab();
     expect(screen.getByTestId("sel-winrate")).toHaveTextContent("Probabilidad del draft 56 %");

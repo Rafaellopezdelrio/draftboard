@@ -45,6 +45,8 @@ export function useLcuSync() {
   // Track the latest champ-select session so consumers (LobbyScoutPanel,
   // etc.) can react to roster changes. Cleared when we leave the lobby.
   const [session, setSession] = useState<LcuChampSelectSession | null>(null);
+  // Your own client PUUID, as React state so screens update when it arrives.
+  const [myPuuid, setMyPuuid] = useState<string | null>(localPlayerPuuid);
 
   useEffect(() => {
     // Apply only when the payload actually changed (see lastAppliedRaw).
@@ -59,17 +61,26 @@ export function useLcuSync() {
 
     // Resolve the local player's PUUID — the stable identity applySession
     // uses to match the roster instead of the flaky localPlayerCellId.
+    // Each disconnect / unmount bumps the generation: an answer that was
+    // still on its way belongs to the old account and is dropped.
+    let puuidGen = 0;
     const refreshLocalPuuid = () => {
+      const gen = ++puuidGen;
       void getCurrentSummoner().then((me) => {
-        if (me?.puuid) localPlayerPuuid = me.puuid;
+        if (gen === puuidGen && me?.puuid) {
+          localPlayerPuuid = me.puuid;
+          setMyPuuid(me.puuid);
+        }
       });
     };
     // Seed once for the cold-start case where we mount already connected
     // (the connect transition below may not replay on subscribe).
     if (!localPlayerPuuid) refreshLocalPuuid();
 
+    let cancelled = false;
     let prevConnected = false;
     const unsubStatus = subscribeStatus((st) => {
+      if (cancelled) return;
       setStatus(st);
       // Account-switch safety: the cached PUUID belongs to the logged-in
       // summoner. If the LCU disconnects and reconnects as a DIFFERENT Riot
@@ -78,7 +89,11 @@ export function useLcuSync() {
       // disconnect, re-resolve on the next connect so identity always tracks
       // the current account.
       if (st.connected && !prevConnected) refreshLocalPuuid();
-      else if (!st.connected) localPlayerPuuid = null;
+      else if (!st.connected) {
+        puuidGen++;
+        localPlayerPuuid = null;
+        setMyPuuid(null);
+      }
       prevConnected = st.connected;
     });
     const unsubData = subscribeChampSelect((s) => {
@@ -96,7 +111,6 @@ export function useLcuSync() {
     // Backstop poll — re-reads the session every few seconds and applies it
     // only when it differs from what's already on the board. Cheap: a 404
     // (not in champ select) returns null fast and is a no-op.
-    let cancelled = false;
     const pollId = setInterval(async () => {
       if (cancelled) return;
       const s = await fetchCurrentChampSelect();
@@ -112,6 +126,7 @@ export function useLcuSync() {
 
     return () => {
       cancelled = true;
+      puuidGen++;
       clearInterval(pollId);
       unsubStatus.then((fn) => fn());
       unsubData.then((fn) => fn());
@@ -124,7 +139,7 @@ export function useLcuSync() {
     };
   }, []);
 
-  return { status, session };
+  return { status, session, myPuuid };
 }
 
 let lastLockedChamp: string | null = null;

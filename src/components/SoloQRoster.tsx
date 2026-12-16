@@ -12,7 +12,7 @@ export function SoloQRoster({ db, scout }: { db: ChampionDb; scout: LobbyScout }
     { label: t("draft.yourTeam"), color: "text-blue-300", players: scout.myTeam },
     { label: t("draft.enemies"), color: "text-red-300", players: scout.theirTeam },
   ]
-    .map((team) => ({ ...team, players: team.players.filter((p): p is ScoutedPlayer => p?.soloRecent !== undefined) }))
+    .map((team) => ({ ...team, players: team.players.filter((p): p is ScoutedPlayer => p?.soloRecent !== undefined || p?.soloSeason !== undefined) }))
     .filter((team) => team.players.length > 0);
   if (teams.length === 0) return null;
   return (

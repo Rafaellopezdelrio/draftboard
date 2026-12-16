@@ -207,7 +207,10 @@ export async function getRecentMatchIds(
 export async function getAccountByRiotId(
   cfg: RiotConfig,
   gameName: string,
-  tagLine: string
+  tagLine: string,
+  /** The name comes from the client, spelled right: no lookalike retries
+   * (one could land on someone else's account). */
+  exact = false
 ): Promise<AccountDto> {
   const cluster = REGION_TO_CLUSTER[cfg.region];
   const byName = (name: string) =>
@@ -221,7 +224,7 @@ export async function getAccountByRiotId(
     // "Fancy" names mix alphabets (ÐΛΣRΣN ends in a Latin N): typed by eye,
     // a lookalike letter gives a 404. Retry the spellings that look the same.
     // eslint-disable-next-line no-control-regex
-    if (!(e instanceof RiotNotFoundError) || !/[^ -]/.test(gameName)) throw e;
+    if (exact || !(e instanceof RiotNotFoundError) || !/[^ -]/.test(gameName)) throw e;
     for (const variant of riotIdLookalikes(gameName)) {
       try {
         return await byName(variant);

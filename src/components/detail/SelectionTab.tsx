@@ -188,12 +188,12 @@ function PlayerLine({
           </span>
         ))}
       </div>
-      {scouted?.soloRecent !== undefined && (
+      {(scouted?.soloRecent !== undefined || scouted?.soloSeason !== undefined) && (
         <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 mt-0.5 pl-9 text-xs" data-testid="sel-soloq">
           <span className="text-white/45">
             {scouted.soloSeason !== undefined
               ? t("sel.soloqSeason")
-              : scouted.soloRecent > 0
+              : (scouted.soloRecent ?? 0) > 0
                 ? t("sel.soloqRecent", { n: scouted.soloRecent })
                 : t("sel.soloq")}
           </span>

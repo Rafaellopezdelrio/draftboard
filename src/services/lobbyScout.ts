@@ -10,7 +10,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { settingsOrDefault } from "./accountResolve";
 import { loadMatches } from "./matchCache";
-import { getRecentMatchIds, getRiotProxyUrl, type RiotConfig } from "./riotApi";
+import { getAccountByRiotId, getRecentMatchIds, getRiotProxyUrl, type RiotConfig } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";
 import { OPGG_REGION } from "./livePlayerHistory";
 
@@ -150,8 +150,18 @@ export async function scoutTeam(
       if (p?.puuid) histories.set(p, await addSoloChamps(p));
     })
   );
-  await addSeasonMains([...histories.keys()]);
-  await addRiotSolo(histories);
+  // op.gg and Riot fill-ins are extras: a busy key (429 + Retry-After) must
+  // not hold the client's data back, so the scout waits ENRICH_MS at most.
+  // Past the deadline the players are on screen: nothing more is asked or
+  // changed (a late answer would change them without a re-render).
+  const late = { now: false };
+  const enrich = (async () => {
+    const riotIds = await riotIdsOf([...histories.keys()]);
+    await addSeasonMains(riotIds, late);
+    await addRiotSolo(histories, riotIds, late);
+  })();
+  await Promise.race([enrich, new Promise((r) => setTimeout(r, ENRICH_MS))]);
+  late.now = true;
   if (valid.length > 0) {
     // One line per team so a champ select with no mains can be diagnosed
     // from the log (players found / histories read / solo games each).
@@ -277,10 +287,35 @@ export function soloChampsOf(games: LcuHistoryGame[]): { recent: number; champs:
  * 5s have one or two solo games there. Riot's solo queue list fills in, a
  * few games per player: the key is shared by every user (100 / 2 min). */
 export const RIOT_SOLO_GAMES = 10;
+/** Riot games downloaded per team scout at most: both teams at once stay
+ * well under the shared key's 100 calls / 2 min (plus 2 calls a player). */
+export const RIOT_TEAM_MATCHES = 25;
+/** Longest the scout waits for the op.gg / Riot extras. */
+export const ENRICH_MS = 12_000;
 
 /** op.gg's season champions count every ranked queue together, so they
  * stand for solo queue only when nearly all ranked games are solo. */
 export const SEASON_SOLO_SHARE = 0.8;
+
+type RiotIds = Map<ScoutedPlayer, { name: string; tag: string }>;
+
+/** Riot ID (name + tag) of each player, from the client by PUUID. */
+async function riotIdsOf(players: ScoutedPlayer[]): Promise<RiotIds> {
+  const out: RiotIds = new Map();
+  await Promise.all(
+    players.map(async (p) => {
+      try {
+        const id = await invoke<{ gameName?: string; tagLine?: string }>("lcu_get_json", {
+          path: `/lol-summoner/v2/summoners/puuid/${p.puuid}`,
+        });
+        if (id?.gameName && id.tagLine) out.set(p, { name: id.gameName, tag: id.tagLine });
+      } catch {
+        // No Riot ID: no op.gg / Riot extras for this player.
+      }
+    })
+  );
+  return out;
+}
 
 interface OpggSummoner {
   soloGames: number;
@@ -290,28 +325,24 @@ interface OpggSummoner {
 
 /** Most played champions this season (op.gg via our worker) for players
  * whose ranked games are mostly solo queue (Rafael, 13/12: most played, not
- * recent). The Riot ID tag comes from the client by PUUID. */
-async function addSeasonMains(players: ScoutedPlayer[]): Promise<void> {
+ * recent). */
+async function addSeasonMains(riotIds: RiotIds, late: { now: boolean }): Promise<void> {
   const proxy = getRiotProxyUrl();
-  if (!proxy || players.length === 0) return;
+  if (!proxy || riotIds.size === 0 || late.now) return;
   let region: string | undefined;
   try {
     region = OPGG_REGION[(await settingsOrDefault()).region];
   } catch {
     return;
   }
-  if (!region) return;
+  if (!region || late.now) return;
   await Promise.all(
-    players.map(async (p) => {
+    [...riotIds].map(async ([p, id]) => {
       try {
-        const id = await invoke<{ gameName?: string; tagLine?: string }>("lcu_get_json", {
-          path: `/lol-summoner/v2/summoners/puuid/${p.puuid}`,
-        });
-        if (!id?.gameName || !id.tagLine) return;
-        const q = new URLSearchParams({ name: id.gameName, tag: id.tagLine, region: region! });
+        const q = new URLSearchParams({ name: id.name, tag: id.tag, region: region! });
         const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`);
         const champs = (s.champions ?? []).slice(0, SOLO_CHAMPS_SHOWN);
-        if (!(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
+        if (late.now || !(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
         p.soloSeason = s.soloGames;
         p.soloChamps = champs.map((c) => ({ championId: c.championId, games: c.play, wins: c.win }));
       } catch (e) {
@@ -321,9 +352,19 @@ async function addSeasonMains(players: ScoutedPlayer[]): Promise<void> {
   );
 }
 
-async function addRiotSolo(histories: Map<ScoutedPlayer, LcuHistoryGame[]>): Promise<void> {
+/** The client's PUUID is not the one Riot's API takes (it wants the PUUID
+ * encrypted for our key), so each player's is looked up by Riot ID first. */
+async function addRiotSolo(
+  histories: Map<ScoutedPlayer, LcuHistoryGame[]>,
+  riotIds: RiotIds,
+  late: { now: boolean }
+): Promise<void> {
   const short = [...histories].filter(
-    ([p]) => p.soloSeason === undefined && p.soloRecent !== undefined && (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN
+    ([p]) =>
+      riotIds.has(p) &&
+      p.soloSeason === undefined &&
+      p.soloRecent !== undefined &&
+      (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN
   );
   if (short.length === 0) return;
   let cfg: RiotConfig;
@@ -334,16 +375,28 @@ async function addRiotSolo(histories: Map<ScoutedPlayer, LcuHistoryGame[]>): Pro
   }
   if (!cfg.apiKey && !getRiotProxyUrl()) return;
   // One player at a time, so a full lobby never bursts the shared key.
+  let budget = RIOT_TEAM_MATCHES;
   for (const [p, history] of short) {
+    if (budget <= 0 || late.now) break;
     try {
-      const ids = await getRecentMatchIds(cfg, p.puuid!, RIOT_SOLO_GAMES, SOLO_QUEUE);
+      const { name, tag } = riotIds.get(p)!;
+      const { puuid } = await getAccountByRiotId(cfg, name, tag, true);
+      if (late.now) break;
+      const ids = await getRecentMatchIds(cfg, puuid, RIOT_SOLO_GAMES, SOLO_QUEUE);
+      if (late.now) break;
       const known = new Map(soloGamesOf(history).map((g) => [g.gameId, g]));
       const idNum = (id: string) => Number(id.slice(id.lastIndexOf("_") + 1));
-      const missing = ids.filter((id) => !known.has(idNum(id)));
-      const fetched = await loadMatches(cfg, missing, 4, false);
+      const missing = ids.filter((id) => !known.has(idNum(id))).slice(0, budget);
+      budget -= missing.length;
+      // Four at a time, stopping at the deadline (no calls nobody will see).
+      const fetched = [];
+      for (let i = 0; i < missing.length && !late.now; i += 4) {
+        fetched.push(...(await loadMatches(cfg, missing.slice(i, i + 4), 4, false)));
+      }
+      if (late.now) break;
       const games = new Map(known);
       for (const m of fetched) {
-        const me = m.participants.find((x) => x.puuid === p.puuid);
+        const me = m.participants.find((x) => x.puuid === puuid);
         if (!me || m.durationSec < REMAKE_SEC) continue;
         games.set(idNum(m.matchId), { gameId: idNum(m.matchId), championId: me.championId, win: me.win });
       }

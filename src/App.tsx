@@ -230,10 +230,10 @@ function App() {
       reset: s.reset,
     }))
   );
-  const { status: lcuStatus, session: lcuSession } = useLcuSync();
+  const { status: lcuStatus, session: lcuSession, myPuuid } = useLcuSync();
   const myCellId = useDraftStore((s) => s.myCellId);
   // Both teams' players (rank, solo queue mains), shared with the lobby board.
-  const lobbyScout = useLobbyScout(lcuSession, myCellId ?? lcuSession?.localPlayerCellId);
+  const lobbyScout = useLobbyScout(lcuSession, myPuuid);
   const prefs = usePrefsStore((s) => s.prefs);
   const loadPrefs = usePrefsStore((s) => s.load);
   const prefsLoaded = usePrefsStore((s) => s.loaded);
