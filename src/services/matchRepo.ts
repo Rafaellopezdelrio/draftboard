@@ -1,4 +1,5 @@
 import { getDb, isTauri } from "../db/client";
+import { forgetMatches, riotMatchId } from "./matchCache";
 import { choosePosition } from "./positionFix";
 import type { MatchSummary } from "./riotApi";
 import { loadSettings } from "./settingsRepo";
@@ -30,8 +31,12 @@ export async function claimUnownedMatches(account: string): Promise<void> {
 export async function clearAllMatches(): Promise<void> {
   if (!isTauri()) return;
   const db = await getDb();
-  const params: unknown[] = [];
-  await db.execute("DELETE FROM matches WHERE 1=1" + (await accountFilter(params)), params);
+  const cfg = await loadSettings();
+  const params = cfg?.puuid ? [cfg.puuid] : [];
+  const where = params.length ? " WHERE account = $1" : " WHERE account IS NULL";
+  const rows = await db.select<{ match_id: string }[]>("SELECT match_id FROM matches" + where, params);
+  await db.execute("DELETE FROM matches" + where, params);
+  forgetMatches(rows.map(({ match_id }) => cfg?.region ? riotMatchId(cfg, match_id) : match_id));
 }
 
 export async function existingMatchIds(): Promise<Set<string>> {

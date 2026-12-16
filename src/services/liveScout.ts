@@ -21,8 +21,8 @@ export interface LiveRank {
 }
 
 export interface LivePlayerInfo {
-  /** null = unranked in Solo/Duo (or the league read failed). */
-  rank: LiveRank | null;
+  /** null = unranked in Solo/Duo, undefined = league lookup failed. */
+  rank: LiveRank | null | undefined;
   /** Mastery on the champion played now; null = not among their top 50. */
   mastery: ChampionMasteryDto | null;
   /** Their three highest-mastery champions. */
@@ -52,7 +52,7 @@ export function scoutLivePlayer(
     if (!entries && !masteries) return null;
     const solo = entries?.find((e) => e.queueType === "RANKED_SOLO_5x5");
     return {
-      rank: solo
+      rank: entries === null ? undefined : solo
         ? {
             tier: solo.tier,
             division: solo.rank,
@@ -70,7 +70,7 @@ export function scoutLivePlayer(
   });
   // A failed read is tried again on the next refresh.
   info.then((r) => {
-    if (r === null) cache.delete(key);
+    if (r?.rank === undefined && cache.get(key)?.info === info) cache.delete(key);
   });
   cache.set(key, { at: Date.now(), info });
   return info;

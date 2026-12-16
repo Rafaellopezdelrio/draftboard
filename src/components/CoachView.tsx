@@ -9,6 +9,7 @@ import { computeGpi, type GpiScore } from "../engine/gpiEngine";
 import { deriveTopInsight } from "../engine/topInsight";
 import { getRiotProxyUrl, type MatchFull, type MatchTimeline } from "../services/riotApi";
 import { ranksOf } from "../services/playerRanks";
+import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { loadMatchInsights } from "../services/matchInsights";
 import { loadSettings } from "../services/settingsRepo";
@@ -61,6 +62,7 @@ export function CoachView({ db, onClose }: Props) {
   const [ranks, setRanks] = useState<Map<string, HeroRank>>(() => new Map());
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const matchVersion = useRef(0);
   const [matchOptions, setMatchOptions] = useState<
     Array<{
       id: string;
@@ -70,8 +72,8 @@ export function CoachView({ db, onClose }: Props) {
       win: boolean;
       queueId: number;
       durationSec: number;
-    }>
-  >([]);
+    }> | null
+  >(null);
   // showGpi pref kept readable for telemetry/future use but no longer
   // gates the radar render — GPI is the killer visual in CoachView and
   // we don't hide it. Kept as a no-op assignment so the pref still
@@ -94,7 +96,11 @@ export function CoachView({ db, onClose }: Props) {
   const [aiErr, setAiErr] = useState<string | null>(null);
 
   useEffect(() => {
-    recentMatches(20).then((rows) => {
+    let request = 0;
+    async function refresh() {
+      const current = ++request;
+      const rows = await recentMatches(20);
+      if (current !== request) return;
       setRows(rows);
       setMatchOptions(
         rows.map((r) => {
@@ -111,22 +117,33 @@ export function CoachView({ db, onClose }: Props) {
         })
       );
       const first = rows.find((r) => !isRemake(r)) ?? rows[0];
-      if (first) setMatchId(first.matchId);
-    });
+      setMatchId((id) => rows.some((r) => r.matchId === id) ? id : first?.matchId ?? null);
+    }
+    void refresh();
+    window.addEventListener(MATCHES_SYNCED_EVENT, refresh);
+    return () => {
+      request++;
+      window.removeEventListener(MATCHES_SYNCED_EVENT, refresh);
+    };
   }, [db]);
 
   useEffect(() => {
-    if (!matchId) return;
-    setLoading(true);
+    const version = ++matchVersion.current;
+    setLoading(!!matchId);
+    setMatchFull(null);
     setErr(null);
+    setAiOpen(false);
+    setAiLoading(false);
     setAiResponse("");
     setAiErr(null);
+    if (!matchId) return;
     (async () => {
       try {
         const [{ full, timeline, insights, puuid }, rank] = await Promise.all([
           loadMatchInsights(matchId, db),
           lcuRank().catch(() => null),
         ]);
+        if (matchVersion.current !== version) return;
         setMatchFull(full);
         setMatchTimeline(timeline);
         setMyPuuid(puuid);
@@ -140,11 +157,12 @@ export function CoachView({ db, onClose }: Props) {
             : null
         );
       } catch (e) {
-        setErr(String(e));
+        if (matchVersion.current === version) setErr(String(e));
       } finally {
-        setLoading(false);
+        if (matchVersion.current === version) setLoading(false);
       }
     })();
+    return () => { matchVersion.current = version + 1; };
   }, [matchId, db]);
 
   // Players who were on my team in two or more of these games, read only
@@ -197,8 +215,9 @@ export function CoachView({ db, onClose }: Props) {
 
   async function runAi() {
     if (!matchFull || !matchTimeline) return;
+    const version = matchVersion.current;
     const cfg = await loadSettings();
-    if (!cfg?.puuid) return;
+    if (matchVersion.current !== version || !cfg?.puuid) return;
     const me = matchFull.participants.find((p) => p.puuid === cfg.puuid);
     if (!me) return;
     const opp = matchFull.participants.find(
@@ -218,6 +237,7 @@ export function CoachView({ db, onClose }: Props) {
         championNamesById.set(Number(c.key), c.name);
       }
       const rank = await lcuRank();
+      if (matchVersion.current !== version) return;
       const text = await aiCoachAnalysis({
         provider: aiProvider,
         apiKey: aiKey,
@@ -234,11 +254,11 @@ export function CoachView({ db, onClose }: Props) {
           : null,
         language: aiLang,
       });
-      setAiResponse(text);
+      if (matchVersion.current === version) setAiResponse(text);
     } catch (e) {
-      setAiErr(String(e));
+      if (matchVersion.current === version) setAiErr(String(e));
     } finally {
-      setAiLoading(false);
+      if (matchVersion.current === version) setAiLoading(false);
     }
   }
 
@@ -262,7 +282,8 @@ export function CoachView({ db, onClose }: Props) {
       >
         <h2 id={COACH_TITLE_ID} className="text-[20px] font-semibold text-white">Coach</h2>
         <div className="flex gap-1.5 overflow-x-auto pb-1 shrink-0">
-          {matchOptions.map((m) => {
+          {matchOptions?.length === 0 && <p role="status" className="text-sm text-white/70">{t("coach.noMatches")}</p>}
+          {matchOptions?.map((m) => {
             const selected = m.id === matchId;
             const result = resultOf(m);
             return (

@@ -14,6 +14,11 @@ vi.mock("../db/client", () => ({
   getDb: () => getDbMock(),
 }));
 
+vi.mock("./matchCache", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./matchCache")>(),
+  forgetMatches: vi.fn(),
+}));
+import { forgetMatches } from "./matchCache";
 import {
   clearAllMatches,
   existingMatchIds,
@@ -70,8 +75,12 @@ describe("matchRepo outside Tauri", () => {
 
 describe("clearAllMatches / existingMatchIds", () => {
   it("clearAllMatches deletes only the current account's games", async () => {
+    loadSettingsMock.mockResolvedValue({ puuid: "acc-1", region: "euw1" });
+    selectMock.mockResolvedValue([{ match_id: "LCU_7" }, { match_id: "EUW1_9" }]);
     await clearAllMatches();
-    expect(executeMock).toHaveBeenCalledWith("DELETE FROM matches WHERE 1=1 AND account = $1", ["acc-1"]);
+    expect(selectMock).toHaveBeenCalledWith("SELECT match_id FROM matches WHERE account = $1", ["acc-1"]);
+    expect(executeMock).toHaveBeenCalledWith("DELETE FROM matches WHERE account = $1", ["acc-1"]);
+    expect(forgetMatches).toHaveBeenCalledWith(["EUW1_7", "EUW1_9"]);
   });
 
   it("existingMatchIds collapses rows into a Set (dedupe-ready for sync)", async () => {

@@ -38,6 +38,15 @@ describe("scoutLivePlayer", () => {
     expect(getTopMasteries).toHaveBeenCalledWith(CFG, "p1", 50);
   });
 
+  it("distinguishes an unavailable rank from a confirmed unranked player", async () => {
+    vi.mocked(getTopMasteries).mockResolvedValue([m(64, 20_000)]);
+    vi.mocked(getLeagueEntriesByPuuid).mockRejectedValueOnce(new Error("429")).mockResolvedValue([]);
+    const partial = await scoutLivePlayer(CFG, "p1", 64);
+    expect(partial?.mastery?.championId).toBe(64);
+    expect(partial?.rank).toBeUndefined();
+    expect((await scoutLivePlayer(CFG, "p1", 64))?.rank).toBeNull();
+  });
+
   it("both reads failing gives null and is retried next time", async () => {
     vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("429"));
     vi.mocked(getTopMasteries).mockRejectedValue(new Error("429"));

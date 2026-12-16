@@ -38,6 +38,7 @@ vi.mock("../services/opggBuilds", async (importActual) => {
   };
 });
 
+import { TERMS_VERSION } from "../config";
 import { useAutoActions } from "./autoActions";
 import { useDraftStore } from "./draftStore";
 import { usePrefsStore } from "./prefsStore";
@@ -63,7 +64,9 @@ describe("auto spells + item set — lolvvv first", () => {
       useDraftStore.getState().setMyRole("BOTTOM");
     });
     usePrefsStore.setState({
-      prefs: { ...usePrefsStore.getState().prefs, safeMode: false, autoApplyOnHover: false, autoApplyRunes: false, autoApplySpells: true, autoApplyItemSet: true },
+      loaded: true,
+      prefs: { ...usePrefsStore.getState().prefs, termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION,
+        safeMode: false, autoApplyOnHover: false, autoApplyRunes: false, autoApplySpells: true, autoApplyItemSet: true },
     });
   });
 

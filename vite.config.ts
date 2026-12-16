@@ -37,6 +37,8 @@ export default defineConfig(async ({ mode }) => ({
         // Each group is loaded once on first reference, then cached by
         // Tauri's webview HTTP layer for subsequent panel opens.
         manualChunks: {
+          // Keep the React runtime cacheable across app updates.
+          react: ["react", "react-dom", "react-dom/client"],
           // Error tracking — heavyweight, loaded at boot via Sentry.init
           // but rarely referenced after. Keep together so the main
           // chunk doesn't carry the symbolicator + integrations.

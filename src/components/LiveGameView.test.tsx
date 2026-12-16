@@ -235,6 +235,16 @@ describe("LiveGameView — players", () => {
     masteryKnown: true,
   };
 
+  it("only labels a confirmed empty rank as unranked", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+    vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);
+    vi.mocked(scoutLivePlayer).mockImplementation(async (_cfg, puuid) => ({
+      ...INFO, rank: puuid === "aaaaaaaa-blue-1" ? null : undefined,
+    }));
+    await renderView();
+    expect(await screen.findAllByText("Sin clasificar")).toHaveLength(1);
+  });
+
   it("shows rank, win rate, mastery and tags per player; the card opens on click", async () => {
     vi.mocked(loadSettings).mockResolvedValue({ ...CFG, puuid: "aaaaaaaa-blue-1" } as never);
     vi.mocked(getCurrentGameByPuuid).mockResolvedValue(GAME);

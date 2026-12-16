@@ -35,6 +35,19 @@ function store(m: MatchFull): void {
   }
 }
 
+/** Remove only the deleted account's games, including any pending writes. */
+export function forgetMatches(ids: string[]): void {
+  const removed = new Set(ids);
+  for (const id of removed) {
+    memo.delete(id);
+    inFlight.delete(id);
+    globalThis.localStorage?.removeItem(key(id));
+  }
+  const remaining = readIndex().filter((id) => !removed.has(id));
+  if (remaining.length) localStorage.setItem(INDEX, JSON.stringify(remaining));
+  else globalThis.localStorage?.removeItem(INDEX);
+}
+
 /** The stored copy, if any (no network). */
 export function cachedMatch(cfg: Pick<RiotConfig, "region">, matchId: string): MatchFull | null {
   const id = riotMatchId(cfg, matchId);
@@ -63,11 +76,14 @@ export async function getMatchFullCached(cfg: RiotConfig, matchId: string, keep 
   if (pending) return pending;
   const p = getMatchFull(cfg, id)
     .then((m) => {
+      if (inFlight.get(id) !== p) return m;
       memo.set(id, m);
       if (keep) store(m);
       return m;
     })
-    .finally(() => inFlight.delete(id));
+    .finally(() => {
+      if (inFlight.get(id) === p) inFlight.delete(id);
+    });
   inFlight.set(id, p);
   return p;
 }

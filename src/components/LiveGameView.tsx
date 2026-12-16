@@ -345,7 +345,7 @@ function RankCell({ info }: { info: LivePlayerInfo | null | undefined }) {
   const { t } = useTranslation();
   if (info === undefined) return <span className="text-[12px] text-white/30">…</span>;
   const r = info?.rank;
-  if (!r) return <span className="text-[12px] text-white/45">{info ? t("liveView.unranked") : "—"}</span>;
+  if (!r) return <span className="text-[12px] text-white/45">{r === null ? t("liveView.unranked") : "—"}</span>;
   const tier = r.tier.toUpperCase();
   const emblem = rankEmblemUrl(tier);
   return (
@@ -569,7 +569,7 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
                   {t("simpleHome.lp", { lp: r.lp })} · {t("liveView.recentRecord", { wins: r.wins, losses: r.losses })}
                 </span>
               ) : (
-                <span>{info ? t("liveView.unranked") : t("liveView.noData")}</span>
+                <span>{r === null ? t("liveView.unranked") : t("liveView.noData")}</span>
               )}
             </p>
           </div>

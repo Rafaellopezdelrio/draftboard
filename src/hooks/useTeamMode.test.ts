@@ -60,6 +60,23 @@ describe("useTeamMode", () => {
     expect(trackMock).toHaveBeenCalledWith("team-mode");
   });
 
+  it("retries missing players once without reloading successful profiles", async () => {
+    vi.useFakeTimers();
+    try {
+      invokeMock.mockResolvedValue(lobby(5));
+      masteriesMock.mockRejectedValueOnce(new Error("429"));
+      const { result } = renderHook(() => useTeamMode("Lobby", db));
+      await act(async () => {});
+      expect(result.current.pools).toHaveLength(4);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(result.current.pools).toHaveLength(5);
+      expect(masteriesMock).toHaveBeenCalledTimes(6);
+      expect(masteriesMock).toHaveBeenLastCalledWith("p1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("solo, duo or a trio: no team mode and no Riot calls", async () => {
     invokeMock.mockResolvedValue(lobby(2));
     const { result } = renderHook(() => useTeamMode("Lobby", db));

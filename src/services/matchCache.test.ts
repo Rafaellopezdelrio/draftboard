@@ -12,7 +12,7 @@ vi.stubGlobal("localStorage", {
 });
 
 import { getMatchFull, type MatchFull } from "./riotApi";
-import { __testOnly_resetMatchCache, cachedMatch, getMatchFullCached, loadMatches, riotMatchId } from "./matchCache";
+import { __testOnly_resetMatchCache, cachedMatch, forgetMatches, getMatchFullCached, loadMatches, riotMatchId } from "./matchCache";
 
 const cfg = { apiKey: "", region: "euw1" as const, riotIdName: "", riotIdTag: "" };
 const full = (matchId: string) => ({ matchId, durationSec: 1, endTsMs: 1, queueId: 420, participants: [], teams: [] }) as MatchFull;
@@ -37,6 +37,21 @@ describe("matchCache", () => {
     __testOnly_resetMatchCache(); // memory gone, storage kept
     expect(cachedMatch(cfg, "LCU_42")?.matchId).toBe("EUW1_42");
     expect(cachedMatch(cfg, "EUW1_7")).toBeNull();
+  });
+
+  it("forgets deleted games across restarts and ignores late writes", async () => {
+    vi.mocked(getMatchFull).mockImplementation(async (_cfg, id) => full(id));
+    await getMatchFullCached(cfg, "EUW1_1");
+    await getMatchFullCached(cfg, "EUW1_2");
+    const pending = getMatchFullCached(cfg, "EUW1_3");
+    forgetMatches(["EUW1_1", "EUW1_3"]);
+    await pending;
+    expect(cachedMatch(cfg, "EUW1_1")).toBeNull();
+    expect(cachedMatch(cfg, "EUW1_3")).toBeNull();
+    expect(store.get("draftboard:match-index")).toBe('["EUW1_2"]');
+    __testOnly_resetMatchCache();
+    expect(cachedMatch(cfg, "EUW1_1")).toBeNull();
+    expect(cachedMatch(cfg, "EUW1_2")?.matchId).toBe("EUW1_2");
   });
 
   it("keeps other players' games in memory only, not on this PC", async () => {

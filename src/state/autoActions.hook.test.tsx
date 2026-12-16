@@ -40,6 +40,7 @@ vi.mock("../services/spellCoherence", () => ({
   pickCoherentSpells: () => ({ ids: [4, 12], reason: "", overrode: false }),
 }));
 
+import { TERMS_VERSION } from "../config";
 import { useAutoActions } from "./autoActions";
 import { useDraftStore } from "./draftStore";
 import { usePrefsStore } from "./prefsStore";
@@ -54,6 +55,7 @@ const db = {
 
 function setPrefs(over: Record<string, unknown>) {
   usePrefsStore.setState({
+    loaded: true,
     prefs: { ...usePrefsStore.getState().prefs, ...over },
   });
 }
@@ -77,12 +79,25 @@ describe("useAutoActions — LCU write de-duplication (F4/F5)", () => {
       useDraftStore.getState().setMyRole("TOP");
     });
     setPrefs({
+      termsAcceptedAt: 1,
+      termsAcceptedVersion: TERMS_VERSION,
       safeMode: false,
       autoApplyOnHover: true,
       autoApplyRunes: true,
       autoApplySpells: false,
       autoApplyItemSet: false,
     });
+  });
+
+  it.each([null, TERMS_VERSION - 1])("blocks hover and lock before accepting current terms (%s)", async (version) => {
+    setPrefs({ termsAcceptedAt: version ? 1 : null, termsAcceptedVersion: version, autoApplySpells: true, autoApplyItemSet: true });
+    renderHook(() => useAutoActions({ db }));
+    act(() => useDraftStore.getState().setLocalSelection(0, "266", null));
+    lock("266");
+    await act(async () => {});
+    expect(applyRunes).not.toHaveBeenCalled();
+    expect(applySummonerSpells).not.toHaveBeenCalled();
+    expect(pushItemSet).not.toHaveBeenCalled();
   });
 
   it("hover then lock of the SAME champ applies runes ONCE, not twice (F4)", async () => {

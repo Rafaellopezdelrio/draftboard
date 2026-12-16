@@ -471,6 +471,7 @@
     "beatenBy": "Beaten by:"
   },
   "coach": {
+    "noMatches": "No matches yet. Open LoL to sync your match history.",
     "trinket": {
       "neverTitle": "You never swapped your trinket",
       "neverSupport": "You played {{min}} min of support on the Stealth Ward. Your support item placed wards from minute {{due}} (Runic Compass): from then on Oracle Lens is worth more, since it lets you clear theirs.",

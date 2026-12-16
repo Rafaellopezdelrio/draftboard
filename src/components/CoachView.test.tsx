@@ -196,6 +196,26 @@ describe("CoachView — match list + loading", () => {
     expect(getMatchFull).not.toHaveBeenCalled();
   });
 
+  it("loads the first game when an empty history syncs", async () => {
+    vi.mocked(recentMatches).mockResolvedValueOnce([]);
+    await renderView();
+    expect(screen.getByRole("status")).toHaveTextContent("Abre LoL para sincronizar");
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(screen.getByText(/SoloQ, 30:00/)).toBeInTheDocument();
+  });
+
+  it("ignores an older match that finishes after the selected one", async () => {
+    const first = deferred<MatchFull>();
+    vi.mocked(getMatchFull).mockReturnValueOnce(first.promise).mockResolvedValueOnce(
+      matchFull({ matchId: "EUW1_2", durationSec: 1500, queueId: 440 })
+    );
+    await renderView();
+    await act(async () => { fireEvent.click(screen.getByTitle("#9999 · Flex · 25min")); });
+    expect(screen.getByText(/Flex, 25:00/)).toBeInTheDocument();
+    await act(async () => { first.resolve(matchFull()); });
+    expect(screen.getByText(/Flex, 25:00/)).toBeInTheDocument();
+  });
+
   it("shows a busy skeleton while the match loads", async () => {
     const d = deferred<MatchFull>();
     vi.mocked(getMatchFull).mockReturnValue(d.promise);
@@ -499,6 +519,20 @@ describe("CoachView — AI Coach", () => {
       fireEvent.click(aiButton());
     });
     expect(aiCoachAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("discards a late AI answer after switching games", async () => {
+    setPrefs({ aiCoachEnabled: true });
+    const answer = deferred<string>();
+    vi.mocked(aiCoachAnalysis).mockReturnValueOnce(answer.promise);
+    await renderView();
+    await act(async () => { fireEvent.click(aiButton()); });
+    expect(aiCoachAnalysis).toHaveBeenCalledOnce();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await act(async () => { fireEvent.click(screen.getByTitle("#9999 · Flex · 25min")); });
+    await act(async () => { answer.resolve("old reply"); });
+    expect(screen.queryByRole("button", { name: "Ver análisis" })).toBeNull();
+    expect(aiButton()).toBeEnabled();
   });
 
   it("clears the previous AI reply when switching match", async () => {

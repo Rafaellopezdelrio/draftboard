@@ -471,6 +471,7 @@
     "beatenBy": "Le ganan:"
   },
   "coach": {
+    "noMatches": "Aún no hay partidas. Abre LoL para sincronizar tu historial.",
     "trinket": {
       "neverTitle": "No cambiaste el trinket",
       "neverSupport": "Jugaste {{min}} min de support con el Guardián invisible. Tu objeto de support pone wards desde el minuto {{due}} (Brújula rúnica): desde ahí la Lente del oráculo te sirve más, porque te deja quitarles las suyas.",

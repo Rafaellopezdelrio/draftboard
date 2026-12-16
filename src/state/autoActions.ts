@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { TERMS_VERSION } from "../config";
 import { usePrefsStore } from "./prefsStore";
 import { useDraftStore } from "./draftStore";
 import {
@@ -34,8 +35,10 @@ interface Args {
  * Listens to draft events from the LCU and triggers auto-actions
  * gated by user preferences.
  */
-export function useAutoActions({ db, inChampSelect = true }: Args) {
+export function useAutoActions({ db: championDb, inChampSelect = true }: Args) {
   const prefs = usePrefsStore((s) => s.prefs);
+  const loaded = usePrefsStore((s) => s.loaded);
+  const db = loaded && prefs.termsAcceptedAt && prefs.termsAcceptedVersion === TERMS_VERSION ? championDb : null;
   const myRole = useDraftStore((s) => s.myRole);
   const intent = useDraftStore((s) => s.myChampionIntent);
   const locked = useDraftStore((s) => s.myChampionLocked);

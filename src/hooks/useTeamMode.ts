@@ -43,11 +43,12 @@ interface Suggestion {
 
 const SUGGESTION_CACHE = new Map<string, Promise<Suggestion>>();
 
-async function fetchSuggestion(ids: number[], db: ChampionDb): Promise<Suggestion> {
+async function fetchSuggestion(ids: number[], db: ChampionDb, previous: PlayerPool[] = []): Promise<Suggestion> {
   const cfg = await settingsOrDefault();
   if (!cfg.apiKey && !getRiotProxyUrl()) return { style: null, pools: [] };
-  const pools: PlayerPool[] = [];
+  const pools = [...previous];
   for (const id of ids) {
+    if (previous.some((p) => p.summonerId === id)) continue;
     try {
       const sum = await getSummonerById(id);
       if (!sum?.puuid) continue;
@@ -110,17 +111,28 @@ export function useTeamMode(phase: string | null, db: ChampionDb | null): TeamMo
   useEffect(() => {
     if (!key || !party || !db) return;
     trackFeature("team-mode");
-    let p = SUGGESTION_CACHE.get(key);
-    if (!p) {
-      p = fetchSuggestion(party.summonerIds, db).catch(() => ({ style: null, pools: [] }));
-      SUGGESTION_CACHE.set(key, p);
-    }
+    const ids = party.summonerIds;
     let cancelled = false;
-    void p.then((res) => {
-      if (!cancelled) setSuggested({ key, ...res });
-    });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = (previous?: PlayerPool[]) => {
+      let p = SUGGESTION_CACHE.get(key);
+      if (!p) {
+        p = fetchSuggestion(ids, db, previous).catch(() => ({ style: null, pools: previous ?? [] }));
+        SUGGESTION_CACHE.set(key, p);
+      }
+      void p.then((res) => {
+        const incomplete = res.pools.length < ids.length;
+        if (incomplete && SUGGESTION_CACHE.get(key) === p) SUGGESTION_CACHE.delete(key);
+        if (cancelled) return;
+        setSuggested({ key, ...res });
+        // Retry only missing players once, without polling Riot for private profiles.
+        if (incomplete && !previous) retry = setTimeout(() => read(res.pools), POLL_MS);
+      });
+    };
+    read();
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
     // `party.summonerIds` is captured through `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps

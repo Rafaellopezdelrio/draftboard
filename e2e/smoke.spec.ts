@@ -4,7 +4,7 @@
 //   - The bundle loads, React mounts, header renders
 //   - The patch label uses the displayPatch helper (Riot year, not DDragon)
 //   - The role selector mutates draft state
-//   - Modals open from the header buttons
+//   - Tier List opens from the sidebar and closes with Escape
 //   - Lazy-loaded views fetch their chunk without crashing
 //
 // We don't touch LCU/Live Client APIs — those require a real LoL client
@@ -146,18 +146,17 @@ test.describe("Draftboard smoke", () => {
     await expect(select).toHaveValue("MIDDLE");
   });
 
-  test("header buttons open their respective modals", async ({ page }) => {
+  test("Tier List opens from the sidebar and closes with Escape", async ({ page }) => {
     await acceptTerms(page);
     await page.getByText(/(?:Patch|Parche)\s+\d+\.\d+/i).waitFor({ timeout: 30_000 });
     await dismissOnboarding(page);
 
-    // Tier List — in the simple view it lives in the Ajustes menu.
-    await page.getByRole("button", { name: /Ajustes/i }).click();
-    await page.getByText(/Mejores campeones|Tier List/i).click();
-    // Modal mount is lazy — wait for it.
-    await page.waitForTimeout(500);
-    // Close via Escape (every modal supports it).
+    const nav = page.getByRole("navigation", { name: "Draftboard" });
+    await nav.getByRole("button", { name: "Tier List" }).click();
+    const dialog = page.getByRole("dialog", { name: /^Tier List/i });
+    await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
   });
 
   test("command palette opens with Ctrl+K", async ({ page }) => {
