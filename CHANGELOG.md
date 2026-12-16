@@ -6,6 +6,26 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.25] — 2026-12-16
+
+### Fixed
+- Champ select solo queue row: the Riot fill-in resolves each player's Riot
+  ID to the Riot PUUID (the client PUUID is refused), exact names only,
+  25 matches at most in groups of 4, and stops at the 12 s deadline.
+- Retries no longer wipe what was shown: missing fields, a failed rank
+  lookup and a failed player lookup keep the earlier value; op.gg's season
+  beats recent games; a failed row is retried and keeps its own player.
+- Your own PUUID comes from live LCU state, so you are never treated as
+  hidden and a hidden teammate is never looked up.
+- Worker /opgg/summoner: a page without the stats block is a 502 (not
+  cached); rows without numbers are dropped.
+- (Codex) Champ select automation waits for accepted terms; team mode
+  retries missing profiles; unknown ranks told apart from unranked; stale
+  coach answers dropped; clearing history also clears cached games.
+
+### Changed
+- (Codex) Release builds run CI first; React runtime in its own chunk.
+
 ## [0.6.24] — 2026-12-13
 
 ### Added

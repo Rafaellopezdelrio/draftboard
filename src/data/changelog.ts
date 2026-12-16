@@ -18,6 +18,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.25",
+    date: "2026-12-16",
+    highlights: [
+      "🏆 SoloQ en la selección más fiable: a quien op.gg no da temporada se le completa con sus partidas de SoloQ de Riot, y un reintento ya no borra el rango ni los campeones que ya se veían",
+      "🙈 Tú nunca cuentas como jugador oculto, y nunca se busca a un compañero que el juego oculta",
+      "🎖️ En partida se distingue un rango desconocido de un jugador sin clasificar",
+      "👥 Modo equipo: los perfiles que faltan se vuelven a pedir",
+      "🤖 Las acciones automáticas de la selección esperan a que aceptes las condiciones, y el coach descarta respuestas viejas",
+      "🧹 Borrar el historial borra también las partidas guardadas",
+    ],
+    highlightsEn: [
+      "🏆 More reliable solo queue in champ select: players with no op.gg season get their Riot solo queue games filled in, and a retry no longer wipes the rank or champions already shown",
+      "🙈 You never count as a hidden player, and a teammate the game hides is never looked up",
+      "🎖️ In game, an unknown rank is told apart from an unranked player",
+      "👥 Team mode: missing profiles are asked for again",
+      "🤖 Champ select automation waits until you accept the terms, and the coach drops stale answers",
+      "🧹 Clearing your history also clears the saved games",
+    ],
+  },
+  {
     version: "0.6.24",
     date: "2026-12-13",
     highlights: [
