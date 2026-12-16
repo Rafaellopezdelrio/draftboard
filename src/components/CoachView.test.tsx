@@ -154,8 +154,9 @@ async function renderView(onClose = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Game details are kept between views; each test starts from Riot.
+  // Reset both cache layers. Some Node versions expose no Web Storage.
   __testOnly_resetMatchCache();
+  globalThis.localStorage?.clear();
   setPrefs();
   vi.mocked(recentMatches).mockResolvedValue(ROWS);
   vi.mocked(loadSettings).mockResolvedValue(CFG as never);
