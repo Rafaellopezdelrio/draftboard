@@ -160,6 +160,7 @@ export interface LcuChampSelectAction {
 }
 
 export interface LcuChampSelectSession {
+  gameId?: number;
   myTeam: LcuPlayer[];
   theirTeam: LcuPlayer[];
   bans: { myTeamBans: number[]; theirTeamBans: number[] };

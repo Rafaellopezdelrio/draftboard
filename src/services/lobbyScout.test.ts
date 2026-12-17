@@ -214,6 +214,34 @@ describe("scoutTeam", () => {
     expect(maxInFlight).toBeGreaterThan(1);
   });
 
+  it("publishes local rows while a teammate hangs and counts LCU time in the 12s budget", async () => {
+    vi.useFakeTimers();
+    try {
+      const progress = vi.fn();
+      mockInvoke.mockImplementation(async (_cmd, { path }) => {
+        if (path.includes("ranked-stats/slow")) {
+          await new Promise((resolve) => setTimeout(resolve, ENRICH_MS + 100));
+        }
+        return null;
+      });
+      const request = scoutTeam([
+        { cellId: 0, championId: 0, puuid: "fast" },
+        { cellId: 1, championId: 0, puuid: "slow" },
+      ], progress);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(progress).toHaveBeenCalledWith([expect.objectContaining({ soloRecent: 0 }), null]);
+      await vi.advanceTimersByTimeAsync(ENRICH_MS - 1);
+      const rows = await request;
+      expect(rows[1]).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(rows[1]).toBeNull();
+      expect(progress).toHaveBeenCalledTimes(1);
+      expect(mockInvoke.mock.calls.some(([, a]) => a.path.includes("/slow/matches"))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A 5s / Flex group: the newest pages hold no solo games (Rafael, 13/12).
   const historyMock = (pageOf: (beg: number) => Array<{ gameId: number; queueId: number }>) => {
     const paths: string[] = [];

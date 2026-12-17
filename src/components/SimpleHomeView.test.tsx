@@ -254,8 +254,9 @@ describe("SimpleHomeView", () => {
   it("known unranked player with ranked games: says so instead of a tier", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match()]);
     render(<SimpleHomeView {...base} rank="unranked" />);
-    expect(await screen.findByText("Sin clasificar")).toBeInTheDocument();
-    expect(screen.getByText("Última clasificatoria")).toBeInTheDocument();
+    // The rank prop renders before recentMatches resolves.
+    expect(await screen.findByText("Última clasificatoria")).toBeInTheDocument();
+    expect(screen.getByText("Sin clasificar")).toBeInTheDocument();
     expect(screen.queryByText(/LP$/)).toBeNull();
   });
 

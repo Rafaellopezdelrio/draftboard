@@ -786,6 +786,10 @@
     "soloChamps_one": "SoloQ (1 partida reciente):",
     "soloChamps_other": "SoloQ ({{count}} partidas recientes):",
     "soloTitle": "Lo que juegan en SoloQ",
+    "slot": "Jugador {{n}}",
+    "pending": "Consultando SoloQ…",
+    "unavailable": "Datos de SoloQ no disponibles",
+    "retained": "Datos conservados",
     "soloChampStat": "{{games}} p. · {{wr}} %",
     "tags": {
       "firstTime": "primera vez",
@@ -815,7 +819,7 @@
     "hidden": "Jugador oculto",
     "picking": "eligiendo",
     "soloq": "SoloQ:",
-    "soloqSeason": "SoloQ temporada:",
+    "soloqSeason": "SoloQ temporada: {{n}} p.",
     "soloqRecent": "SoloQ últimas {{n}}:",
     "noSoloq": "sin SoloQ reciente",
     "choose": "Qué elegir",
@@ -1481,7 +1485,9 @@
   "update": {
     "available": "Versión nueva disponible:",
     "current": "(actual {{version}})",
-    "install": "Instalar"
+    "install": "Instalar",
+    "failed": "No se pudo completar la actualización. Vuelve a intentarlo.",
+    "retry": "Reintentar"
   },
   "tracking": {
     "clientOn": "Cliente abierto",
@@ -1557,7 +1563,7 @@
     "language": "Idioma",
     "languageHint": "Idioma de la interfaz de Draftboard",
     "updateChannel": "Canal de actualizaciones",
-    "updateChannelHint": "Estable: versiones ya probadas. Beta: las novedades antes, pero con más fallos.",
+    "updateChannelHint": "Solo está disponible el canal estable.",
     "savingConfig": "Guardando configuración...",
     "errorValidatingRiotId": "No pudimos comprobar tu Riot ID. {{error}}",
     "deletingOldMatches": "Borrando partidas viejas...",
@@ -1608,7 +1614,6 @@
     "resyncConfirmMsg": "Esto borra todas tus partidas guardadas localmente y vuelve a descargar el historial desde Riot. Tu cuenta de Riot no se toca. Puede tardar unos minutos.",
     "resyncConfirmLabel": "Resincronizar",
     "stableOption": "Estable (recomendado)",
-    "betaOption": "Beta (novedades antes)",
     "proxyActiveTitle": "✓ Conectado a los datos de Riot",
     "resync": "Volver a descargar mis partidas",
     "resyncNoSource": "No se ha borrado nada: ahora mismo no puedo volver a descargar tus partidas. Abre el cliente de LoL o revisa tu Riot ID y reintenta.",

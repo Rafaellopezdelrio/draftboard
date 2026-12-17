@@ -1,6 +1,6 @@
 // Scouted players of both teams in champ select, shared by the lobby panel
 // and the team coach (rival solo queue mains -> ban / take calls). One fetch
-// per roster: callers with the same roster share the same promise.
+// per roster: callers share progress as well as the final result.
 
 import { useEffect, useState } from "react";
 import { scoutTeam, type ScoutedPlayer } from "../services/lobbyScout";
@@ -12,10 +12,14 @@ export interface LobbyScout {
   loading: boolean;
   /** Players the game hides on purpose (never looked up, Riot policy). */
   hiddenCount: number;
+  /** Visible slots only. Hidden identities never reach either view. */
+  missing?: Array<{ cellId: number; enemy: boolean; name?: string; pending: boolean }>;
 }
 
 type Teams = [Array<ScoutedPlayer | null>, Array<ScoutedPlayer | null>];
-const cache = new Map<string, { at: number; promise: Promise<Teams> }>();
+type Snapshot = { mine: Teams[0]; theirs: Teams[1]; done: [boolean, boolean] };
+type Listener = (snapshot: Snapshot) => void;
+const cache = new Map<string, { at: number; snapshot: Snapshot; listeners: Set<Listener> }>();
 /** A roster seen again later (same group, next game) is scouted afresh. */
 const CACHE_MS = 10 * 60_000;
 const CACHE_MAX = 8;
@@ -38,7 +42,7 @@ const keepBetter = (before: Array<ScoutedPlayer | null>, now: Array<ScoutedPlaye
   now.map((n, i) => {
     // Same roster key -> same players in the same (cell) order, so a failed lookup
     // (null, no identity left) keeps the row at its index.
-    if (!n) return before[i] ?? null;
+    if (!n) return before[i] ? { ...before[i], retained: true } : null;
     const o = before.find(
       (b) => b?.cellId === n.cellId && (n.puuid ? b?.puuid === n.puuid : !!n.summonerId && b?.summonerId === n.summonerId)
     );
@@ -51,6 +55,7 @@ const keepBetter = (before: Array<ScoutedPlayer | null>, now: Array<ScoutedPlaye
       : (o.soloRecent ?? -1) > (n.soloRecent ?? -1) ? o : n;
     // A failed rank lookup comes back as null and zeros; a rank seen earlier
     // in the same champ select is still right.
+    merged.retained = solo === o || (n.soloRank === null && o.soloRank !== null);
     if (n.soloRank === null && o.soloRank !== null) {
       merged.soloRank = o.soloRank;
       merged.soloLp = o.soloLp;
@@ -64,7 +69,7 @@ const keepBetter = (before: Array<ScoutedPlayer | null>, now: Array<ScoutedPlaye
   });
 
 export function useLobbyScout(session: LcuChampSelectSession | null, myPuuid: string | null | undefined): LobbyScout {
-  const [teams, setTeams] = useState<{ key: string; mine: Teams[0]; theirs: Teams[1] } | null>(null);
+  const [teams, setTeams] = useState<(Snapshot & { key: string }) | null>(null);
   const [rescout, setRescout] = useState({ key: "", n: 0 });
   // Hidden players are never looked up, except yourself, recognised by your
   // own PUUID: the client's cell number for you is wrong for a moment at the
@@ -82,19 +87,21 @@ export function useLobbyScout(session: LcuChampSelectSession | null, myPuuid: st
     (team ?? []).map((p) => (idOf(p) ? `${p.cellId}:${idOf(p)}` : "")).filter(Boolean).sort().join(",");
   // A session with nobody in it (champ select closing) counts as leaving.
   const active = !!session && session.myTeam.length + session.theirTeam.length > 0;
-  const key = active ? `${roster(session.myTeam)}|${roster(session.theirTeam)}` : "";
+  const key = active ? `${session.gameId ?? ""}|${roster(session.myTeam)}|${roster(session.theirTeam)}` : "";
 
   useEffect(() => {
     if (!active) {
       // Back in champ select with the same group later: look again from zero.
+      if (teams && !cache.get(teams.key)?.listeners.size) cache.delete(teams.key);
       if (rescout.n > 0) setRescout({ key: "", n: 0 });
       // and never show the old (maybe incomplete) result while it loads.
       setTeams(null);
       return;
     }
     const hit = cache.get(key);
-    let promise = hit && Date.now() - hit.at < CACHE_MS ? hit.promise : undefined;
-    if (!promise) {
+    const shown = teams?.key === key ? teams : null;
+    let entry = hit && Date.now() - hit.at < CACHE_MS ? hit : undefined;
+    if (!entry) {
       // Sorted by cell like the roster key: keepBetter keeps a failed row by
       // its index, so the same key must always give the same order.
       const asInput = (team: LcuPlayer[]) =>
@@ -103,42 +110,60 @@ export function useLobbyScout(session: LcuChampSelectSession | null, myPuuid: st
             ? { cellId: p.cellId, championId: p.championId, summonerId: p.summonerId, puuid: p.puuid, gameName: p.gameName }
             : { cellId: p.cellId, championId: p.championId }
         );
-      promise = Promise.all([scoutTeam(asInput(session.myTeam)), scoutTeam(asInput(session.theirTeam))]);
+      const snapshot: Snapshot = { mine: shown?.mine ?? [], theirs: shown?.theirs ?? [], done: [false, false] };
+      const request = { at: Date.now(), snapshot, listeners: new Set<Listener>() };
+      entry = request;
       cache.delete(key);
-      cache.set(key, { at: Date.now(), promise });
+      cache.set(key, request);
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+      const start = (team: LcuPlayer[], side: "mine" | "theirs") => {
+        const input = asInput(team);
+        const publish = (rows: Teams[0], done = false) => {
+          snapshot[side] = shown ? keepBetter(shown[side], rows) : rows;
+          snapshot.done[side === "mine" ? 0 : 1] = done;
+          if (snapshot.done.every(Boolean) && incomplete([snapshot.mine, snapshot.theirs]) && cache.get(key) === request)
+            cache.delete(key);
+          request.listeners.forEach((notify) => notify(snapshot));
+        };
+        void scoutTeam(input, publish).then(
+          (rows) => publish(rows, true),
+          () => publish(input.filter((p) => p.puuid || p.summonerId).map(() => null), true)
+        );
+      };
+      start(session.myTeam, "mine");
+      start(session.theirTeam, "theirs");
     }
-    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tries = rescout.key === key ? rescout.n : 0;
-    const shown = teams?.key === key ? teams : null;
-    promise.then((raw) => {
-      const result: Teams = shown ? [keepBetter(shown.mine, raw[0]), keepBetter(shown.theirs, raw[1])] : raw;
-      // Never keep an incomplete scout, even if you left meanwhile: the next
-      // visit looks again. A complete one is kept as shown (merged).
-      const entry = cache.get(key);
-      if (entry?.promise === promise) {
-        if (incomplete(result)) cache.delete(key);
-        else if (result !== raw) cache.set(key, { at: entry.at, promise: Promise.resolve(result) });
-      }
-      if (cancelled) return;
-      setTeams({ key, mine: result[0], theirs: result[1] });
-      if (incomplete(result) && tries < RESCOUT_MAX) {
+    const receive: Listener = ({ mine, theirs, done }) => {
+      setTeams({ key, mine, theirs, done: [...done] });
+      if (done.every(Boolean) && incomplete([mine, theirs]) && tries < RESCOUT_MAX) {
         timer = setTimeout(() => setRescout({ key, n: tries + 1 }), RESCOUT_MS);
       }
-    });
+    };
+    entry.listeners.add(receive);
+    receive(entry.snapshot);
     return () => {
-      cancelled = true;
+      entry.listeners.delete(receive);
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, rescout]);
 
   const current = active && teams?.key === key ? teams : null;
+  const missing = (players: LcuPlayer[], enemy: boolean) => {
+    const rows = enemy ? current?.theirs : current?.mine;
+    return players.filter((p) => {
+      if (!idOf(p)) return false;
+      const row = rows?.find((r) => r?.cellId === p.cellId);
+      return row?.soloSeason === undefined && row?.soloRecent === undefined;
+    }).map((p) => ({ cellId: p.cellId, enemy, name: p.gameName, pending: !current?.done[enemy ? 1 : 0] }));
+  };
   return {
     myTeam: current?.mine ?? [],
     theirTeam: current?.theirs ?? [],
-    loading: active && !current,
+    loading: active && !current?.done.every(Boolean),
+    missing: session ? [...missing(session.myTeam, false), ...missing(session.theirTeam, true)] : [],
     hiddenCount,
   };
 }

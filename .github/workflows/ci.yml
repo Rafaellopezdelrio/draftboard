@@ -59,7 +59,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: npm test
 
-      # E2E smoke (8 tests) — these rotted for months because nothing ran
+      # E2E smoke — these rotted for months because nothing ran
       # them; the TermsGate checkbox broke every one silently. Never again.
       - name: E2E smoke (Linux only)
         if: matrix.os == 'ubuntu-24.04'

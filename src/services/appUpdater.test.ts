@@ -61,7 +61,7 @@ describe("checkForUpdate", () => {
 
   it("maps an available update to version info", async () => {
     plugins.check.mockResolvedValue(fakeUpdate());
-    expect(await checkForUpdate("beta")).toEqual({
+    expect(await checkForUpdate()).toEqual({
       available: true,
       version: "0.5.0",
       currentVersion: "0.4.2",
@@ -225,7 +225,7 @@ describe("useUpdateCheck", () => {
     expect(plugins.check).toHaveBeenCalledTimes(1);
   });
 
-  it("re-checks when the update channel changes", async () => {
+  it("ignores legacy beta preferences and uses the configured stable manifest", async () => {
     plugins.check.mockResolvedValue(null);
     renderHook(() => useUpdateCheck());
     await act(async () => {
@@ -240,6 +240,7 @@ describe("useUpdateCheck", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    await vi.waitFor(() => expect(plugins.check).toHaveBeenCalledTimes(2));
+    expect(plugins.check).toHaveBeenCalledTimes(1);
+    expect(plugins.check).toHaveBeenCalledWith();
   });
 });

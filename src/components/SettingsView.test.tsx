@@ -9,7 +9,7 @@
 //     fails.
 //   - Auto-detect fills the Riot ID / region / PUUID from the LCU.
 //   - Meta syncs report progress + done/error status lines.
-//   - Locale / update-channel pickers write their prefs.
+//   - The locale is editable and updates are stable-only.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
@@ -203,14 +203,16 @@ describe("SettingsView — proxy banner + pickers", () => {
     expect(screen.queryByText("✓ Conectado a los datos de Riot")).toBeNull();
   });
 
-  it("locale and update-channel pickers write their prefs", async () => {
+  it("shows only stable even with a legacy beta preference and allows changing locale", async () => {
+    setPrefs({ updateChannel: "beta" });
     await renderView();
+    const channel = screen.getByRole("combobox", { name: "Canal de actualizaciones" });
+    expect(channel).toBeDisabled();
+    expect(channel).toHaveValue("stable");
+    expect(within(channel).getAllByRole("option")).toHaveLength(1);
     const locale = screen.getByRole("combobox", { name: "Idioma de la interfaz de Draftboard" });
     expect(within(locale).getAllByRole("option").map((o) => o.textContent)).toEqual(["Español", "English"]);
     fireEvent.change(locale, { target: { value: "en" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Canal de actualizaciones" }), {
-      target: { value: "beta" },
-    });
     await act(async () => {});
     expect(usePrefsStore.getState().prefs.uiLocale).toBe("en");
     expect(usePrefsStore.getState().prefs.updateChannel).toBe("beta");

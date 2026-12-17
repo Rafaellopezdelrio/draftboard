@@ -6,6 +6,14 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.26] — 2026-12-17
+
+### Fixed
+- Champ select shows partial results, sample sizes, sources and missing or retained data in both views. The 12-second budget includes local lookups.
+- The updater shows the stable channel and lets players retry a failed manual installation.
+- Browser smoke tests wait for consent and onboarding controls on first launch and reload.
+- Release checks verify the NSIS signature and require both localized MSI files before publishing SHA-256 checksums.
+
 ## [0.6.25] — 2026-12-16
 
 ### Fixed

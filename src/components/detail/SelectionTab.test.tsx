@@ -4,6 +4,7 @@ import type { ChampionDb, Champion } from "../../types/champion";
 import type { ScoredSuggestion } from "../../engine/suggestionEngine";
 import type { LcuChampSelectSession } from "../../services/lcuService";
 import type { ScoutedPlayer } from "../../services/lobbyScout";
+import { SoloQRoster } from "../SoloQRoster";
 
 vi.mock("../../hooks/useBanSuggestions", () => ({
   useBanSuggestions: () => [
@@ -103,6 +104,24 @@ function renderTab(over: Partial<Parameters<typeof SelectionTab>[0]> = {}) {
 }
 
 describe("SelectionTab", () => {
+  it("distinguishes season, recent, retained and missing data in both views", () => {
+    const partial = { ...scout, myTeam: [{ ...scout.myTeam[0], retained: true }],
+      missing: [{ cellId: 1, enemy: false, name: "Bea", pending: true }] };
+    const simple = render(<SoloQRoster db={db} scout={partial} />);
+    expect(screen.getByText("SoloQ temporada: 240 p.")).toBeVisible();
+    expect(screen.getByText("SoloQ últimas 12:")).toBeVisible();
+    expect(screen.getByText("Datos conservados")).toBeVisible();
+    expect(screen.getByText("Bea")).toBeVisible();
+    expect(screen.getByText("Consultando SoloQ…")).toBeVisible();
+    simple.rerender(<SoloQRoster db={db} scout={{ ...scout, theirTeam: [player(5, "Kaito")] }} />);
+    expect(screen.getByText("Datos de SoloQ no disponibles")).toBeVisible();
+    simple.unmount();
+    renderTab({ scout: partial });
+    expect(screen.getByText("SoloQ temporada: 240 p.")).toBeVisible();
+    expect(screen.getByText("Datos conservados")).toBeVisible();
+    expect(screen.getByText("Consultando SoloQ…")).toBeVisible();
+  });
+
   // Codex review 16/12: the client's history failed but op.gg had the season.
   it("shows the season row even when the client's history failed", () => {
     const seasonOnly = player(5, "Kaito", { soloSeason: 240, soloChamps: [{ championId: 122, games: 90, wins: 50 }] });

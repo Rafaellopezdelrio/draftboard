@@ -28,6 +28,52 @@ describe("useLobbyScout", () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it("shows a fast side immediately and ignores the old game's late answer", async () => {
+    let finish!: (rows: ScoutedPlayer[]) => void;
+    mockScoutTeam.mockResolvedValueOnce([player(0, "a", 5)])
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([player(0, "a", 7)])
+      .mockResolvedValueOnce([player(5, "b", 9)]);
+    const { result, rerender } = renderHook(({ gameId }) => useLobbyScout({ ...session, gameId }, "a"), {
+      initialProps: { gameId: 1 },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.myTeam[0]?.soloRecent).toBe(5);
+    expect(result.current.missing).toMatchObject([{ cellId: 5, pending: true }]);
+    rerender({ gameId: 2 });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(async () => finish([player(5, "b", 1)]));
+    expect(result.current.theirTeam[0]?.soloRecent).toBe(9);
+    expect(result.current.missing).toEqual([]);
+  });
+
+  it("degrades on a rejected team and never lists a hidden player's name", async () => {
+    mockScoutTeam.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce([player(5, "b", 0)]);
+    const { result } = renderHook(() => useLobbyScout({ ...session, myTeam: [
+      { ...session.myTeam[0], gameName: "Visible" },
+      { ...session.myTeam[0], cellId: 1, puuid: "c", gameName: "Private", nameVisibilityType: "HIDDEN" },
+    ] }, null));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.missing).toEqual([{ cellId: 0, enemy: false, name: "Visible", pending: false }]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("starts fresh after leaving even when game IDs are absent and both rosters repeat", async () => {
+    let finish!: (rows: ScoutedPlayer[]) => void;
+    mockScoutTeam.mockResolvedValueOnce([player(0, "a", 5)])
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce([player(0, "a", 6)])
+      .mockResolvedValueOnce([player(5, "b", 7)]);
+    const { result, rerender } = renderHook(({ s }) => useLobbyScout(s, "a"), {
+      initialProps: { s: session as LcuChampSelectSession | null },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    rerender({ s: null });
+    rerender({ s: session });
+    await act(async () => finish([player(5, "b", 1)]));
+    expect(result.current.theirTeam[0]?.soloRecent).toBe(7);
+  });
+
   // Rafael 13/12: the client was busy when champ select opened and the
   // rivals' history failed; the roster stayed without solo queue.
   it("looks again when someone's history is missing", async () => {
@@ -92,6 +138,8 @@ describe("useLobbyScout", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(RESCOUT_MS));
     expect(result.current.myTeam[0]).toMatchObject({ ...ranked, streak: { win: true, n: 3 }, soloRecent: 6 });
+    expect(result.current.myTeam[0]?.retained).toBe(true);
+    expect(result.current.theirTeam[0]?.retained).toBe(false);
   });
 
   // Codex review 16/12: a player known only by summonerId whose lookup failed

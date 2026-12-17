@@ -45,6 +45,8 @@ export interface ScoutedPlayer {
   /** Solo queue games this season when soloChamps are the season's most
    * played (op.gg, see addSeasonMains). */
   soloSeason?: number;
+  /** At least one displayed value survived a failed or poorer retry. */
+  retained?: boolean;
   /** Usual position in their last 20 games; null when mixed. */
   mainRole?: "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY" | null;
   /** Current run of wins or losses (3+), newest games first. */
@@ -138,40 +140,43 @@ export async function scoutPlayer(
  * for any player we couldn't load). Order preserved.
  */
 export async function scoutTeam(
-  players: Array<{ cellId: number; championId: number; summonerId?: number; puuid?: string; gameName?: string }>
+  players: Array<{ cellId: number; championId: number; summonerId?: number; puuid?: string; gameName?: string }>,
+  onProgress?: (rows: Array<ScoutedPlayer | null>) => void
 ): Promise<Array<ScoutedPlayer | null>> {
   const valid = players.filter((p) => !!p.puuid || (p.summonerId ?? 0) > 0);
-  const out = await Promise.all(
-    valid.map((p) => scoutPlayer(p.cellId, p.championId, p.summonerId ?? 0, { puuid: p.puuid, gameName: p.gameName }))
-  );
-  const histories = new Map<ScoutedPlayer, LcuHistoryGame[]>();
-  await Promise.all(
-    out.map(async (p) => {
-      if (p?.puuid) histories.set(p, await addSoloChamps(p));
-    })
-  );
-  // op.gg and Riot fill-ins are extras: a busy key (429 + Retry-After) must
-  // not hold the client's data back, so the scout waits ENRICH_MS at most.
-  // Past the deadline the players are on screen: nothing more is asked or
-  // changed (a late answer would change them without a re-render).
+  if (!valid.length) return [];
+  const rows = new Array<ScoutedPlayer | null>(valid.length).fill(null);
+  // Enrichment replaces fields in place. Never mutate a published row.
+  const snapshot = () => rows.map((p) => p && { ...p });
   const late = { now: false };
-  const enrich = (async () => {
+  const work = (async () => {
+    const histories = new Map<ScoutedPlayer, LcuHistoryGame[]>();
+    await Promise.all(valid.map(async (input, i) => {
+      const p = await scoutPlayer(input.cellId, input.championId, input.summonerId ?? 0, input);
+      if (!p || late.now) return;
+      rows[i] = p;
+      if (p.puuid) histories.set(p, await addSoloChamps(p, late));
+      if (!late.now) onProgress?.(snapshot());
+    }));
+    if (late.now) return;
     const riotIds = await riotIdsOf([...histories.keys()]);
     await addSeasonMains(riotIds, late);
     await addRiotSolo(histories, riotIds, late);
   })();
-  await Promise.race([enrich, new Promise((r) => setTimeout(r, ENRICH_MS))]);
-  late.now = true;
-  if (valid.length > 0) {
-    // One line per team so a champ select with no mains can be diagnosed
-    // from the log (players found / histories read / solo games each).
-    // eslint-disable-next-line no-console
-    console.info(
-      `[lobbyScout] ${out.filter(Boolean).length}/${valid.length} found, ` +
-        `${out.filter((p) => p?.soloRecent !== undefined).length} histories, ` +
-        `solo games [${out.map((p) => p?.soloRecent ?? "-").join(",")}]`
-    );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([work, new Promise<void>((resolve) => { timer = setTimeout(resolve, ENRICH_MS); })]);
+  } finally {
+    late.now = true;
+    clearTimeout(timer);
   }
+  const out = snapshot();
+  // eslint-disable-next-line no-console
+  console.info(
+    `[lobbyScout] ${out.filter(Boolean).length}/${valid.length} found, ` +
+      `${out.filter((p) => p?.soloRecent !== undefined).length} histories, ` +
+      `solo games [${out.map((p) => p?.soloRecent ?? "-").join(",")}]`
+  );
   return out;
 }
 
@@ -290,7 +295,7 @@ export const RIOT_SOLO_GAMES = 10;
 /** Riot games downloaded per team scout at most: both teams at once stay
  * well under the shared key's 100 calls / 2 min (plus 2 calls a player). */
 export const RIOT_TEAM_MATCHES = 25;
-/** Longest the scout waits for the op.gg / Riot extras. */
+/** Total budget per attempt, including the client profile and history. */
 export const ENRICH_MS = 12_000;
 
 /** op.gg's season champions count every ranked queue together, so they
@@ -424,12 +429,13 @@ export const HISTORY_PAGES = 5;
 export const HISTORY_TRIES = 3;
 export const HISTORY_RETRY_MS = 1500;
 
-async function historyPage(path: string): Promise<{ games?: { games?: LcuHistoryGame[] } }> {
+async function historyPage(path: string, late: { now: boolean }): Promise<{ games?: { games?: LcuHistoryGame[] } }> {
   for (let attempt = 1; ; attempt++) {
+    if (late.now) return {};
     try {
       return await invoke("lcu_get_json", { path });
     } catch (e) {
-      if (attempt >= HISTORY_TRIES) throw e;
+      if (late.now || attempt >= HISTORY_TRIES) throw e;
       await new Promise((r) => setTimeout(r, HISTORY_RETRY_MS));
     }
   }
@@ -439,7 +445,7 @@ async function historyPage(path: string): Promise<{ games?: { games?: LcuHistory
  * (official local API, no Riot key spent). Recent games, not the season.
  * Position and streak use only the newest page (any queue). Returns the
  * player's games read (none when the history failed). */
-async function addSoloChamps(p: ScoutedPlayer): Promise<LcuHistoryGame[]> {
+async function addSoloChamps(p: ScoutedPlayer, late: { now: boolean }): Promise<LcuHistoryGame[]> {
   const games: LcuHistoryGame[] = [];
   const seen = new Set<number>();
   let notFound = 0;
@@ -447,8 +453,9 @@ async function addSoloChamps(p: ScoutedPlayer): Promise<LcuHistoryGame[]> {
     for (let page = 0; page < HISTORY_PAGES; page++) {
       const beg = page * HISTORY_PAGE;
       const res = await historyPage(
-        `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=${beg}&endIndex=${beg + HISTORY_PAGE}`
+        `/lol-match-history/v1/products/lol/${p.puuid}/matches?begIndex=${beg}&endIndex=${beg + HISTORY_PAGE}`, late
       );
+      if (late.now) return games;
       const batch = (res?.games?.games ?? []).filter((g) => g.gameId === undefined || !seen.has(g.gameId));
       batch.forEach((g) => g.gameId !== undefined && seen.add(g.gameId));
       for (const g of batch) {

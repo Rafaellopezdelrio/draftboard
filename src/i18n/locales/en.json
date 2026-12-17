@@ -786,6 +786,10 @@
     "soloChamps_one": "Solo queue (1 recent game):",
     "soloChamps_other": "Solo queue ({{count}} recent games):",
     "soloTitle": "What they play in solo queue",
+    "slot": "Player {{n}}",
+    "pending": "Checking solo queue…",
+    "unavailable": "Solo queue data unavailable",
+    "retained": "Previous data kept",
     "soloChampStat": "{{games}} g · {{wr}}%",
     "tags": {
       "firstTime": "first time",
@@ -815,7 +819,7 @@
     "hidden": "Hidden player",
     "picking": "picking",
     "soloq": "Solo queue:",
-    "soloqSeason": "Solo queue season:",
+    "soloqSeason": "Solo queue season: {{n}} games",
     "soloqRecent": "Solo queue last {{n}}:",
     "noSoloq": "no recent solo queue",
     "choose": "What to pick",
@@ -1481,7 +1485,9 @@
   "update": {
     "available": "New version available:",
     "current": "(current {{version}})",
-    "install": "Install"
+    "install": "Install",
+    "failed": "The update could not be completed. Please try again.",
+    "retry": "Retry"
   },
   "tracking": {
     "clientOn": "Client open",
@@ -1557,7 +1563,7 @@
     "language": "Language",
     "languageHint": "Language of the Draftboard interface",
     "updateChannel": "Update channel",
-    "updateChannelHint": "Stable: tested versions. Beta: new things earlier, but more bugs.",
+    "updateChannelHint": "Only the stable channel is available.",
     "savingConfig": "Saving config...",
     "errorValidatingRiotId": "We couldn't check your Riot ID. {{error}}",
     "deletingOldMatches": "Deleting old matches...",
@@ -1608,7 +1614,6 @@
     "resyncConfirmMsg": "This deletes all your locally-saved matches and re-downloads the history from Riot. Your Riot account isn't touched. May take a few minutes.",
     "resyncConfirmLabel": "Re-sync",
     "stableOption": "Stable (recommended)",
-    "betaOption": "Beta (new things earlier)",
     "proxyActiveTitle": "✓ Connected to Riot's data",
     "resync": "Download my games again",
     "resyncNoSource": "Nothing was deleted: I can't download your matches again right now. Open the LoL client or check your Riot ID and retry.",

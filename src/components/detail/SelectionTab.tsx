@@ -9,6 +9,7 @@ import type { Archetype, Champion, ChampionDb, CounterEntry, Role } from "../../
 import type { LcuChampSelectSession, LcuPlayer } from "../../services/lcuService";
 import type { ScoutedPlayer } from "../../services/lobbyScout";
 import type { LobbyScout } from "../../hooks/useLobbyScout";
+import { SoloQueueLine } from "../SoloQRoster";
 import type { ScoredSuggestion } from "../../engine/suggestionEngine";
 import { detectMissingArchetypes } from "../../engine/suggestionEngine";
 import type { DraftPrediction } from "../../engine/draftWinrateEngine";
@@ -128,6 +129,7 @@ function Team({ title, players, enemy, db, scout, meCell }: Props & { title: str
             me={!enemy && p.cellId === meCell}
             enemy={enemy}
             scouted={scouted.find((s) => s?.cellId === p.cellId) ?? null}
+            gap={scout.missing?.find((g) => g.cellId === p.cellId && g.enemy === enemy)}
           />
         ))}
       </ul>
@@ -148,6 +150,7 @@ function PlayerLine({
   me,
   enemy,
   scouted,
+  gap,
 }: {
   db: ChampionDb;
   cell: LcuPlayer;
@@ -156,9 +159,10 @@ function PlayerLine({
   me: boolean;
   enemy: boolean;
   scouted: ScoutedPlayer | null;
+  gap?: NonNullable<LobbyScout["missing"]>[number];
 }) {
   const { t } = useTranslation();
-  const name = me ? t("sel.you") : scouted?.summonerName ?? champ?.name ?? t("sel.hidden");
+  const name = me ? t("sel.you") : scouted?.summonerName ?? gap?.name ?? champ?.name ?? t("sel.hidden");
   const tags = scouted
     ? [
         ...playerTags(scouted, { championId: cell.championId || cell.championPickIntent || 0, position: cell.assignedPosition ?? "" }),
@@ -188,29 +192,9 @@ function PlayerLine({
           </span>
         ))}
       </div>
-      {(scouted?.soloRecent !== undefined || scouted?.soloSeason !== undefined) && (
+      {(scouted || gap) && (
         <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 mt-0.5 pl-9 text-xs" data-testid="sel-soloq">
-          <span className="text-white/45">
-            {scouted.soloSeason !== undefined
-              ? t("sel.soloqSeason")
-              : (scouted.soloRecent ?? 0) > 0
-                ? t("sel.soloqRecent", { n: scouted.soloRecent })
-                : t("sel.soloq")}
-          </span>
-          {(scouted.soloChamps ?? []).length === 0 && <span className="text-white/40">{t("sel.noSoloq")}</span>}
-          {(scouted.soloChamps ?? []).map((c) => {
-            const sc = db.champions[String(c.championId)];
-            const wr = Math.round((c.wins / c.games) * 100);
-            return (
-              <span key={c.championId} className="inline-flex items-center gap-1 text-white/80">
-                {sc && <img src={sc.iconUrl} alt="" className="w-5 h-5 rounded" loading="lazy" />}
-                {sc?.name ?? `#${c.championId}`}{" "}
-                <span className={wr >= 55 ? "text-good" : wr >= 48 ? "text-white/55" : "text-bad"}>
-                  {t("lobby.soloChampStat", { wr, games: c.games })}
-                </span>
-              </span>
-            );
-          })}
+          <SoloQueueLine db={db} player={scouted} pending={gap?.pending} />
         </div>
       )}
     </li>

@@ -15,18 +15,23 @@ export function UpdateBanner() {
   const info = useUpdateCheck(!import.meta.env.DEV);
   const [dismissed, setDismissed] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState({ downloaded: 0, total: 0 });
 
   if (!info.available || dismissed) return null;
 
   const handleInstall = async () => {
     setInstalling(true);
-    await installUpdate((downloaded, total) => {
-      setProgress({ downloaded, total });
-    });
-    // After install, the plugin relaunches the app — control rarely
-    // returns here. If it does, just keep the banner visible.
-    setInstalling(false);
+    setFailed(false);
+    setProgress({ downloaded: 0, total: 0 });
+    try {
+      const ok = await installUpdate((downloaded, total) => setProgress({ downloaded, total }));
+      setFailed(!ok);
+    } catch {
+      setFailed(true);
+    } finally {
+      setInstalling(false);
+    }
   };
 
   const pct =
@@ -49,6 +54,7 @@ export function UpdateBanner() {
             {info.releaseNotes}
           </p>
         )}
+        {failed && <p role="alert" className="text-xs text-amber-300">{t("update.failed")}</p>}
         {installing && progress.total > 0 && (
           <div className="mt-1 h-[3px] bg-white/10 rounded-full overflow-hidden">
             <div
@@ -63,7 +69,7 @@ export function UpdateBanner() {
         disabled={installing}
         className="text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded bg-accent text-white hover:bg-accent/90 transition disabled:opacity-50"
       >
-        {installing ? `${pct}%...` : t("update.install")}
+        {installing ? `${pct}%...` : t(failed ? "update.retry" : "update.install")}
       </button>
       <button
         onClick={() => setDismissed(true)}

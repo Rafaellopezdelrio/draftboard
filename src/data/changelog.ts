@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.26",
+    date: "2026-12-17",
+    highlights: [
+      "En selección, cada jugador aparece en cuanto llegan sus datos, aunque el otro equipo tarde.",
+      "Ambas vistas indican si la muestra de SoloQ es de temporada o reciente y cuántas partidas incluye.",
+      "Puedes distinguir los datos pendientes, los que faltan y los conservados tras un reintento.",
+      "Si falla una actualización, verás un aviso y podrás reintentarlo.",
+      "Ajustes muestra el único canal disponible, Estable.",
+    ],
+    highlightsEn: [
+      "Champ select shows each player as their data arrives, even if the other team is slow.",
+      "Both views show whether solo queue stats cover the season or recent games, plus the sample size.",
+      "You can tell when data is pending, unavailable or kept from an earlier attempt.",
+      "If an update fails, an alert lets you retry.",
+      "Settings shows the only available update channel, Stable.",
+    ],
+  },
+  {
     version: "0.6.25",
     date: "2026-12-16",
     highlights: [

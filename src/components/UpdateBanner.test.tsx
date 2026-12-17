@@ -49,13 +49,24 @@ describe("UpdateBanner", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("announces a manual failure and clears the error on retry", async () => {
+    h.installUpdate.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<UpdateBanner />);
+    fireEvent.click(screen.getByRole("button", { name: "Instalar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo completar");
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Instalar" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(h.installUpdate).toHaveBeenCalledTimes(2);
+  });
+
   it("installs with progress feedback and re-enables when control returns", async () => {
     let progress!: (d: number, t: number) => void;
     let finish!: () => void;
     h.installUpdate.mockImplementation((cb: (d: number, t: number) => void) => {
       progress = cb;
-      return new Promise<void>((res) => {
-        finish = res;
+      return new Promise<boolean>((res) => {
+        finish = () => res(true);
       });
     });
     const { container } = render(<UpdateBanner />);

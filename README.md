@@ -17,13 +17,13 @@ key required.
 
 ![Simple view — ban, pick and buy in three steps](docs/screenshots/simple-view.png)
 
-Simple view (the default screen): three steps, each with its reason. Champions
+The optional simple view shows three steps, each with its reason. Champions
 you already play come first, and the buy order is built for your lane opponent
 and then adjusted for the whole enemy team.
 
 ![Detailed view — draft board, build, comp analysis and matchup tips](docs/screenshots/champ-select.png)
 
-Detailed view: the full draft board, pro build with skill order and runes, comp
+New profiles start in detailed view with the full draft board, pro build with skill order and runes, comp
 score (engage / frontline / peel / burst, AD-AP split) and per-opponent tips.
 
 ![AI Coach chat](docs/screenshots/ai-coach.png)
@@ -42,8 +42,7 @@ a pick-rate floor so small-sample champions don't fake their way into S tier.
   to improve), champion select (ban / pick / buy) and in game (what to do
   now, what to buy next, which enemies to watch).
 - Never suggests banning a champion it also suggests picking.
-- **Four header entries** (Game, Coach, Search, Settings); everything else is
-  one menu away. The full panel layout sits behind "More details".
+- The sidebar opens the other pages. "More details" opens the full draft board.
 
 ### Champion select
 - **Top Picks engine** — combines tier list + your mastery + draft context
@@ -127,18 +126,17 @@ a pick-rate floor so small-sample champions don't fake their way into S tier.
 
 ## Install
 
-Download the latest signed installer from the
+Download the Windows x64 installer from the
 [Releases page](https://github.com/Rafaellopezdelrio/draftboard/releases).
 
-- **NSIS** (~3 MB): `Draftboard_<version>_x64-setup.exe` — recommended
-- **MSI** (~4 MB): `Draftboard_<version>_x64_es-ES.msi` or `_en-US.msi`
+- **NSIS** (7.2 MB in 0.6.25) — `Draftboard_<version>_x64-setup.exe` (recommended)
+- **MSI** (8.4 MB each in 0.6.25) — `Draftboard_<version>_x64_es-ES.msi` or `_en-US.msi`
 
-Windows SmartScreen may warn the binary is unsigned by an EV cert. Click
-"More info" → "Run anyway". Future releases will be code-signed once we
-finish the EV cert process.
-
-Once installed, the app auto-updates from this same GitHub Releases page —
-you'll see a banner inside the app when a new version ships.
+The app offers stable releases in a banner. The Tauri updater verifies the
+NSIS installer using its detached signature. Windows checks publisher identity
+separately through Authenticode. If Windows warns you, check the release URL
+and compare the SHA-256 digest on GitHub with `Get-FileHash <installer>` in
+PowerShell before running it. Stop if the source or digest is uncertain.
 
 ## Development
 
@@ -175,7 +173,7 @@ these are blocking — nothing merges around them:
 | `tsc --noEmit` on Linux **and** Windows | case-sensitivity bugs a single OS hides |
 | `eslint` (react-hooks) | rules-of-hooks + stale-closure deps |
 | `vitest` (2600+ tests) | engine, services, stores, parsers |
-| Playwright smoke (8 tests) | the app actually boots and renders |
+| Playwright smoke | first launch, consent, reload and navigation in Chromium |
 | `vitest --coverage` | coverage may not regress below baseline |
 | `scripts/bundle-check.mjs` | chunk-size budget (hard fail over 650 KB) |
 | `cargo clippy -D warnings` + `cargo fmt --check` | Rust lint + format |
@@ -191,7 +189,7 @@ npm run tauri build
 ```
 
 See [`docs/releasing.md`](docs/releasing.md) for the release flow
-(version bump, tag, GitHub Action publishes signed installer).
+(version bump, tag, installer signature verification and release checksums).
 
 ## Roadmap
 

@@ -124,11 +124,13 @@ describe("BuildTab", () => {
 
   it("shows spells and the ability order", async () => {
     renderTab();
-    const spells = await screen.findByTestId("bt-spells");
+    // Role defaults render before the fetched spells and skill order arrive.
+    const skills = await screen.findByTestId("bt-skills");
+    const spells = screen.getByTestId("bt-spells");
     expect(spells).toHaveTextContent("Destello");
     expect(spells).toHaveTextContent("Prender");
-    expect(screen.getByTestId("bt-skills")).toHaveTextContent("Primeros nivelesQEW");
-    expect(screen.getByTestId("bt-skills")).toHaveTextContent("SubirQ>E>W");
+    expect(skills).toHaveTextContent("Primeros nivelesQEW");
+    expect(skills).toHaveTextContent("SubirQ>E>W");
   });
 
   it("names the lane opponent, who beats them and who beats you", async () => {
@@ -147,7 +149,8 @@ describe("BuildTab", () => {
 
   it("applies runes and spells with one button", async () => {
     renderTab();
-    fireEvent.click(await screen.findByTestId("bt-apply"));
+    await screen.findByTestId("bt-runes");
+    fireEvent.click(screen.getByTestId("bt-apply"));
     await waitFor(() => expect(h.applyRunes).toHaveBeenCalled());
     expect(h.applySpells).toHaveBeenCalledWith(4, 14);
     expect(await screen.findByText("Runas y hechizos puestos")).toBeInTheDocument();

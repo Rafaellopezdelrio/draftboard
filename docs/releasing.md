@@ -31,11 +31,10 @@ update the worker manifest.
    git push origin main --tags
    ```
 
-3. **Wait for the GitHub Action** (5-10 min). It will:
-   - Build the signed installer
-   - Create a GitHub Release at `https://github.com/Rafaellopezdelrio/draftboard/releases/tag/v0.3.0`
-   - Upload `Draftboard_0.3.0_x64-setup.exe` + `.exe.sig`
-   - Print the `.sig` contents in the action log
+3. **Wait for the GitHub Action** to finish CI and build the installers.
+   The job checks the tag, verifies the Tauri signature and signed metadata,
+   and requires both localized MSI files. The release includes the NSIS EXE,
+   its detached signature, both MSIs and `SHA256SUMS.txt`.
 
 4. **Update the worker manifest** in `cloudflare-worker/src/worker.js`:
    ```js
@@ -45,7 +44,7 @@ update the worker manifest.
      pub_date: "2026-05-18T00:00:00Z",              // when you publish
      platforms: {
        "windows-x86_64": {
-         signature: "PASTE_SIG_CONTENT_HERE",       // from action log
+         signature: "PASTE_SIG_CONTENT_HERE",       // from the release's .exe.sig file
          url: "https://github.com/Rafaellopezdelrio/draftboard/releases/download/v0.3.0/Draftboard_0.3.0_x64-setup.exe",
        },
      },
@@ -83,5 +82,5 @@ If the release breaks:
 ## Tagging conventions
 
 - `v0.X.Y` for normal releases
-- `v0.X.Y-beta.1` for beta builds (the Action ignores these by default; add
-  `pre*` to the trigger filter if you want them auto-released)
+- Only stable updates are supported. The tag pattern also matches suffixes,
+  so keep prerelease tags out of the release workflow.
