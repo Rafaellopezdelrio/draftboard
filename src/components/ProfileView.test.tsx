@@ -133,7 +133,8 @@ describe("ProfileView", () => {
     recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 45 }, new Date(2026, 9, 25).getTime());
     render(<ProfileView {...props} />);
     const lp = await screen.findByTestId("lp-history");
-    expect(lp).toHaveTextContent("+25");
+    // The empty section mounts before the account's LP history loads.
+    expect(await within(lp).findByText("+25")).toBeVisible();
     expect(lp).toHaveTextContent("1 cambio");
     expect(lp.querySelector("svg path")).not.toBeNull();
   });
