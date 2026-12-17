@@ -20,7 +20,7 @@ export interface SideNavItem {
 interface Props {
   groups: SideNavItem[][];
   footer: SideNavItem[];
-  active: string;
+  active: string | null;
   connected: boolean;
   connectedLabel: string;
   waitingLabel: string;

@@ -402,8 +402,7 @@ function App() {
   // their own (lock -> Build, game start -> In game, game end -> Champ select);
   // a click wins until the next of those moments (Rafael, 07/12).
   const [centerTab, setCenterTab] = useState<"picks" | "build" | "live">("picks");
-  // Simple view: the full panel layout only shows on request.
-  const [showDetails, setShowDetails] = useState(false);
+  const [viewOverride, setViewOverride] = useState<"home" | "full" | null>(null);
 
   // Sentry navigation breadcrumbs — one hook call per view modal.
   // Extracted from a wall of 10 useEffects that all did the same
@@ -685,18 +684,18 @@ function App() {
     gameMode ?? (liveGame.inGame ? liveGame.snapshot?.gameData?.gameMode : null)
   );
   const buildChampId = buildChampionKey ? db?.champions[buildChampionKey]?.id : undefined;
-  // Which main screen shows. The simple view has one screen per moment:
-  // in game, in a draft (champ select or a board filled by hand), or home.
-  const draftActive =
-    gamePhase.phase === "ChampSelect" || allyKeys.length + enemyKeys.length > 0 || !!buildChampionKey;
+  // Both layouts start at Home. The detailed tabs belong to a game or a draft.
+  const hasRosterData = allyKeys.length + enemyKeys.length + bannedKeys.length > 0;
+  const liveActive = gamePhase.phase === "InProgress" || liveGame.inGame;
+  const hasLobby = !!lcuSession && lcuSession.myTeam.length + lcuSession.theirTeam.length > 0;
+  const idle = !liveActive && gamePhase.phase !== "ChampSelect" && gamePhase.phase !== "GameStart" && !hasLobby;
+  useEffect(() => { setViewOverride(null); }, [idle]);
+  const showHome = idle && (viewOverride === "home" || (!hasRosterData && !buildChampionKey));
   const mainView: "full" | "live" | "draft" | "home" =
-    !prefs.simpleView || showDetails
-      ? "full"
-      : gamePhase.phase === "InProgress"
-        ? "live"
-        : draftActive
-          ? "draft"
-          : "home";
+    viewOverride === "full" ? "full"
+    : showHome ? "home"
+    : !prefs.simpleView ? "full"
+    : liveActive ? "live" : "draft";
   const buildRole: Role | null =
     myRole ?? (noLaneMode && buildChampId ? CHAMPION_ROLES[buildChampId]?.[0] ?? null : null);
 
@@ -705,9 +704,7 @@ function App() {
   // roster comes through empty and the left 40% column is dead space. Offline
   // keeps the board for manual drafting. Hiding it collapses the grid to one
   // column so the build/coach rail takes the full width.
-  const hasRosterData =
-    allyKeys.length > 0 || enemyKeys.length > 0 || bannedKeys.length > 0;
-  const showDraftBoard = !lcuStatus.connected || hasRosterData;
+  const showDraftBoard = !lcuStatus.connected || hasRosterData || (idle && viewOverride === "full");
 
   // When the champion goes away (new champ select, dodge) leave the Build tab
   // for Picks, where the suggestions are. Only on that change: a click on
@@ -816,6 +813,7 @@ function App() {
     : showPrefs ? "prefs"
     : showSettings ? "riot"
     : showDiag ? "diag"
+    : idle && mainView !== "home" ? null
     : "home";
 
   return (
@@ -846,7 +844,7 @@ function App() {
         patchLabel={`${t("nav.patch")} ${displayPatch(db.patch)}`}
         groups={[
           [
-            { key: "home", label: t("nav.home"), icon: <Home />, onClick: () => { goTo(); setShowDetails(false); } },
+            { key: "home", label: t("nav.home"), icon: <Home />, onClick: () => { goTo(); setViewOverride(idle ? "home" : null); } },
             { key: "profile", label: t("nav.profile"), icon: <User />, onClick: () => goTo(setShowProfile) },
             { key: "live", label: t("nav.liveGame"), icon: <Radio />, onClick: () => goTo(setShowLiveGame), dot: gamePhase.phase === "InProgress" },
             { key: "ai", label: t("nav.aiCoach"), icon: <Sparkles />, onClick: () => goTo(setShowChat) },
@@ -958,7 +956,7 @@ function App() {
           refreshKey={gamePhase.phase}
           onOpenReview={() => setShowCoach(true)}
           onOpenChat={() => setShowChat(true)}
-          onShowDetails={() => setShowDetails(true)}
+          onShowDetails={() => { setCenterTab("picks"); setViewOverride("full"); }}
         />
         </>
       ) : mainView === "live" ? (
@@ -968,7 +966,7 @@ function App() {
           buildRole={buildRole}
           enemyKeys={enemyKeys}
           noLaneMode={noLaneMode}
-          onShowDetails={() => setShowDetails(true)}
+          onShowDetails={() => setViewOverride("full")}
         />
       ) : mainView === "draft" ? (
         <>
@@ -1015,7 +1013,7 @@ function App() {
             ) : null
           }
           playersCard={<SoloQRoster db={db} scout={lobbyScout} />}
-          onShowDetails={() => setShowDetails(true)}
+          onShowDetails={() => setViewOverride("full")}
         />
         </>
       ) : (
@@ -1023,7 +1021,7 @@ function App() {
       {prefs.simpleView && (
         <button
           type="button"
-          onClick={() => setShowDetails(false)}
+          onClick={() => setViewOverride(null)}
           className="text-xs text-white/60 hover:text-white border border-dashed border-border-strong rounded-full px-4 py-1.5 transition"
         >
           {t("simple.backToSimple")}
@@ -1055,7 +1053,7 @@ function App() {
       {centerTab === "picks" && (
         <SelectionTab
           db={db}
-          session={lcuSession}
+          session={idle ? null : lcuSession}
           meCell={myCellId ?? lcuSession?.localPlayerCellId ?? null}
           scout={lobbyScout}
           allyKeys={allyKeys}

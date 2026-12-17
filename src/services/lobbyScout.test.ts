@@ -339,6 +339,72 @@ describe("scoutTeam", () => {
     expect(riot.ids).not.toHaveBeenCalled();
   });
 
+  it("publishes Riot games while another season is pending and preserves the earlier snapshot", async () => {
+    vi.useFakeTimers();
+    try {
+      historyMock(() => [{ gameId: 1, queueId: 420 }]);
+      opgg.fetch.mockImplementationOnce(() => new Promise(() => {}));
+      riot.ids.mockResolvedValue(["EUW1_2"]);
+      riot.load.mockResolvedValue([
+        { matchId: "EUW1_2", durationSec: 1800, participants: [{ puuid: "riot-p", championId: 8, win: true }] },
+      ]);
+      const progress = vi.fn();
+      const request = scoutTeam([
+        { cellId: 0, championId: 0, puuid: "p" },
+        { cellId: 1, championId: 0, puuid: "q" },
+      ], progress);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(progress.mock.calls[1][0][1].soloRecent).toBe(1);
+      expect(progress).toHaveBeenLastCalledWith([
+        expect.objectContaining({ puuid: "p", soloRecent: 1 }),
+        expect.objectContaining({ puuid: "q", soloRecent: 2 }),
+      ]);
+      await vi.advanceTimersByTimeAsync(ENRICH_MS);
+      expect(await request).toEqual(progress.mock.lastCall?.[0]);
+      expect(riot.account).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reuses only the same player's stats and keeps the current pick on retry", async () => {
+    historyMock(() => [{ gameId: 1, queueId: 420 }]);
+    const previous = await scoutTeam([
+      { cellId: 0, championId: 0, puuid: "a" },
+      { cellId: 1, championId: 0, puuid: "b" },
+    ]);
+    mockInvoke.mockClear();
+    const rows = await scoutTeam([
+      { cellId: 1, championId: 7, puuid: "b" },
+      { cellId: 0, championId: 8, puuid: "c" },
+    ], undefined, previous);
+    expect(rows).toMatchObject([{ puuid: "b", championId: 7 }, { puuid: "c", championId: 8 }]);
+    expect(previous[1]?.championId).toBe(0);
+    expect(mockInvoke.mock.calls.filter(([, args]) => args.path.includes("ranked-stats")).map(([, args]) => args.path))
+      .toEqual(["/lol-ranked/v1/ranked-stats/c"]);
+  });
+
+  it("continues the Riot queue when reporting the first player's progress throws", async () => {
+    historyMock(() => [{ gameId: 1, queueId: 420 }]);
+    riot.ids.mockResolvedValue(["EUW1_2"]);
+    riot.load.mockResolvedValue([
+      { matchId: "EUW1_2", durationSec: 1800, participants: [{ puuid: "riot-p", championId: 8, win: true }] },
+    ]);
+    let failed = false;
+    const rows = await scoutTeam([
+      { cellId: 0, championId: 0, puuid: "p" },
+      { cellId: 1, championId: 0, puuid: "q" },
+    ], ([first, second]) => {
+      if (first?.soloRecent === 2 && second?.soloRecent !== 2) {
+        failed = true;
+        throw new Error("progress failed");
+      }
+    });
+    expect(failed).toBe(true);
+    expect(rows.map((p) => p?.soloRecent)).toEqual([2, 2]);
+    expect(riot.load).toHaveBeenCalledTimes(2);
+  });
+
   it("downloads at most RIOT_TEAM_MATCHES games per team", async () => {
     riot.ids.mockReset().mockResolvedValue(Array.from({ length: 40 }, (_, i) => `EUW1_${100 + i}`));
     historyMock(() => [{ gameId: 1, queueId: 420 }]);

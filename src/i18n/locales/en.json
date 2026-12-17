@@ -2761,6 +2761,7 @@
     "note": "Counts all your ranked games this season (and Clash, on its own): the app downloads them on its own (the first time takes a few minutes). Click a champion to see it against each lane opponent. Damage and wards are not stored."
   },
   "simpleHome": {
+    "manualDraft": "Manual draft",
     "lastStep": "Your last game",
     "loading": "Loading your games…",
     "noGames": "No games saved yet. Play one with the app open and the summary shows up here.",

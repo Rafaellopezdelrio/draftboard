@@ -141,28 +141,64 @@ export async function scoutPlayer(
  */
 export async function scoutTeam(
   players: Array<{ cellId: number; championId: number; summonerId?: number; puuid?: string; gameName?: string }>,
-  onProgress?: (rows: Array<ScoutedPlayer | null>) => void
+  onProgress?: (rows: Array<ScoutedPlayer | null>) => void,
+  previous: ReadonlyArray<ScoutedPlayer | null> = []
 ): Promise<Array<ScoutedPlayer | null>> {
   const valid = players.filter((p) => !!p.puuid || (p.summonerId ?? 0) > 0);
   if (!valid.length) return [];
-  const rows = new Array<ScoutedPlayer | null>(valid.length).fill(null);
+  // Only reuse a completed row from the same lobby, side, cell and identity.
+  const rows = valid.map((input) => {
+    const saved = previous.find((p) =>
+      p?.cellId === input.cellId &&
+      (input.puuid ? p.puuid === input.puuid : p.summonerId === input.summonerId)
+    );
+    if (!saved || (saved.soloSeason === undefined && saved.soloRecent === undefined)) return null;
+    return { ...saved, championId: input.championId };
+  });
   // Enrichment replaces fields in place. Never mutate a published row.
   const snapshot = () => rows.map((p) => p && { ...p });
-  const late = { now: false };
-  const work = (async () => {
-    const histories = new Map<ScoutedPlayer, LcuHistoryGame[]>();
-    await Promise.all(valid.map(async (input, i) => {
-      const p = await scoutPlayer(input.cellId, input.championId, input.summonerId ?? 0, input);
-      if (!p || late.now) return;
-      rows[i] = p;
-      if (p.puuid) histories.set(p, await addSoloChamps(p, late));
-      if (!late.now) onProgress?.(snapshot());
-    }));
+  const report = () => {
+    try {
+      onProgress?.(snapshot());
+    } catch (e) {
+      // A broken progress listener must not reject the shared Riot queue.
+      console.warn("[lobbyScout] could not report progress:", e);
+    }
+  };
+  const late = { now: false, remaining: RIOT_TEAM_MATCHES };
+  let settings: Promise<RiotConfig | null> | undefined;
+  let riotQueue = Promise.resolve();
+  const work = Promise.all(valid.map(async (input, i) => {
+    if (rows[i]) return;
+    const p = await scoutPlayer(input.cellId, input.championId, input.summonerId ?? 0, input);
+    if (!p || late.now) return;
+    rows[i] = p;
+    const history = p.puuid ? await addSoloChamps(p, late) : [];
     if (late.now) return;
-    const riotIds = await riotIdsOf([...histories.keys()]);
-    await addSeasonMains(riotIds, late);
-    await addRiotSolo(histories, riotIds, late);
-  })();
+    report();
+    if (!p.puuid) return;
+    const id = await riotIdOf(p.puuid);
+    if (!id || late.now) return;
+    settings ??= settingsOrDefault().catch(() => null);
+    const cfg = await settings;
+    if (!cfg || late.now) return;
+    await addSeasonMains(p, id, cfg.region, late);
+    if (late.now) return;
+    if (p.soloSeason !== undefined) {
+      report();
+      return;
+    }
+    if (p.soloRecent === undefined || (p.soloChamps?.length ?? 0) >= SOLO_CHAMPS_SHOWN) return;
+    if (!cfg.apiKey && !getRiotProxyUrl()) return;
+    // Serialize only the Riot fallback. Each season can arrive independently.
+    riotQueue = riotQueue.then(async () => {
+      if (late.now || late.remaining <= 0) return;
+      const before = p.soloRecent;
+      await addRiotSolo(p, history, id, cfg, late);
+      if (!late.now && p.soloRecent !== before) report();
+    });
+    await riotQueue;
+  }));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([work, new Promise<void>((resolve) => { timer = setTimeout(resolve, ENRICH_MS); })]);
@@ -302,24 +338,17 @@ export const ENRICH_MS = 12_000;
  * stand for solo queue only when nearly all ranked games are solo. */
 export const SEASON_SOLO_SHARE = 0.8;
 
-type RiotIds = Map<ScoutedPlayer, { name: string; tag: string }>;
+type RiotId = { name: string; tag: string };
 
-/** Riot ID (name + tag) of each player, from the client by PUUID. */
-async function riotIdsOf(players: ScoutedPlayer[]): Promise<RiotIds> {
-  const out: RiotIds = new Map();
-  await Promise.all(
-    players.map(async (p) => {
-      try {
-        const id = await invoke<{ gameName?: string; tagLine?: string }>("lcu_get_json", {
-          path: `/lol-summoner/v2/summoners/puuid/${p.puuid}`,
-        });
-        if (id?.gameName && id.tagLine) out.set(p, { name: id.gameName, tag: id.tagLine });
-      } catch {
-        // No Riot ID: no op.gg / Riot extras for this player.
-      }
-    })
-  );
-  return out;
+async function riotIdOf(puuid: string): Promise<RiotId | null> {
+  try {
+    const id = await invoke<{ gameName?: string; tagLine?: string }>("lcu_get_json", {
+      path: `/lol-summoner/v2/summoners/puuid/${puuid}`,
+    });
+    return id?.gameName && id.tagLine ? { name: id.gameName, tag: id.tagLine } : null;
+  } catch {
+    return null;
+  }
 }
 
 interface OpggSummoner {
@@ -331,88 +360,59 @@ interface OpggSummoner {
 /** Most played champions this season (op.gg via our worker) for players
  * whose ranked games are mostly solo queue (Rafael, 13/12: most played, not
  * recent). */
-async function addSeasonMains(riotIds: RiotIds, late: { now: boolean }): Promise<void> {
+async function addSeasonMains(p: ScoutedPlayer, id: RiotId, platform: string, late: { now: boolean }): Promise<void> {
   const proxy = getRiotProxyUrl();
-  if (!proxy || riotIds.size === 0 || late.now) return;
-  let region: string | undefined;
+  const region = OPGG_REGION[platform];
+  if (!proxy || !region || late.now) return;
   try {
-    region = OPGG_REGION[(await settingsOrDefault()).region];
-  } catch {
-    return;
+    const q = new URLSearchParams({ name: id.name, tag: id.tag, region });
+    const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`);
+    const champs = (s.champions ?? []).slice(0, SOLO_CHAMPS_SHOWN);
+    if (late.now || !(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
+    p.soloSeason = s.soloGames;
+    p.soloChamps = champs.map((c) => ({ championId: c.championId, games: c.play, wins: c.win }));
+  } catch (e) {
+    console.warn("[lobbyScout] op.gg season unavailable for a player:", e);
   }
-  if (!region || late.now) return;
-  await Promise.all(
-    [...riotIds].map(async ([p, id]) => {
-      try {
-        const q = new URLSearchParams({ name: id.name, tag: id.tag, region: region! });
-        const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`);
-        const champs = (s.champions ?? []).slice(0, SOLO_CHAMPS_SHOWN);
-        if (late.now || !(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
-        p.soloSeason = s.soloGames;
-        p.soloChamps = champs.map((c) => ({ championId: c.championId, games: c.play, wins: c.win }));
-      } catch (e) {
-        console.warn("[lobbyScout] op.gg season unavailable for a player:", e);
-      }
-    })
-  );
 }
 
 /** The client's PUUID is not the one Riot's API takes (it wants the PUUID
  * encrypted for our key), so each player's is looked up by Riot ID first. */
 async function addRiotSolo(
-  histories: Map<ScoutedPlayer, LcuHistoryGame[]>,
-  riotIds: RiotIds,
-  late: { now: boolean }
+  p: ScoutedPlayer,
+  history: LcuHistoryGame[],
+  { name, tag }: RiotId,
+  cfg: RiotConfig,
+  late: { now: boolean; remaining: number }
 ): Promise<void> {
-  const short = [...histories].filter(
-    ([p]) =>
-      riotIds.has(p) &&
-      p.soloSeason === undefined &&
-      p.soloRecent !== undefined &&
-      (p.soloChamps?.length ?? 0) < SOLO_CHAMPS_SHOWN
-  );
-  if (short.length === 0) return;
-  let cfg: RiotConfig;
   try {
-    cfg = await settingsOrDefault();
-  } catch {
-    return;
-  }
-  if (!cfg.apiKey && !getRiotProxyUrl()) return;
-  // One player at a time, so a full lobby never bursts the shared key.
-  let budget = RIOT_TEAM_MATCHES;
-  for (const [p, history] of short) {
-    if (budget <= 0 || late.now) break;
-    try {
-      const { name, tag } = riotIds.get(p)!;
-      const { puuid } = await getAccountByRiotId(cfg, name, tag, true);
-      if (late.now) break;
-      const ids = await getRecentMatchIds(cfg, puuid, RIOT_SOLO_GAMES, SOLO_QUEUE);
-      if (late.now) break;
-      const known = new Map(soloGamesOf(history).map((g) => [g.gameId, g]));
-      const idNum = (id: string) => Number(id.slice(id.lastIndexOf("_") + 1));
-      const missing = ids.filter((id) => !known.has(idNum(id))).slice(0, budget);
-      budget -= missing.length;
-      // Four at a time, stopping at the deadline (no calls nobody will see).
-      const fetched = [];
-      for (let i = 0; i < missing.length && !late.now; i += 4) {
-        fetched.push(...(await loadMatches(cfg, missing.slice(i, i + 4), 4, false)));
-      }
-      if (late.now) break;
-      const games = new Map(known);
-      for (const m of fetched) {
-        const me = m.participants.find((x) => x.puuid === puuid);
-        if (!me || m.durationSec < REMAKE_SEC) continue;
-        games.set(idNum(m.matchId), { gameId: idNum(m.matchId), championId: me.championId, win: me.win });
-      }
-      const { recent, champs } = champsOf([...games.values()]);
-      if (recent > (p.soloRecent ?? 0)) {
-        p.soloRecent = recent;
-        p.soloChamps = champs;
-      }
-    } catch (e) {
-      console.warn("[lobbyScout] Riot solo queue list unavailable for a player:", e);
+    const { puuid } = await getAccountByRiotId(cfg, name, tag, true);
+    if (late.now) return;
+    const ids = await getRecentMatchIds(cfg, puuid, RIOT_SOLO_GAMES, SOLO_QUEUE);
+    if (late.now) return;
+    const known = new Map(soloGamesOf(history).map((g) => [g.gameId, g]));
+    const idNum = (id: string) => Number(id.slice(id.lastIndexOf("_") + 1));
+    const missing = ids.filter((id) => !known.has(idNum(id))).slice(0, late.remaining);
+    late.remaining -= missing.length;
+    // Four at a time, stopping at the deadline (no calls nobody will see).
+    const fetched = [];
+    for (let i = 0; i < missing.length && !late.now; i += 4) {
+      fetched.push(...(await loadMatches(cfg, missing.slice(i, i + 4), 4, false)));
     }
+    if (late.now) return;
+    const games = new Map(known);
+    for (const m of fetched) {
+      const me = m.participants.find((x) => x.puuid === puuid);
+      if (!me || m.durationSec < REMAKE_SEC) continue;
+      games.set(idNum(m.matchId), { gameId: idNum(m.matchId), championId: me.championId, win: me.win });
+    }
+    const { recent, champs } = champsOf([...games.values()]);
+    if (recent > (p.soloRecent ?? 0)) {
+      p.soloRecent = recent;
+      p.soloChamps = champs;
+    }
+  } catch (e) {
+    console.warn("[lobbyScout] Riot solo queue list unavailable for a player:", e);
   }
 }
 

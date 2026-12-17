@@ -2761,6 +2761,7 @@
     "note": "Cuenta todas tus clasificatorias de la temporada (y Clash, aparte): la app las descarga sola (la primera vez tarda unos minutos). Pulsa un campeón para verlo contra cada rival de línea. El daño y los guardianes no se guardan."
   },
   "simpleHome": {
+    "manualDraft": "Draft manual",
     "lastStep": "Tu última partida",
     "loading": "Cargando tus partidas…",
     "noGames": "Todavía no hay partidas guardadas. Juega una con la app abierta y aquí verás el resumen.",

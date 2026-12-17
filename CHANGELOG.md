@@ -6,6 +6,13 @@ versions match the Tauri app version + the `vX.Y.Z` git tags.
 
 ## [Unreleased]
 
+## [0.6.27] — 2026-12-17
+
+### Fixed
+- Home returns after a match. Manual drafts keep picks when reopening, and the sidebar clears the Home highlight during drafting.
+- Champ select details stay open while the game loads.
+- Scout shows individual seasons as they arrive, preserves completed rows through failures and avoids repeating their lookups on retries.
+
 ## [0.6.26] — 2026-12-17
 
 ### Fixed

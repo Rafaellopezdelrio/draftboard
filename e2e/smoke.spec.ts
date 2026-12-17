@@ -98,6 +98,19 @@ test.describe("Draftboard smoke", () => {
     });
   });
 
+  test("offline home opens a manual draft and returns to home", async ({ page }) => {
+    const home = page.getByTestId("simple-home");
+    const nav = page.getByRole("navigation", { name: "Draftboard" }).getByRole("button", { name: /^(Inicio|Home)$/ });
+    await expect(home).toBeVisible();
+    await expect(nav).toHaveAttribute("aria-current", "page");
+    await home.getByRole("button", { name: /Draft manual|Manual draft/i }).click();
+    await expect(page.getByRole("button", { name: /^(Selección|Champ select)$/ })).toBeVisible();
+    await expect(nav).not.toHaveAttribute("aria-current", "page");
+    await nav.click();
+    await expect(home).toBeVisible();
+    await expect(nav).toHaveAttribute("aria-current", "page");
+  });
+
   test("role selector renders all 5 canonical roles", async ({ page }) => {
     await page.getByText(/(?:Patch|Parche)\s+\d+\.\d+/i).waitFor({ timeout: 30_000 });
     const select = page.locator("select").first();

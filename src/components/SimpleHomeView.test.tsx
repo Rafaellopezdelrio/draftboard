@@ -277,7 +277,7 @@ describe("SimpleHomeView", () => {
     expect(await screen.findByText("Derrota con Zed")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver el repaso completo" }));
     fireEvent.click(screen.getByRole("button", { name: "Preguntar al coach" }));
-    fireEvent.click(screen.getByRole("button", { name: /Ver más detalles/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Draft manual" }));
     expect(onOpenReview).toHaveBeenCalledTimes(1);
     expect(onOpenChat).toHaveBeenCalledTimes(1);
     expect(onShowDetails).toHaveBeenCalledTimes(1);

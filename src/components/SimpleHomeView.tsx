@@ -464,6 +464,9 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
             {matches === null ? t("simpleHome.loading") : t("simpleHome.lastGames", { count: shown.length })}
           </p>
         </div>
+        <button type="button" onClick={onShowDetails} className="iv-btn ml-auto text-xs px-3 py-1.5">
+          {t("simpleHome.manualDraft")}
+        </button>
         <div className="iv-seg" role="group" aria-label={t("simpleHome.queueFilter")}>
           {QUEUE_FILTERS.map((q) => (
             <button key={q} type="button" aria-pressed={queue === q} className="iv-seg-key" onClick={() => setQueue(q)}>
@@ -886,9 +889,6 @@ export function SimpleHomeView({ db, rank, refreshKey, onOpenReview, onOpenChat,
               <li>{t("simpleHome.autoGame")}</li>
               <li>{t("simpleHome.autoAfter")}</li>
             </ol>
-            <button type="button" onClick={onShowDetails} className="iv-btn self-start text-xs px-3 py-1.5">
-              {t("simple.moreDetails")}
-            </button>
           </section>
         </div>
       </div>

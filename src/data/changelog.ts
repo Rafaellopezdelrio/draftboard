@@ -18,6 +18,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.6.27",
+    date: "2026-12-17",
+    highlights: [
+      "Inicio vuelve al terminar la partida y permite abrir el draft manual sin perder tus elecciones.",
+      "La barra lateral deja de marcar Inicio mientras estás en el draft manual.",
+      "Los detalles de la selección siguen abiertos durante la carga de la partida.",
+      "Scout muestra la temporada de cada jugador sin esperar al compañero más lento.",
+      "Si falta un historial, Scout conserva los resultados y evita repetir consultas de jugadores completos.",
+    ],
+    highlightsEn: [
+      "Home returns after a game and lets you reopen a manual draft without losing your picks.",
+      "The sidebar stops highlighting Home during a manual draft.",
+      "Champ select details stay open while the game loads.",
+      "Scout shows each player's season without waiting for the slowest teammate.",
+      "If a history is missing, Scout keeps results and avoids repeat requests for completed players.",
+    ],
+  },
+  {
     version: "0.6.26",
     date: "2026-12-17",
     highlights: [

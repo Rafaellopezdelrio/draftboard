@@ -71,11 +71,12 @@ vi.mock("./services/liveClient", () => ({
   liveRosterKeys: h.liveRosterKeys,
 }));
 vi.mock("./services/lcuService", () => ({
+  hiddenByGame: (p: { nameVisibilityType?: string }) => p.nameVisibilityType === "HIDDEN",
   lcuPositionToRole: (p?: string) => (p === "JUNGLE" ? "JUNGLE" : null),
 }));
 
 // Hooks
-vi.mock("./state/lcuSync", () => ({ useLcuSync: () => h.lcu }));
+vi.mock("./state/lcuSync", () => ({ useLcuSync: () => h.lcu, clearBoardAfterGame: vi.fn() }));
 vi.mock("./components/ui/ToastContainer", () => ({
   useToast: () => ({ push: h.pushToast }),
 }));
@@ -300,23 +301,45 @@ describe("App — boot states and gates", () => {
 });
 
 describe("App — header", () => {
-  it("offline: waiting chip, patch label, draft board shown, no tracking bar", async () => {
+  it("offline: starts at home and lets the user open and leave a manual draft", async () => {
     await renderApp();
     expect(screen.getByText("Esperando cliente")).toBeInTheDocument();
     expect(screen.getByText("Parche 26.21")).toBeInTheDocument();
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
+    expect(screen.queryByTestId("SelectionTab")).not.toBeInTheDocument();
+    act(() => (h.props.SimpleHomeView.onShowDetails as () => void)());
     expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
     expect(h.props.DraftBoard.lcuConnected).toBe(false);
+    act(() => useDraftStore.getState().setPick("enemy", 0, "Ahri"));
+    fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
+    act(() => (h.props.SimpleHomeView.onShowDetails as () => void)());
+    expect(h.props.SelectionTab.enemyKeys).toEqual(["Ahri"]);
     expect(screen.queryByTestId("TrackingStatusBar")).not.toBeInTheDocument();
     expect(screen.queryByText("Caché")).not.toBeInTheDocument();
     expect(screen.queryByText("Datos básicos")).not.toBeInTheDocument();
   });
 
   it("connected with an empty (anonymized) roster hides the draft board and shows the tracking bar", async () => {
+    h.gamePhase.phase = "ChampSelect";
     h.lcu.status = { connected: true, reason: null };
     await renderApp();
     expect(screen.getByText("Conectado")).toBeInTheDocument();
+    expect(screen.getByTestId("SelectionTab")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
     expect(screen.getByTestId("TrackingStatusBar")).toBeInTheDocument();
+  });
+
+  it("shows a real lobby before the phase poll and returns home when the roster clears", async () => {
+    h.lcu.session = { myTeam: [{ cellId: 0, championId: 0 }], theirTeam: [] };
+    const { rerender } = await renderApp();
+    expect(screen.getByTestId("SelectionTab")).toBeInTheDocument();
+    h.lcu.session = { myTeam: [], theirTeam: [] };
+    rerender(<App />);
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
+    act(() => (h.props.SimpleHomeView.onShowDetails as () => void)());
+    expect(h.props.SelectionTab.session).toBeNull();
+    expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
   });
 
   it("connected with roster data keeps the draft board", async () => {
@@ -512,6 +535,7 @@ describe("App — keyboard shortcuts and palette", () => {
 });
 
 describe("App — center tabs", () => {
+  beforeEach(() => { h.gamePhase.phase = "ChampSelect"; });
   const tab = (name: string) => screen.getByRole("button", { name });
 
   it("defaults to Selección with the picks panels", async () => {
@@ -560,6 +584,20 @@ describe("App — center tabs", () => {
 });
 
 describe("App — in-game wiring", () => {
+  it("returns home after an actual game even if the manual board was open before it", async () => {
+    h.lcu.status = { connected: true, reason: null };
+    const { rerender } = await renderApp();
+    act(() => (h.props.SimpleHomeView.onShowDetails as () => void)());
+    expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
+    h.gamePhase.phase = "InProgress";
+    rerender(<App />);
+    expect(screen.getByTestId("LiveTab")).toBeInTheDocument();
+    h.gamePhase.phase = "EndOfGame";
+    rerender(<App />);
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
+    expect(screen.queryByTestId("SelectionTab")).not.toBeInTheDocument();
+  });
+
   it("adopts the Live Client champion, role and roster while in game", async () => {
     const me = { championName: "JarvanIV", position: "JUNGLE" };
     h.findMyPlayer.mockReturnValue(me);
@@ -650,7 +688,7 @@ describe("App — simple view (default)", () => {
     expect(await screen.findByTestId("AiChatView")).toBeInTheDocument();
   });
 
-  it("home 'more details' opens the full layout (to set up a draft by hand)", async () => {
+  it("manual draft opens the full layout from home", async () => {
     await renderApp();
     act(() => (h.props.SimpleHomeView.onShowDetails as () => void)());
     expect(screen.getByTestId("DraftBoard")).toBeInTheDocument();
@@ -728,6 +766,21 @@ describe("App — simple view (default)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
     expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
+  });
+
+  it("keeps details through the loading screen and clears them after the match", async () => {
+    h.gamePhase.phase = "ChampSelect";
+    const { rerender } = await renderApp();
+    act(() => (h.props.SimpleDraftView.onShowDetails as () => void)());
+    h.gamePhase.phase = "GameStart";
+    rerender(<App />);
+    expect(screen.getByTestId("SelectionTab")).toBeInTheDocument();
+    h.gamePhase.phase = "InProgress";
+    rerender(<App />);
+    expect(screen.getByTestId("LiveTab")).toBeInTheDocument();
+    h.gamePhase.phase = "Lobby";
+    rerender(<App />);
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
   });
 
   it("in game the simple live screen shows; details brings the full live panel and back", async () => {

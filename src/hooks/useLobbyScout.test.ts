@@ -47,6 +47,19 @@ describe("useLobbyScout", () => {
     expect(result.current.missing).toEqual([]);
   });
 
+  it("keeps partial progress if that team's request rejects", async () => {
+    const myTeam = [...session.myTeam, { cellId: 1, championId: 0, puuid: "c" }];
+    mockScoutTeam.mockImplementationOnce(async (_, progress) => {
+      progress([player(0, "a", 5), null]);
+      throw new Error("timeout");
+    }).mockResolvedValueOnce([player(5, "b", 9)]);
+    const { result } = renderHook(() => useLobbyScout({ ...session, myTeam }, "a"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.myTeam[0]?.soloRecent).toBe(5);
+    expect(result.current.theirTeam[0]?.soloRecent).toBe(9);
+    expect(result.current.missing).toMatchObject([{ cellId: 1, enemy: false, pending: false }]);
+  });
+
   it("degrades on a rejected team and never lists a hidden player's name", async () => {
     mockScoutTeam.mockRejectedValueOnce(new Error("503")).mockResolvedValueOnce([player(5, "b", 0)]);
     const { result } = renderHook(() => useLobbyScout({ ...session, myTeam: [

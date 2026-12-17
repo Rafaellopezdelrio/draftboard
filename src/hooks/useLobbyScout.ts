@@ -118,16 +118,18 @@ export function useLobbyScout(session: LcuChampSelectSession | null, myPuuid: st
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
       const start = (team: LcuPlayer[], side: "mine" | "theirs") => {
         const input = asInput(team);
+        let latest: Teams[0] = input.filter((p) => p.puuid || p.summonerId).map(() => null);
         const publish = (rows: Teams[0], done = false) => {
+          latest = rows;
           snapshot[side] = shown ? keepBetter(shown[side], rows) : rows;
           snapshot.done[side === "mine" ? 0 : 1] = done;
           if (snapshot.done.every(Boolean) && incomplete([snapshot.mine, snapshot.theirs]) && cache.get(key) === request)
             cache.delete(key);
           request.listeners.forEach((notify) => notify(snapshot));
         };
-        void scoutTeam(input, publish).then(
+        void scoutTeam(input, publish, shown?.[side]).then(
           (rows) => publish(rows, true),
-          () => publish(input.filter((p) => p.puuid || p.summonerId).map(() => null), true)
+          () => publish(latest, true)
         );
       };
       start(session.myTeam, "mine");
