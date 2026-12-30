@@ -18,9 +18,9 @@ Se hace a mano. **«Restaurar» dentro de la app no sirve para esto:** la 0.6.27
 1. Misma cuenta de Windows de siempre. Cierra la app del todo (icono junto al reloj, Salir) y mira en el Administrador de tareas que no quede abierta.
 2. Muestra las extensiones de los archivos en el Explorador.
 3. Copia la carpeta `%APPDATA%\<identificador de la app>` entera a un sitio del disco que no se suba a la nube, y comprueba que ocupa lo mismo.
-4. Busca en `backups` el `pre-v15-from-v12-….db` más reciente (acaba en `.db`, no en `.json`; vale un número menor de 12). **Si no hay, o solo hay v13 o v14, para:** no significa que los datos sean antiguos, puede ser una instalación que empezó con la 0.7.0.
+4. Busca en `backups` el `pre-v15-from-v12-….db` más reciente (acaba en `.db`, no en `.json`; vale un número menor de 12). **Si no hay, o solo hay v13 o v14, para:** no significa que los datos sean antiguos, puede ser una instalación que empezó con la 0.7.0. Mira que ocupe más de 0 KB y que esté al lado su `.json`: sin él, la copia no se comprobó y no vale.
 5. Mueve a esa copia, en una carpeta aparte, **todos** los archivos que empiecen por `lol-draft-advisor.db`. No borres ninguno.
-6. Pon la copia del paso 4 en la carpeta de datos con el nombre exacto `lol-draft-advisor.db`.
+6. Pon la copia del paso 4 en `%APPDATA%\<identificador de la app>` (no en la carpeta aparte) con el nombre exacto `lol-draft-advisor.db`.
 7. Pasa el instalador antiguo con la misma opción que tenías (para todos o solo para mí), eligiendo «No desinstalar» y sin marcar el borrado de datos.
 8. Abre la app y comprueba partidas, drafts, conversaciones y ajustes.
 

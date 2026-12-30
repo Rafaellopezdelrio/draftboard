@@ -852,12 +852,13 @@ fn backup_before_migration(
     let to = migrations.iter().map(|m| m.0).max().unwrap_or(0);
     let prefix = format!("{PRE_UPDATE_PREFIX}{to}-from-v{from}-");
     let copy = verified_backup(app_data, &prefix, from)?;
-    prune_copies(app_data, &prefix, KEEP_PRE_UPDATE);
+    prune_copies(app_data, &copy, &prefix, KEEP_PRE_UPDATE);
     Ok(Some(copy))
 }
 
-/// Keep the newest `keep` copies of that prefix (names sort by time).
-fn prune_copies(app_data: &std::path::Path, prefix: &str, keep: usize) {
+/// Keep `keep` copies of that prefix: the one just made and the newest of the
+/// others (names sort by time, but the PC's clock may have gone back).
+fn prune_copies(app_data: &std::path::Path, made: &std::path::Path, prefix: &str, keep: usize) {
     let Ok(dir) = std::fs::read_dir(app_data.join("backups")) else {
         return;
     };
@@ -868,10 +869,11 @@ fn prune_copies(app_data: &std::path::Path, prefix: &str, keep: usize) {
             p.file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.starts_with(prefix) && n.ends_with(".db"))
+                && p != made
         })
         .collect();
     copies.sort();
-    for old in copies.iter().rev().skip(keep) {
+    for old in copies.iter().rev().skip(keep.saturating_sub(1)) {
         let _ = std::fs::remove_file(old);
         let _ = std::fs::remove_file(manifest_path(old));
     }
@@ -1069,7 +1071,7 @@ fn preboot_db_integrity_check_and_quarantine(
         }
         Ok(false) => {}
         // Still staged: a file could not be moved. It is tried again next time.
-        Err(e) if app_data.join(PENDING_RESTORE_FILE).exists() => {
+        Err(e) if is_there(&app_data.join(PENDING_RESTORE_FILE)) != Ok(false) => {
             return Err(format!("restore: {e}"));
         }
         Err(e) => eprintln!("[db-restore] pending restore failed: {e}"),
@@ -1350,12 +1352,10 @@ fn secure_wal_without_db(app_data: &std::path::Path) -> Result<(), String> {
         .filter(|m| m["wal"] == true)
         .and_then(|m| m["epoch"].as_u64())
         .map(|epoch| app_data.join(format!("corrupt-{epoch}.db")));
-    let replaced = app_data
-        .join(PENDING_RESTORE_FILE)
-        .exists()
-        .then(|| app_data.join(PRE_RESTORE_FILE));
+    let replaced =
+        is_there(&app_data.join(PENDING_RESTORE_FILE))?.then(|| app_data.join(PRE_RESTORE_FILE));
     for db in [damaged, replaced].into_iter().flatten() {
-        if db.exists() && !sidecar(&db, "-wal").exists() {
+        if is_there(&db)? && !is_there(&sidecar(&db, "-wal"))? {
             return move_db(&live, &db);
         }
     }
@@ -1896,6 +1896,12 @@ fn keep_settings_of_this_pc(copy: &std::path::Path, own: &OwnSettings) -> rusqli
     tx.commit()
 }
 
+/// Not being able to look is not the same as "there is none".
+fn is_there(path: &std::path::Path) -> Result<bool, String> {
+    path.try_exists()
+        .map_err(|e| format!("can't look for a file: {e}"))
+}
+
 /// Swap a staged restore into place. Must run before anything opens the DB.
 /// The current DB is kept as `.pre-restore` (one undo hop) with its `-wal`, so
 /// it can't be replayed into the restored file. Returns true when a restore was
@@ -1914,7 +1920,7 @@ fn apply_pending_restore_with(
 ) -> Result<bool, String> {
     use std::fs;
     let pending = app_data.join(PENDING_RESTORE_FILE);
-    if !pending.exists() {
+    if !is_there(&pending)? {
         return Ok(false);
     }
     // Dropped, not left for the next start: the app has to open meanwhile. The
@@ -1940,7 +1946,7 @@ fn apply_pending_restore_with(
     }
     let live = app_data.join(DB_FILE);
     let pre_restore = app_data.join(PRE_RESTORE_FILE);
-    let had_live = live.exists();
+    let had_live = is_there(&live)?;
     if had_live {
         if let Err(e) = protect_set_aside(app_data, protect) {
             return dropped(&e);
@@ -1953,7 +1959,7 @@ fn apply_pending_restore_with(
     }
     if had_live {
         // An earlier restore's safety copy may hold what was created before it.
-        if pre_restore.exists() || sidecar(&pre_restore, "-wal").exists() {
+        if is_there(&pre_restore)? || is_there(&sidecar(&pre_restore, "-wal"))? {
             let older = older_copy(app_data)?;
             fs::create_dir_all(app_data.join("backups"))
                 .map_err(|e| e.to_string())
@@ -2008,7 +2014,7 @@ pub async fn db_restore_from(app: tauri::AppHandle, source_path: String) -> Resu
         &app_data,
         std::path::Path::new(&source_path),
         sources,
-        || copy_before(&app_data, "before-restore-v"),
+        || copy_before(&app_data, "before-restore-v").map(|_| ()),
     )
 }
 
@@ -2020,25 +2026,53 @@ pub async fn db_backup_before_resync(app: tauri::AppHandle) -> Result<(), String
         .path()
         .app_data_dir()
         .map_err(|e| format!("can't resolve app data dir: {e}"))?;
-    copy_before(&app_data, BEFORE_RESYNC_PREFIX)?;
-    prune_copies(&app_data, BEFORE_RESYNC_PREFIX, KEEP_PRE_UPDATE);
+    copy_before_resync(
+        &app_data,
+        crate::MIGRATION_SOURCES
+            .get()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]),
+    )
+}
+
+fn copy_before_resync(
+    app_data: &std::path::Path,
+    migrations: &[(i64, &str)],
+) -> Result<(), String> {
+    let copy = copy_before(app_data, BEFORE_RESYNC_PREFIX)?.ok_or("there is no DB to copy")?;
+    // One that the app itself would refuse to restore is no copy.
+    let usable =
+        rusqlite::Connection::open_with_flags(&copy, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|e| format!("open copy: {e}"))
+            .and_then(|c| {
+                check_compatible(&c, migrations).map_err(|e| format!("copy not usable: {e}"))
+            });
+    if let Err(e) = usable {
+        let _ = std::fs::remove_file(&copy);
+        let _ = std::fs::remove_file(manifest_path(&copy));
+        return Err(e);
+    }
+    prune_copies(app_data, &copy, BEFORE_RESYNC_PREFIX, KEEP_PRE_UPDATE);
     Ok(())
 }
 
 /// What is there now stays in a verified copy of its own, whichever version of
 /// the app does what comes next. No copy, no restore.
-fn copy_before(app_data: &std::path::Path, prefix: &str) -> Result<(), String> {
+fn copy_before(
+    app_data: &std::path::Path,
+    prefix: &str,
+) -> Result<Option<std::path::PathBuf>, String> {
     let live = app_data.join(DB_FILE);
     if !live
         .try_exists()
         .map_err(|e| format!("can't read the DB: {e}"))?
     {
-        return Ok(());
+        return Ok(None);
     }
     let (version, _) = rusqlite::Connection::open(&live)
         .and_then(|c| migration_state(&c, &[]))
         .map_err(|e| format!("read current DB: {e}"))?;
-    verified_backup(app_data, &format!("{prefix}{version}-"), version).map(|_| ())
+    verified_backup(app_data, &format!("{prefix}{version}-"), version).map(Some)
 }
 
 #[cfg(test)]
@@ -3051,8 +3085,10 @@ mod tests {
         assert_eq!(failed, Err("disk full".to_string()));
         assert!(!pending.exists());
         assert!(!dir.join(format!("{PENDING_RESTORE_FILE}.tmp")).exists());
-        stage_restore_after(&dir, &copy, M, || copy_before(&dir, "before-restore-v"))
-            .expect("stage");
+        stage_restore_after(&dir, &copy, M, || {
+            copy_before(&dir, "before-restore-v").map(|_| ())
+        })
+        .expect("stage");
         assert!(pending.exists());
         let kept = files_starting(&dir.join("backups"), "before-restore-v2-");
         assert_eq!(kept.len(), 2); // the copy and its manifest
@@ -3068,6 +3104,38 @@ mod tests {
         let kept = files_starting(&dir.join("backups"), "before-resync-v2-");
         assert_eq!(kept.len(), 2); // the copy and its manifest
         assert_eq!(rows_of(&kept[0]), rows_of(&dir.join(DB_FILE)));
+        // The PC's clock went back: the new copy looks the oldest, and stays.
+        for n in 1..=KEEP_PRE_UPDATE {
+            let later = dir.join(format!("backups/before-resync-v2-2099-01-0{n}-1.db"));
+            std::fs::write(later, b"x").expect("later copy");
+        }
+        std::fs::remove_file(&kept[0]).expect("clean");
+        copy_before_resync(&dir, M).expect("copy");
+        let left = files_starting(&dir.join("backups"), "before-resync-v2-");
+        let dbs = |year: &str| {
+            let is = |p: &&std::path::PathBuf| {
+                let n = p.to_string_lossy();
+                n.ends_with(".db") && n.contains(year)
+            };
+            left.iter().filter(is).count()
+        };
+        assert_eq!(
+            (dbs("v2-2099"), dbs("")),
+            (KEEP_PRE_UPDATE - 1, KEEP_PRE_UPDATE)
+        );
+        // A copy that could not be restored doesn't count, and is not left there.
+        let conn = rusqlite::Connection::open(dir.join(DB_FILE)).expect("open");
+        conn.execute_batch("CREATE VIEW odd AS SELECT 1;")
+            .expect("view");
+        drop(conn);
+        assert!(copy_before_resync(&dir, M).is_err());
+        assert_eq!(
+            files_starting(&dir.join("backups"), "before-resync-v2-").len(),
+            left.len()
+        );
+        std::fs::remove_file(dir.join(DB_FILE)).expect("no DB");
+        assert!(copy_before_resync(&dir, M).is_err());
+        drop(live_db_at(&dir, 2));
         // No place for the copy: it says so, and nothing may be deleted.
         std::fs::remove_dir_all(dir.join("backups")).expect("clean");
         std::fs::write(dir.join("backups"), b"x").expect("block");

@@ -46,8 +46,10 @@ export async function saveDraft(
   // account's, and whose it is comes out with its game.
   const me = saved?.puuid && saved.riotIdName ? await getCurrentSummoner().catch(() => null) : null;
   const cfg = me?.gameName && !isClientAccount(saved, me) ? null : saved;
-  // One saved before the app followed the player is of nobody yet.
-  const mine = "game_id = $12 AND (account IS NULL OR (account IS $10 AND region IS $11))";
+  // One saved before the app followed the player is of nobody yet. Numbers
+  // repeat across regions: only one of this same champ select is this draft.
+  const near = `account IS NULL AND ts_ms BETWEEN $1 - ${LONG_WAIT_MS} AND $1 + ${LONG_WAIT_MS}`;
+  const mine = `game_id = $12 AND ((${near}) OR (account IS $10 AND account IS NOT NULL AND region IS $11))`;
   const r = await db.execute(
     `INSERT INTO drafts
        (ts_ms, ally_keys, enemy_keys, banned_keys, picked_key, suggested_keys, followed_suggestion, team_mode, team_style, account, region, match_id${gameId ? ", game_id" : ""})
@@ -73,8 +75,8 @@ export async function saveDraft(
   );
   if (gameId && r.rowsAffected === 0) {
     const [had] = await db.select<Array<{ id: number; picked_key: string; suggested_keys: string }>>(
-      "SELECT id, picked_key, suggested_keys FROM drafts WHERE game_id = $1 AND (account IS NULL OR (account IS $2 AND region IS $3)) ORDER BY id DESC LIMIT 1",
-      [gameId, cfg?.puuid || null, cfg?.puuid ? cfg.region?.toUpperCase() ?? null : null]
+      `SELECT id, picked_key, suggested_keys FROM drafts WHERE game_id = $2 AND ((${near}) OR (account IS $3 AND account IS NOT NULL AND region IS $4)) ORDER BY id DESC LIMIT 1`,
+      [d.tsMs, gameId, cfg?.puuid || null, cfg?.puuid ? cfg.region?.toUpperCase() ?? null : null]
     );
     if (d.pickedKey && had.picked_key !== d.pickedKey)
       await updateDraftPick(had.id, d.pickedKey, d.allyKeys, followedAdvice(d.pickedKey, had.suggested_keys.split(",")));
@@ -146,7 +148,9 @@ const CLOCK_SLACK_MS = 60 * 1000;
  * by setDraftDoubt gets none. A draft of nobody known that fits games of two
  * accounts is marked the same way: with one history deleted, the other account
  * would take it. So is one that an older version linked to an account's game
- * and that no longer goes with any game of that account.
+ * and that no longer goes with any game of that account. One linked to a game
+ * of nobody known keeps it, whatever fits of another account's, until that game
+ * has its owner: the link is what will tell whose the draft is.
  */
 export async function linkDrafts(): Promise<void> {
   if (!isTauri()) return;
@@ -189,7 +193,11 @@ export async function linkDrafts(): Promise<void> {
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id
      FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM doubts) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id
-           FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1 AND d.id NOT IN (SELECT draft_id FROM doubts)) r
+           FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1 AND d.id NOT IN (SELECT draft_id FROM doubts)
+           WHERE d.id IN (SELECT draft_id FROM doubts) OR (b.draft_id IS NOT NULL AND b.account IS NULL)
+             OR d.account IS NOT NULL OR d.game_id IS NOT NULL
+             OR NOT EXISTS (SELECT 1 FROM g WHERE g.id = d.match_row AND g.account IS NULL)
+             OR d.match_row IN (SELECT row_id FROM best WHERE nth = 1)) r
      WHERE drafts.id = r.id AND drafts.match_row IS NOT ${DOUBTFUL} AND (drafts.match_id IS NOT r.found OR drafts.match_row IS NOT r.row_id)`,
     [CLOCK_SLACK_MS, MAX_WAIT_MS, LONG_WAIT_MS]
   );
