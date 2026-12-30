@@ -1,0 +1,130 @@
+name: Installer rehearsal
+run-name: ${{ github.ref_name == 'ensayo-firmado' && 'DEFINITIVE rehearsal, signed installer' || 'Preliminary rehearsal, unsigned (not valid to publish)' }}
+
+# Throw-away Windows: the public 0.6.27 installers, then the candidate over them,
+# with invented data. Never publishes nor uses the signing key.
+#   Branch ensayo-instalador: preliminary. Builds the candidate here, unsigned.
+#   Branch ensayo-firmado:    definitive. ensayo/firmado.json says which signed
+#                             installer was approved (commit, version, SHA-256). Only
+#                             that file is rehearsed, taken from the release while it
+#                             is still a draft. Anything missing stops it.
+on:
+  push:
+    branches: [ensayo-instalador, ensayo-firmado]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: github.ref_name == 'ensayo-instalador'
+    uses: ./.github/workflows/ci.yml
+
+  # A draft release is invisible without write permission. Only this job has it, and
+  # it runs nothing of the repository or its dependencies. The cache is not public.
+  signed:
+    name: Fetch the approved draft
+    if: github.ref_name == 'ensayo-firmado'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.draft.outputs.sha }}
+      cache: ${{ steps.draft.outputs.cache }}
+    steps:
+      - id: draft
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'; $r = $env:GITHUB_REPOSITORY
+          $f = (gh api "repos/$r/contents/ensayo/firmado.json?ref=$env:GITHUB_SHA" -H 'Accept: application/vnd.github.raw') -join "`n" | ConvertFrom-Json
+          if ($f.version -ne '0.7.0' -or $f.commit -notmatch '^[0-9a-f]{40}$' -or $f.sha256 -notmatch '^[0-9a-fA-F]{64}$') { throw 'firmado.json no esta completo' }
+          $v = "v$($f.version)"; $d = gh release view $v --repo $r --json isDraft,tagName | ConvertFrom-Json; if (!$d.isDraft -or $d.tagName -ne $v) { throw 'no es un borrador' }
+          $exe = "Draftboard_$($f.version)_x64-setup.exe"
+          gh release download $v --repo $r --dir signed --pattern $exe --pattern "$exe.sig"; if ($LASTEXITCODE) { throw 'no se puede bajar el instalador firmado' }
+          if ((Get-FileHash "signed\$exe").Hash -ne $f.sha256) { throw 'el instalador firmado no es el aprobado' }
+          "sha=$($f.sha256)", "cache=signed-$env:GITHUB_RUN_ID-$((Get-FileHash "signed\$exe").Hash)-$((Get-FileHash "signed\$exe.sig").Hash)" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+      - uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: signed
+          key: ${{ steps.draft.outputs.cache }}
+
+  rehearsal:
+    name: ${{ github.ref_name == 'ensayo-firmado' && 'DEFINITIVE rehearsal' || 'Preliminary rehearsal' }}
+    needs: signed
+    if: ${{ !cancelled() && (needs.signed.result == 'success' || (github.ref_name == 'ensayo-instalador' && needs.signed.result == 'skipped')) }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PAGES: https://github.com/Rafaellopezdelrio/draftboard/releases/download
+      MODE: ${{ github.ref_name == 'ensayo-firmado' && 'definitive' || 'preliminary' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: The branch and its file say the same mode
+        shell: powershell
+        run: if ((Test-Path ensayo\firmado.json) -ne ($env:MODE -eq 'definitive')) { throw "la rama es $env:MODE y firmado.json dice lo contrario" }
+      - if: github.ref_name == 'ensayo-firmado'
+        uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: signed
+          key: ${{ needs.signed.outputs.cache }}
+          fail-on-cache-miss: true
+      - if: github.ref_name == 'ensayo-firmado'
+        name: This branch is the approved code
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $f = Get-Content ensayo\firmado.json -Raw | ConvertFrom-Json
+          $tag = git rev-parse "v$($f.version)^{commit}"; if ($LASTEXITCODE -or $tag -ne $f.commit) { throw "la etiqueta es $tag, no el codigo aprobado" }
+          git diff --quiet $f.commit HEAD -- . ':!ensayo' ':!.github/workflows/ensayo-instalador.yml'; if ($LASTEXITCODE) { throw 'esta rama no es el codigo aprobado' }
+      - run: npm ci
+      - if: github.ref_name == 'ensayo-instalador'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - if: github.ref_name == 'ensayo-instalador'
+        name: Build without signature
+        run: npx tauri build --config ensayo/sin-firma.conf.json
+      # MODE and APROBADA go in the steps themselves: there nothing run before can change them.
+      - name: Prepare the pack
+        shell: powershell
+        env:
+          MODE: ${{ github.ref_name == 'ensayo-firmado' && 'definitive' || 'preliminary' }}
+          APROBADA: ${{ needs.signed.outputs.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item ensayo C:\PACK -Recurse; New-Item -ItemType Directory -Force C:\PACK\instaladores | Out-Null; New-Item -ItemType File C:\QA-DESECHABLE.txt | Out-Null
+          $e = Get-Content C:\PACK\esperado.json -Raw | ConvertFrom-Json
+          if ((Get-FileHash C:\PACK\datos\base-0627-inventada.db).Hash -ne $e.base) { throw 'la base inventada no es la del pack' }
+          $new = if ($env:MODE -eq 'definitive') { 'signed\Draftboard_0.7.0_x64-setup.exe' } else { 'src-tauri\target\release\bundle\nsis\Draftboard_0.7.0_x64-setup.exe' }
+          $to = 'C:\PACK\instaladores\Draftboard_0.7.0_x64-setup.exe.NO-ABRIR'; Copy-Item $new $to
+          # Definitive: the approved fingerprint rules, whatever was copied. The rehearsal checks it again before running it.
+          $sha = (Get-FileHash $to).Hash
+          if ($env:MODE -eq 'definitive') { $f = Get-Content ensayo\firmado.json -Raw | ConvertFrom-Json; $sha = $env:APROBADA; if (!$sha) { throw 'falta la huella aprobada' }; node ensayo\aviso.cjs . $to "$new.sig" $f.version $sha; if ($LASTEXITCODE) { throw 'lo copiado no es el instalador aprobado' } }
+          ($e.instaladores | Where-Object archivo -like '*0.7.0*').huella = $sha
+          curl.exe -sSfL -o C:\PACK\instaladores\Draftboard_0.6.27_x64-setup.exe.NO-ABRIR "$env:PAGES/v0.6.27/Draftboard_0.6.27_x64-setup.exe"; if ($LASTEXITCODE) { throw 'exe 0.6.27' }
+          curl.exe -sSfL -o C:\PACK\instaladores\Draftboard_0.6.27_x64_es-ES.msi.NO-ABRIR "$env:PAGES/v0.6.27/Draftboard_0.6.27_x64_es-ES.msi"; if ($LASTEXITCODE) { throw 'msi 0.6.27' }
+          7z x $to -oC:\DENTRO -y | Out-Null; if ($LASTEXITCODE) { throw '7z' }
+          $app = @(Get-ChildItem -LiteralPath C:\DENTRO -Recurse -Filter lol-draft-advisor-app.exe); if ($app.Count -ne 1) { throw "programas dentro: $($app.Count)" }; $e.programa070 = (Get-FileHash -LiteralPath $app[0].FullName).Hash
+          "$env:MODE rehearsal, candidate $sha, program $($e.programa070)"
+          [IO.File]::WriteAllText('C:\PACK\esperado.json', ($e | ConvertTo-Json -Depth 5))
+      - name: Rehearse
+        shell: powershell
+        env:
+          APROBADA: ${{ needs.signed.outputs.sha }}
+          QA_PLAYWRIGHT: ${{ github.workspace }}\node_modules\playwright
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\PACK\ensayo-windows.ps1 -Pack C:\PACK; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: C:\PACK\fotos
