@@ -1,0 +1,58 @@
+name: The public 0.6.27 finds the 0.7.0
+run-name: The public 0.6.27 finds the 0.7.0 and updates with its own button
+
+# After publishing, in a throw-away Windows and with invented data: the real public
+# 0.6.27, the real notice of the server, the real download and the real button.
+on:
+  push:
+    branches: [comprueba-0700]
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PAGES: https://github.com/Rafaellopezdelrio/draftboard/releases/download
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: Update
+        shell: powershell
+        env:
+          QA_PLAYWRIGHT: ${{ github.workspace }}\node_modules\playwright
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item ensayo C:\PACK -Recurse; $i = 'C:\PACK\instaladores'; New-Item -ItemType Directory -Force $i | Out-Null; New-Item -ItemType File C:\QA-DESECHABLE.txt | Out-Null
+          foreach ($f in 'v0.6.27/Draftboard_0.6.27_x64-setup.exe', 'v0.6.27/Draftboard_0.6.27_x64_es-ES.msi', 'v0.7.0/Draftboard_0.7.0_x64-setup.exe') { curl.exe -sSfL -o "$i\$(Split-Path $f -Leaf).NO-ABRIR" "$env:PAGES/$f"; if ($LASTEXITCODE) { throw $f } }
+          $e = Get-Content C:\PACK\esperado.json -Raw | ConvertFrom-Json; ($e.instaladores | Where-Object archivo -like '*0.7.0*').huella = '8664A861D24E3AF97A5C3947014658DC9DBDF15D2512FA5BF1325CBFE06752C0'
+          7z x "$i\Draftboard_0.7.0_x64-setup.exe.NO-ABRIR" -oC:\DENTRO -y | Out-Null; if ($LASTEXITCODE) { throw '7z' }
+          $e.programa070 = (Get-FileHash -LiteralPath @(Get-ChildItem -LiteralPath C:\DENTRO -Recurse -Filter lol-draft-advisor-app.exe)[0].FullName).Hash; [IO.File]::WriteAllText('C:\PACK\esperado.json', ($e | ConvertTo-Json -Depth 5))
+          # The rehearsal's own tools, up to where it cuts our server off: here it has to answer.
+          $t = Get-Content C:\PACK\ensayo-windows.ps1 -Raw; $cut = $t.IndexOf('# The invented key and names must not reach'); if ($cut -lt 0) { throw 'no encaja' }
+          $more = @'
+          Add-Content "$env:WINDIR\System32\drivers\etc\hosts" @('europe', 'americas', 'asia', 'sea', 'euw1', 'na1' | ForEach-Object { "127.0.0.1 $_.api.riotgames.com" })
+          Pack 'prepara' '-Que', 'instaladores'; New-Item -ItemType Directory -Force "$Pack\fotos" | Out-Null
+          Setup $old '/S', '/AllUsers'; Pack 'prepara' '-Que', 'datos'; Use-App '0.6.27'; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Draftboard' "`"$(App-Path)`" --minimized"; Photo 'caso4-antes'
+          '### La 0.6.27 publica, abierta como siempre y con internet'
+          Start-Process (App-Path); node "$Pack\pulsa.cjs" 0.7.0 "$Pack\fotos\aviso.png"; if ($LASTEXITCODE) { $script:fallos++ }
+          # The installer is started by the app, not by this script: answer the language it asks for.
+          $said = @(); $done = $false
+          for ($n = 0; $n -lt 300 -and !$done; $n++) {
+            $s = @(Get-Process | Where-Object { $_.Name -match 'installer|setup' -and $_.Name -notmatch 'Trusted' }); foreach ($x in $s) { foreach ($a in [Dialogs]::Answer($x.Id, $true, $false)) { if ($said -notcontains $a) { $said += $a; "  $($x.Name): $a" } } }
+            $v = Get-ChildItem $Sitio.Programas -Filter $Exe -ErrorAction SilentlyContinue | Select-Object -First 1; $done = !$s -and $v -and $v.VersionInfo.ProductVersion -eq '0.7.0'; Start-Sleep -Milliseconds 400
+          }
+          if ($done) { 'PASA  queda puesta la 0.7.0' } else { Fail 'la 0.7.0 no se instala' }
+          Check-Reopened; Use-App '0.7.0' 'datos'; Photo 'caso4-despues'; Compare-Case '4'
+          "FALLOS: $script:fallos"; exit $script:fallos
+          '@
+          [IO.File]::WriteAllText('C:\PACK\comprueba.ps1', $t.Substring(0, $cut) + $more)
+          powershell -NoProfile -ExecutionPolicy Bypass -File C:\PACK\comprueba.ps1 -Pack C:\PACK; exit $LASTEXITCODE
