@@ -48,7 +48,7 @@ export async function saveDraft(
   const cfg = me?.gameName && !isClientAccount(saved, me) ? null : saved;
   // One saved before the app followed the player is of nobody yet. Numbers
   // repeat across regions: only one of this same champ select is this draft.
-  const near = `account IS NULL AND ts_ms BETWEEN $1 - ${LONG_WAIT_MS} AND $1 + ${LONG_WAIT_MS}`;
+  const near = `account IS NULL AND ts_ms BETWEEN $1 - ${MAX_WAIT_MS} AND $1 + ${MAX_WAIT_MS}`;
   const mine = `game_id = $12 AND ((${near}) OR (account IS $10 AND account IS NOT NULL AND region IS $11))`;
   const r = await db.execute(
     `INSERT INTO drafts
@@ -148,9 +148,10 @@ const CLOCK_SLACK_MS = 60 * 1000;
  * by setDraftDoubt gets none. A draft of nobody known that fits games of two
  * accounts is marked the same way: with one history deleted, the other account
  * would take it. So is one that an older version linked to an account's game
- * and that no longer goes with any game of that account. One linked to a game
- * of nobody known keeps it, whatever fits of another account's, until that game
- * has its owner: the link is what will tell whose the draft is.
+ * and that no longer goes with any game of that account, or to a game of nobody
+ * known that another draft takes or that it no longer fits. While it does fit,
+ * it keeps that game even if one of another account fits too: once the game has
+ * its owner, the link is what tells whose the draft is.
  */
 export async function linkDrafts(): Promise<void> {
   if (!isTauri()) return;
@@ -190,14 +191,18 @@ export async function linkDrafts(): Promise<void> {
            OR (o.match_id = d.match_id AND NOT EXISTS (SELECT 1 FROM matches k WHERE k.id = d.match_row))
          LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1
        WHERE d.account IS NULL AND d.game_id IS NULL AND o.account IS NOT NULL AND o.account IS NOT b.account
+       UNION SELECT d.id FROM drafts d
+         JOIN g o ON o.id = d.match_row AND o.account IS NULL
+         LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1
+         LEFT JOIN g n ON n.id = b.row_id
+       WHERE d.account IS NULL AND d.game_id IS NULL AND (n.id IS NULL OR (n.account IS NOT NULL AND n.game IS NOT o.game))
+         AND (o.id IN (SELECT row_id FROM best WHERE nth = 1) OR NOT EXISTS (SELECT 1 FROM fits f WHERE f.draft_id = d.id AND f.row_id = o.id))
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id
      FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM doubts) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id
            FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1 AND d.id NOT IN (SELECT draft_id FROM doubts)
-           WHERE d.id IN (SELECT draft_id FROM doubts) OR (b.draft_id IS NOT NULL AND b.account IS NULL)
-             OR d.account IS NOT NULL OR d.game_id IS NOT NULL
-             OR NOT EXISTS (SELECT 1 FROM g WHERE g.id = d.match_row AND g.account IS NULL)
-             OR d.match_row IN (SELECT row_id FROM best WHERE nth = 1)) r
+           WHERE d.id IN (SELECT draft_id FROM doubts) OR d.game_id IS NOT NULL
+             OR NOT EXISTS (SELECT 1 FROM fits f WHERE f.draft_id = d.id AND f.row_id = d.match_row AND f.account IS NULL AND NOT f.clear)) r
      WHERE drafts.id = r.id AND drafts.match_row IS NOT ${DOUBTFUL} AND (drafts.match_id IS NOT r.found OR drafts.match_row IS NOT r.row_id)`,
     [CLOCK_SLACK_MS, MAX_WAIT_MS, LONG_WAIT_MS]
   );

@@ -627,16 +627,47 @@ describe("games stored without an account", () => {
     expect(await followed()).toEqual([0, 0]);
   });
 
+  it("nor when a later draft takes that game", async () => {
+    as("");
+    await draft(0);
+    play(1, 6, true);
+    await viaLcu(1);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    await draft(4);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    play(2, 3, false);
+    as("friend");
+    await viaRiot(2);
+    await drafts.linkDrafts();
+    expect(await followed()).toEqual([0, 0]);
+    as("main");
+    await viaRiot(1);
+    await drafts.linkDrafts();
+    as("friend");
+    expect(await followed()).toEqual([0, 0]);
+  });
+
+  it.each([["another champion", "UPDATE matches SET champion_id = 64"], ["a start too late", "UPDATE matches SET end_ts_ms = end_ts_ms + 11 * 60000"]])(
+    "and an old link to %s counts for nobody", async (_, change) => {
+      as("");
+      await draft(0);
+      play(1, 6, true);
+      await viaLcu(1);
+      expect(await followed()).toEqual([1, 1]);
+      sql.exec(change);
+      expect(await followed()).toEqual([0, 0]);
+    });
+
   it("nor when the game it was linked to doesn't fit by the time any more", async () => {
     as("");
     await draft(0);
-    play(1, 16, true);
+    play(1, 17, true);
     await viaLcu(1);
     sql.exec("UPDATE drafts SET account = NULL, region = NULL, match_id = 'LCU_1', match_row = (SELECT id FROM matches)");
     as("friend");
     play(2, 3, false);
     await viaRiot(2);
-    expect(rows()).toEqual([[1, "LCU_1"]]);
+    expect(rows()).toEqual([[1, null]]);
     as("main");
     await viaRiot();
     await drafts.linkDrafts();
@@ -654,8 +685,10 @@ describe("games stored without an account", () => {
     const first = await save(T0, AHRI);
     expect(await save(T0 + 5 * MIN, 64)).toBe(first); // the app opened again halfway
     as("other", "na1");
+    expect(await save(T0 + 90 * MIN, 99)).not.toBe(first);
+    as("friend");
     expect(await save(T0 + 7 * 24 * 60 * MIN, 99)).not.toBe(first);
-    expect(sql.prepare("SELECT picked_key FROM drafts ORDER BY id").all().map((r) => r.picked_key)).toEqual(["64", "99"]);
+    expect(sql.prepare("SELECT picked_key FROM drafts ORDER BY id").all().map((r) => r.picked_key)).toEqual(["64", "99", "99"]);
   });
 
   it("a shared game: the friend's champion is not the stored one, so it stays nobody's", async () => {
