@@ -1977,7 +1977,7 @@ pub async fn db_restore_from(app: tauri::AppHandle, source_path: String) -> Resu
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used)] // tests may panic on failure — that IS the assertion
+#[allow(clippy::unwrap_used, clippy::expect_used)] // tests may panic on failure — that IS the assertion
 mod tests {
     use super::*;
 
