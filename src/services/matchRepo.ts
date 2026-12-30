@@ -73,22 +73,28 @@ export const SAME_GAME_MS = 2 * 60 * 60 * 1000;
 /** The client's copy `l` of a game that is also stored from Riot. Numbers repeat
  * across regions and accounts, so both must agree; when the client game's
  * region isn't known, the champion must. */
-export const lcuTwinSql = (l: string) =>
-  `(${isLcu(l)} AND EXISTS (
-     SELECT 1 FROM matches r
-     WHERE r.account IS ${l}.account AND NOT ${isLcu("r")} AND ${gameSql("r")} = ${gameSql(l)}
+export const lcuTwinSql = (l: string) => `(${isLcu(l)} AND EXISTS (SELECT 1 FROM matches r WHERE ${isTwinSql(l)}))`;
+const isTwinSql = (l: string) =>
+  `r.account IS ${l}.account AND NOT ${isLcu("r")} AND ${gameSql("r")} = ${gameSql(l)}
        AND r.end_ts_ms BETWEEN ${l}.end_ts_ms - ${SAME_GAME_MS} AND ${l}.end_ts_ms + ${SAME_GAME_MS}
-       AND (${regionSql("r")} = ${l}.region OR (${l}.region IS NULL AND r.champion_id = ${l}.champion_id))))`;
+       AND (${regionSql("r")} = ${l}.region OR (${l}.region IS NULL AND r.champion_id = ${l}.champion_id))`;
 
 /**
  * The same game can be stored twice: once from the LCU ("LCU_<id>") and once
  * from the Riot API ("<PLATFORM>_<id>"). Drops every LCU row that has a Riot
- * twin (the Riot row is authoritative); linkDrafts, run after every sync, moves
- * its draft. Idempotent, so it also cleans up duplicates of older versions.
+ * twin (the Riot row is authoritative). Its draft goes to the twin first: the
+ * deleted row may be all that says whose an old draft is, and linkDrafts, run
+ * after every sync, could give it to another account. Idempotent, so it also
+ * cleans up duplicates of older versions.
  */
 export async function dropLcuTwins(): Promise<void> {
   if (!isTauri()) return;
   const db = await getDb();
+  await db.execute(
+    `UPDATE drafts SET match_id = t.match_id, match_row = t.id
+     FROM (SELECT l.id AS old, r.id, r.match_id FROM matches l JOIN matches r ON ${isTwinSql("l")} WHERE ${isLcu("l")}) t
+     WHERE drafts.match_row = t.old`
+  );
   await db.execute(`DELETE FROM matches WHERE ${lcuTwinSql("matches")}`);
 }
 

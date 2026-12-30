@@ -168,6 +168,8 @@ pub async fn db_list_auto_backups(app: tauri::AppHandle) -> Result<Vec<serde_jso
             "update"
         } else if name.starts_with(BEFORE_RESET_PREFIX) {
             "reset"
+        } else if name.starts_with(BEFORE_RESYNC_PREFIX) {
+            "resync"
         } else if name.starts_with(BEFORE_DAMAGE_PREFIX) {
             "damage"
         } else {
@@ -680,6 +682,7 @@ fn create_empty_db(app_data: &std::path::Path) -> Result<(), String> {
 
 const PRE_UPDATE_PREFIX: &str = "pre-v";
 const BEFORE_RESET_PREFIX: &str = "before-reset-v";
+const BEFORE_RESYNC_PREFIX: &str = "before-resync-v";
 const BEFORE_DAMAGE_PREFIX: &str = "before-damage-";
 /// Exists from the moment a damaged DB is set aside until the player closes the
 /// notice about it, or restores a copy.
@@ -1082,7 +1085,13 @@ fn preboot_db_integrity_check_and_quarantine(
     let size = fs::metadata(&db_path)
         .map_err(|e| format!("can't read the DB: {e}"))?
         .len();
-    if size == 0 && (has_bytes(&sidecar(&db_path, "-wal")) || !daily_copies(app_data)?.is_empty()) {
+    let changes_left = || match fs::metadata(sidecar(&db_path, "-wal")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        wal => wal
+            .map(|m| m.len() > 0)
+            .map_err(|e| format!("can't read the last changes: {e}")),
+    };
+    if size == 0 && (changes_left()? || !daily_copies(app_data)?.is_empty()) {
         return quarantine(app_data, "the file is empty");
     }
 
@@ -1636,8 +1645,10 @@ fn copy_with_wal(source: &std::path::Path, target: &std::path::Path) -> Result<(
     };
     // A write cut halfway in the older journal mode: the .db alone is a mix.
     const HOT_JOURNAL: [u8; 8] = [0xd9, 0xd5, 0x05, 0xf9, 0x20, 0xa1, 0x63, 0xd7];
-    if fs::read(sidecar(source, "-journal")).is_ok_and(|j| j.starts_with(&HOT_JOURNAL)) {
-        return Err(PENDING_CHANGES.to_string());
+    match fs::read(sidecar(source, "-journal")) {
+        Ok(j) if !j.starts_with(&HOT_JOURNAL) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        _ => return Err(PENDING_CHANGES.to_string()),
     }
     remove_sidecars(target);
     // The app may be writing to it right now (the player can pick its own DB):
@@ -1997,21 +2008,37 @@ pub async fn db_restore_from(app: tauri::AppHandle, source_path: String) -> Resu
         &app_data,
         std::path::Path::new(&source_path),
         sources,
-        || copy_before_restore(&app_data),
+        || copy_before(&app_data, "before-restore-v"),
     )
 }
 
-/// What was created since the copy being restored stays in a verified one of its
-/// own, whichever version of the app applies the restore. No copy, no restore.
-fn copy_before_restore(app_data: &std::path::Path) -> Result<(), String> {
+/// Before the player's matches are deleted to download them again: Riot may not
+/// give all of them back. No copy, no deletion.
+#[tauri::command]
+pub async fn db_backup_before_resync(app: tauri::AppHandle) -> Result<(), String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("can't resolve app data dir: {e}"))?;
+    copy_before(&app_data, BEFORE_RESYNC_PREFIX)?;
+    prune_copies(&app_data, BEFORE_RESYNC_PREFIX, KEEP_PRE_UPDATE);
+    Ok(())
+}
+
+/// What is there now stays in a verified copy of its own, whichever version of
+/// the app does what comes next. No copy, no restore.
+fn copy_before(app_data: &std::path::Path, prefix: &str) -> Result<(), String> {
     let live = app_data.join(DB_FILE);
-    if !live.exists() {
+    if !live
+        .try_exists()
+        .map_err(|e| format!("can't read the DB: {e}"))?
+    {
         return Ok(());
     }
     let (version, _) = rusqlite::Connection::open(&live)
         .and_then(|c| migration_state(&c, &[]))
         .map_err(|e| format!("read current DB: {e}"))?;
-    verified_backup(app_data, &format!("before-restore-v{version}-"), version).map(|_| ())
+    verified_backup(app_data, &format!("{prefix}{version}-"), version).map(|_| ())
 }
 
 #[cfg(test)]
@@ -3024,11 +3051,27 @@ mod tests {
         assert_eq!(failed, Err("disk full".to_string()));
         assert!(!pending.exists());
         assert!(!dir.join(format!("{PENDING_RESTORE_FILE}.tmp")).exists());
-        stage_restore_after(&dir, &copy, M, || copy_before_restore(&dir)).expect("stage");
+        stage_restore_after(&dir, &copy, M, || copy_before(&dir, "before-restore-v"))
+            .expect("stage");
         assert!(pending.exists());
         let kept = files_starting(&dir.join("backups"), "before-restore-v2-");
         assert_eq!(kept.len(), 2); // the copy and its manifest
         assert_eq!(copy_version(&kept[0]), Some(2));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_matches_are_kept_in_a_copy_before_downloading_them_again() {
+        let dir = temp_dir("before-resync");
+        drop(live_db_at(&dir, 2));
+        copy_before(&dir, BEFORE_RESYNC_PREFIX).expect("copy");
+        let kept = files_starting(&dir.join("backups"), "before-resync-v2-");
+        assert_eq!(kept.len(), 2); // the copy and its manifest
+        assert_eq!(rows_of(&kept[0]), rows_of(&dir.join(DB_FILE)));
+        // No place for the copy: it says so, and nothing may be deleted.
+        std::fs::remove_dir_all(dir.join("backups")).expect("clean");
+        std::fs::write(dir.join("backups"), b"x").expect("block");
+        assert!(copy_before(&dir, BEFORE_RESYNC_PREFIX).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

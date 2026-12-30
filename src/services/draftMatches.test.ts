@@ -476,6 +476,53 @@ describe("whose game it is", () => {
     expect(rows()).toEqual([[1, null]]);
     expect(await followed()).toEqual([0, 0]);
   });
+
+  it("nor when the client's copy of that game gives way to Riot's", async () => {
+    await draft(0);
+    play(1, 16, true); // the client dates it at 14.5: only Riot's is too late for the draft
+    await viaLcu(1);
+    expect(rows()).toEqual([[1, "LCU_1"]]);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    as("friend");
+    play(2, 3, false);
+    sql.exec(
+      `INSERT INTO matches (match_id, champion_id, win, kills, deaths, assists, cs, duration_sec, end_ts_ms, queue_id, position, account)
+       VALUES ('EUW1_2', ${AHRI}, 0, 1, 1, 1, 1, 1800, ${T0 + 33 * MIN}, 420, 'MIDDLE', 'friend')`
+    );
+    as("main");
+    await viaRiot(1);
+    await drafts.linkDrafts();
+    expect(rows()).toEqual([[1, null]]);
+    as("friend");
+    expect(await followed()).toEqual([0, 0]);
+  });
+
+  it("nor when both accounts have the game it was linked to", async () => {
+    await draft(0);
+    play(1, 2, true, { champ: 1 });
+    play(1, 2, false, { account: "friend" });
+    await viaRiot(1);
+    as("friend");
+    await viaRiot(1);
+    // Linked by an older version to the main's row, whose champion is another one.
+    sql.exec(
+      "UPDATE drafts SET account = NULL, region = NULL, match_id = 'EUW1_1', match_row = (SELECT id FROM matches WHERE account = 'main')"
+    );
+    await drafts.linkDrafts();
+    expect(rows()).toEqual([[1, null]]);
+    expect(await followed()).toEqual([0, 0]);
+  });
+
+  it("an old draft linked to the client's copy follows it to Riot's", async () => {
+    await draft(0);
+    play(1, 2, true);
+    await viaLcu(1);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    await viaRiot(1);
+    expect(rows()).toEqual([[1, "EUW1_1"]]);
+    expect(await followed()).toEqual([1, 1]);
+  });
+
   it("an old draft with only a number that exists in two regions gets no result", async () => {
     await drafts.setDraftGame(await draft(0), 1);
     play(1, 2, true);
@@ -537,6 +584,27 @@ describe("games stored without an account", () => {
     await viaRiot();
     expect(rows()).toEqual([[1, "EUW1_1"]]);
     expect(await followed()).toEqual([1, 1]);
+  });
+
+  it("nor does its draft go to another account when its game gets its owner", async () => {
+    as("");
+    await draft(0);
+    play(1, 16, true); // the client dates it at 14.5: only Riot's is too late for the draft
+    await viaLcu(1);
+    expect(rows()).toEqual([[1, "LCU_1"]]);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    sql.exec(
+      `INSERT INTO matches (match_id, champion_id, win, kills, deaths, assists, cs, duration_sec, end_ts_ms, queue_id, position, account)
+       VALUES ('EUW1_2', ${AHRI}, 0, 1, 1, 1, 1, 1800, ${T0 + 33 * MIN}, 420, 'MIDDLE', 'friend')`
+    );
+    as("main");
+    play(1, 16, true);
+    await viaRiot();
+    expect(unowned()).toBe(0);
+    await drafts.linkDrafts();
+    expect(rows()).toEqual([[1, null]]);
+    as("friend");
+    expect(await followed()).toEqual([0, 0]);
   });
 
   it("a shared game: the friend's champion is not the stored one, so it stays nobody's", async () => {

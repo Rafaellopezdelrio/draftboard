@@ -31,8 +31,8 @@ export interface AutoBackupEntry {
   /** YYYY-MM-DD encoded in the filename. UI label. */
   dateLabel: string;
   /** Daily copy, a verified one taken before an update / a restore / a `--reset`,
-   * or the last daily copy from before the data got damaged. */
-  kind?: "auto" | "update" | "restore" | "reset" | "damage";
+   * / downloading the matches again, or the last daily copy from before the data got damaged. */
+  kind?: "auto" | "update" | "restore" | "reset" | "resync" | "damage";
   /** Matches stored in it. Null when it can't be read. */
   matches?: number | null;
   /** Data version of a verified copy: an older app can't open a newer one. */
@@ -108,6 +108,12 @@ export function recoveryDate(secs: number): string {
 export async function restoreFromPath(sourcePath: string): Promise<number> {
   if (!isTauri()) throw new Error(i18n.t("about.desktopOnly"));
   return await invoke<number>("db_restore_from", { sourcePath });
+}
+
+/** A verified copy of everything, to be had before the stored matches are
+ * deleted to download them again. Throws without one: then nothing may go. */
+export async function backupBeforeResync(): Promise<void> {
+  if (isTauri()) await invoke("db_backup_before_resync");
 }
 
 /**

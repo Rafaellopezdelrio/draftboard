@@ -99,9 +99,10 @@ describe("gameIdOf / dropLcuTwins", () => {
   it("dropLcuTwins deletes only LCU rows", async () => {
     await dropLcuTwins();
     const sqls = executeMock.mock.calls.map((c) => String(c[0]));
-    expect(sqls).toHaveLength(1);
-    expect(sqls[0]).toContain("DELETE FROM matches");
-    expect(sqls[0]).toContain("LIKE 'LCU|_%' ESCAPE '|'");
+    expect(sqls).toHaveLength(2);
+    expect(sqls[0]).toContain("UPDATE drafts"); // before their game goes
+    expect(sqls[1]).toContain("DELETE FROM matches");
+    expect(sqls[1]).toContain("LIKE 'LCU|_%' ESCAPE '|'");
   });
 
   it("dropLcuTwins is a no-op outside Tauri", async () => {

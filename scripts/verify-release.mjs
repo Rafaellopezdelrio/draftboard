@@ -7,6 +7,8 @@ import { basename, join } from "node:path";
 const config = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
 const { productName, version } = config;
 const root = process.argv[2] ?? "src-tauri/target/release/bundle";
+// The updater offers any higher version, a beta too.
+assert.match(version, /^\d+\.\d+\.\d+$/, "Only stable versions are released");
 assert.equal(process.env.GITHUB_REF_NAME, "v" + version, "Tag must match the Tauri version");
 assert.equal(JSON.parse(readFileSync("package.json", "utf8")).version, version);
 

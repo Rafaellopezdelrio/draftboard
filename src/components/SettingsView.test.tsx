@@ -39,6 +39,9 @@ vi.mock("../services/personalDataSync", () => ({
 vi.mock("../services/matchRepo", () => ({
   clearAllMatches: vi.fn(),
 }));
+vi.mock("../services/dbBackup", () => ({
+  backupBeforeResync: vi.fn(),
+}));
 vi.mock("../services/proPlayAggregator", () => ({
   aggregateFromProPlay: vi.fn(),
 }));
@@ -58,6 +61,7 @@ import { loadSettings, saveSettings } from "../services/settingsRepo";
 import { getCurrentSummoner } from "../services/lcuService";
 import { syncPersonalData } from "../services/personalDataSync";
 import { clearAllMatches } from "../services/matchRepo";
+import { backupBeforeResync } from "../services/dbBackup";
 import { aggregateFromProPlay } from "../services/proPlayAggregator";
 import { loadChampionDb } from "../services/championDb";
 import { aggregateFromMaster, aggregateMultiRegion } from "../services/metaAggregator";
@@ -124,6 +128,7 @@ beforeEach(() => {
   vi.mocked(getCurrentSummoner).mockReset().mockResolvedValue(null);
   vi.mocked(syncPersonalData).mockReset().mockResolvedValue(syncResult());
   vi.mocked(clearAllMatches).mockReset().mockResolvedValue(undefined);
+  vi.mocked(backupBeforeResync).mockReset().mockResolvedValue(undefined);
   vi.mocked(aggregateFromProPlay).mockReset().mockResolvedValue({ games: 40, rows: 120 });
   vi.mocked(loadChampionDb).mockReset().mockResolvedValue(DB);
   vi.mocked(aggregateFromMaster).mockReset().mockResolvedValue(undefined);
@@ -327,8 +332,20 @@ describe("SettingsView — resync", () => {
     const clearOrder = vi.mocked(clearAllMatches).mock.invocationCallOrder[0];
     const syncOrder = vi.mocked(syncPersonalData).mock.invocationCallOrder[0];
     expect(saveOrder).toBeLessThan(clearOrder);
+    expect(vi.mocked(backupBeforeResync).mock.invocationCallOrder[0]).toBeLessThan(clearOrder);
     expect(clearOrder).toBeLessThan(syncOrder);
     expect(screen.getByText("Descargado de nuevo ✓ (5 partidas)")).toHaveClass("text-good");
+  });
+
+  it("never wipes matches when a copy of them can't be kept first", async () => {
+    vi.mocked(loadSettings).mockResolvedValue(SAVED);
+    vi.mocked(backupBeforeResync).mockRejectedValue("disk full");
+    await renderView();
+    await confirmResync();
+    expect(screen.getByText(/No se ha borrado nada.*disk full/)).toBeInTheDocument();
+    expect(clearAllMatches).not.toHaveBeenCalled();
+    expect(syncPersonalData).not.toHaveBeenCalled();
+    expect(btn("Volver a descargar mis partidas")).toBeEnabled();
   });
 
   it("never wipes matches when the Riot ID fails to validate", async () => {

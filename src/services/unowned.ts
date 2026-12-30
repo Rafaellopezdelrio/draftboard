@@ -52,6 +52,12 @@ export async function claimConfirmedByRiot(cfg: RiotConfig, account: string): Pr
       await db.execute("UPDATE ai_memory SET account = $1 WHERE id = $2 AND account IS NULL", [account, row.id]);
     } else if (Math.abs(m.gameEndTimestampMs - row.end_ts_ms!) < SAME_GAME_MS) {
       await saveMatch(m, account);
+      // Its draft too: the deleted row may be all that says whose it is.
+      await db.execute(
+        `UPDATE drafts SET match_id = o.match_id, match_row = o.id FROM matches o
+         WHERE drafts.match_row = $1 AND o.match_id = $2 AND o.account = $3`,
+        [row.id, m.matchId, account]
+      );
       await db.execute("DELETE FROM matches WHERE id = $1 AND account IS NULL", [row.id]);
     }
   }

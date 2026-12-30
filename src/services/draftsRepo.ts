@@ -181,10 +181,11 @@ export async function linkDrafts(): Promise<void> {
        FROM fits WHERE nth = 1 AND clear
      ), doubts AS (
        SELECT draft_id FROM fits WHERE doubt
-       UNION SELECT d.id FROM drafts d JOIN matches o ON o.match_id = d.match_id AND o.account IS NOT NULL
+       UNION SELECT d.id FROM drafts d
+         JOIN matches o ON o.id = d.match_row
+           OR (o.match_id = d.match_id AND NOT EXISTS (SELECT 1 FROM matches k WHERE k.id = d.match_row))
          LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1
-       WHERE d.account IS NULL AND d.game_id IS NULL
-       GROUP BY d.id HAVING NOT ifnull(max(o.account = b.account), 0)
+       WHERE d.account IS NULL AND d.game_id IS NULL AND o.account IS NOT NULL AND o.account IS NOT b.account
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id
      FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM doubts) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id

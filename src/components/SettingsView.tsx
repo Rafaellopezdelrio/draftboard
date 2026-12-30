@@ -9,6 +9,7 @@ import { loadSettings, saveSettings } from "../services/settingsRepo";
 import { getCurrentSummoner } from "../services/lcuService";
 import { syncPersonalData } from "../services/personalDataSync";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
+import { backupBeforeResync } from "../services/dbBackup";
 import { clearAllMatches } from "../services/matchRepo";
 import { aggregateFromProPlay } from "../services/proPlayAggregator";
 import { loadChampionDb } from "../services/championDb";
@@ -120,6 +121,13 @@ export function SettingsView({ onClose }: Props) {
         return;
       }
       setStatus(t("settings.deletingOldMatches"));
+      // What Riot no longer gives back is only here.
+      try {
+        await backupBeforeResync();
+      } catch (e) {
+        setStatus(t("settings.resyncNoCopy", { error: e instanceof Error ? e.message : String(e) }));
+        return;
+      }
       await clearAllMatches();
       const result = await syncPersonalData((p) =>
         setStatus(p.messageKey ? t(p.messageKey, p.messageParams) : (p.message ?? `${p.done}/${p.total}`))

@@ -28,8 +28,8 @@ use app_control::{
     set_tray_tooltip, TrayMenuItems,
 };
 use db_admin::{
-    db_backup_to, db_list_auto_backups, db_recovery_dismiss, db_recovery_status, db_restore_from,
-    db_restore_notice_dismiss, prepare_db, show_db_stop,
+    db_backup_before_resync, db_backup_to, db_list_auto_backups, db_recovery_dismiss,
+    db_recovery_status, db_restore_from, db_restore_notice_dismiss, prepare_db, show_db_stop,
 };
 use dpapi::{dpapi_protect, dpapi_unprotect};
 use lcu::{
@@ -343,6 +343,7 @@ pub fn run() {
             detect_lol_window_mode,
             get_lol_window_rect,
             db_backup_to,
+            db_backup_before_resync,
             db_restore_from,
             db_list_auto_backups,
             db_recovery_status,

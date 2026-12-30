@@ -1687,13 +1687,14 @@
     "saveSyncTooltip": "Valida tu cuenta y sincroniza tu historial",
     "saveAndSync": "Guardar y sincronizar",
     "resyncConfirmTitle": "¿Resincronizar todo?",
-    "resyncConfirmMsg": "Esto borra todas tus partidas guardadas localmente y vuelve a descargar el historial desde Riot. Tu cuenta de Riot no se toca. Puede tardar unos minutos.",
+    "resyncConfirmMsg": "Esto borra todas tus partidas guardadas localmente y vuelve a descargar el historial desde Riot. Riot puede no devolver las más antiguas: antes se guarda una copia en Tus datos. Tu cuenta de Riot no se toca. Puede tardar unos minutos.",
     "resyncConfirmLabel": "Resincronizar",
     "stableOption": "Estable (recomendado)",
     "proxyActiveTitle": "✓ Conectado a los datos de Riot",
     "resync": "Volver a descargar mis partidas",
     "resyncNoSource": "No se ha borrado nada: ahora mismo no puedo volver a descargar tus partidas. Abre el cliente de LoL o revisa tu Riot ID y reintenta.",
-    "resyncNothing": "Partidas borradas, pero no se pudo descargar ninguna. Reintenta en unos minutos.",
+    "resyncNoCopy": "No se ha borrado nada: no he podido guardar antes una copia de tus datos. Libera espacio en el disco y reintenta. ({{error}})",
+    "resyncNothing": "Partidas borradas, pero no se pudo descargar ninguna. Reintenta en unos minutos. La copia de antes está en Tus datos.",
     "proxyActiveBody": "No tienes que poner ninguna clave: Five Shift ya trae acceso.",
     "moreActions": "Más acciones (actualizar datos)"
   },
@@ -1825,11 +1826,12 @@
     },
     "backups": {
       "title": "Backups automáticos",
-      "detail": "Copia diaria (últimos 5 días) y copias comprobadas que se hacen antes de cada actualización de tus datos, de restaurar y de empezar de cero. Incluyen tus chats.",
+      "detail": "Copia diaria (últimos 5 días) y copias comprobadas que se hacen antes de cada actualización de tus datos, de restaurar, de volver a descargar tus partidas y de empezar de cero. Incluyen tus chats.",
       "kind": {
         "update": "antes de actualizar",
         "restore": "antes de restaurar",
         "reset": "antes de empezar de cero",
+        "resync": "antes de volver a descargar",
         "damage": "última antes del daño"
       },
       "dataVersion": "datos v{{version}}",
