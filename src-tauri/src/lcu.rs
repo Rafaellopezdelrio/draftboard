@@ -1179,7 +1179,10 @@ mod tests {
     #[test]
     fn a_login_in_between_gets_another_number_and_the_same_player_does_not() {
         use serde_json::json;
-        let lock = |password: &str| Lockfile { port: 1, password: password.into() };
+        let lock = |password: &str| Lockfile {
+            port: 1,
+            password: password.into(),
+        };
         let event = |who: &str| json!({ "eventType": "Update", "data": { "puuid": who, "summonerLevel": 30 } });
         let mut l = Logins::default();
         let ask = |l: &mut Logins, password: &str, who: &str| {
@@ -1199,7 +1202,11 @@ mod tests {
         let b = ask(&mut l, "z", "B");
         assert!(a != b && ask(&mut l, "z", "A") != a);
         // The client told about B, or about nobody, and then about A again.
-        for other in [event("B"), event(""), json!({ "eventType": "Delete", "data": null })] {
+        for other in [
+            event("B"),
+            event(""),
+            json!({ "eventType": "Delete", "data": null }),
+        ] {
             let a = ask(&mut l, "z", "A");
             l.told(&other);
             l.told(&event("A"));
@@ -1219,8 +1226,7 @@ mod tests {
 
     #[test]
     fn the_session_is_never_taken_from_the_client() {
-        let me: LcuSummoner =
-            serde_json::from_str(r#"{"puuid":"A","session":99}"#).expect("parse");
+        let me: LcuSummoner = serde_json::from_str(r#"{"puuid":"A","session":99}"#).expect("parse");
         assert_eq!(me.session, 0);
         let told = serde_json::to_value(&me).expect("json");
         assert_eq!(told["session"], 0);

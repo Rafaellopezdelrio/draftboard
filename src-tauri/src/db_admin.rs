@@ -264,7 +264,12 @@ fn protect_kept_files(
     app_data: &std::path::Path,
     protect: impl Fn(String) -> Result<String, String>,
 ) {
-    let name = |db: &std::path::Path| db.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let name = |db: &std::path::Path| {
+        db.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
     let backups = app_data.join("backups");
     let (live, aside) = (app_data.join(DB_FILE), app_data.join(PRE_RESTORE_FILE));
     let mut kept = vec![live.clone(), aside.clone()];
@@ -303,7 +308,10 @@ fn protect_kept_files(
             protect_copy(&db, &db, &protect)
         };
         if let Err(e) = done {
-            log::error!("[db] keys of an older version not encrypted in {}: {e}", name(&db));
+            log::error!(
+                "[db] keys of an older version not encrypted in {}: {e}",
+                name(&db)
+            );
         }
     }
 }
@@ -461,7 +469,10 @@ fn encrypt_bare_keys_in(
     // A DB from before one of the tables has nothing there.
     for key in AI_KEYS {
         let Ok(raw) = tx.query_row(
-            &format!("SELECT value FROM preferences WHERE key = ?1 AND {}", BARE_KEYS[0].1),
+            &format!(
+                "SELECT value FROM preferences WHERE key = ?1 AND {}",
+                BARE_KEYS[0].1
+            ),
             [key],
             |r| r.get::<_, String>(0),
         ) else {
@@ -561,7 +572,9 @@ const BARE_KEYS: [(&str, &str); 2] = [
 ];
 
 /// Tables of that DB with a key not encrypted. One without the table has none.
-fn bare_key_tables(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<(&'static str, &'static str)>> {
+fn bare_key_tables(
+    conn: &rusqlite::Connection,
+) -> rusqlite::Result<Vec<(&'static str, &'static str)>> {
     let mut found = Vec::new();
     for (table, bare) in BARE_KEYS {
         let exists: bool = conn.query_row(
@@ -587,9 +600,7 @@ fn has_bare_keys(db: &std::path::Path) -> bool {
     has_bytes(db) && key_tables_in(db).is_ok_and(|tables| !tables.is_empty())
 }
 
-fn key_tables_in(
-    db: &std::path::Path,
-) -> rusqlite::Result<Vec<(&'static str, &'static str)>> {
+fn key_tables_in(db: &std::path::Path) -> rusqlite::Result<Vec<(&'static str, &'static str)>> {
     let conn = rusqlite::Connection::open(db)?;
     conn.busy_timeout(LOOK_WAITS)?;
     // Closing would write the -wal into the .db.
@@ -1420,12 +1431,14 @@ fn recovery_status(app_data: &std::path::Path) -> Result<serde_json::Value, Stri
             })
         })
         .collect();
-    let cancelled = std::fs::read(app_data.join(CANCELLED_MARKER)).ok().map(|b| {
-        serde_json::from_slice::<serde_json::Value>(&b)
-            .ok()
-            .and_then(|m| m["why"].as_str().map(String::from))
-            .unwrap_or_else(|| "other".to_string())
-    });
+    let cancelled = std::fs::read(app_data.join(CANCELLED_MARKER))
+        .ok()
+        .map(|b| {
+            serde_json::from_slice::<serde_json::Value>(&b)
+                .ok()
+                .and_then(|m| m["why"].as_str().map(String::from))
+                .unwrap_or_else(|| "other".to_string())
+        });
     Ok(serde_json::json!({
         "restoreCancelled": cancelled,
         "pending": app_data.join(RECOVERY_MARKER).exists() && !damaged.is_empty(),
@@ -2464,7 +2477,13 @@ mod tests {
         drop(conn);
 
         // Windows fails on the second one: nothing changes, not even the first.
-        let half = |s: String| if s.ends_with("riot") { Err("no".into()) } else { Ok(s) };
+        let half = |s: String| {
+            if s.ends_with("riot") {
+                Err("no".into())
+            } else {
+                Ok(s)
+            }
+        };
         assert_eq!(encrypt_bare_keys(&dir, half), Err("no".to_string()));
         let kept = (pairs(prefs), "canario-riot".to_string());
         assert_eq!(settings_in(&dir.join(DB_FILE)), kept);
@@ -2513,7 +2532,9 @@ mod tests {
         assert!(encrypt_bare_keys(&dir, |_| Err("no".into())).is_err());
         let here = (pairs(BARE), "canario-riot".to_string());
 
-        let update = backup_before_migration(&dir, M).expect("made").expect("pending");
+        let update = backup_before_migration(&dir, M)
+            .expect("made")
+            .expect("pending");
         let daily = dir.join("backups/auto-2026-12-27.db");
         snapshot_db(&live, &daily).expect("daily");
         let export = dir.join("backups/mine.db");
@@ -2552,7 +2573,9 @@ mod tests {
         {
             let dir = temp_dir(&format!("bare-one-{n}"));
             set_settings(&live_db_at(&dir, 2), prefs, Some(riot));
-            let copy = backup_before_migration(&dir, M).expect("made").expect("pending");
+            let copy = backup_before_migration(&dir, M)
+                .expect("made")
+                .expect("pending");
             assert!(!on_disk(&dir.join("backups"), "canario-"), "{n}");
             let kept = if riot.starts_with("dpapi:") { riot } else { "" };
             assert_eq!(settings_in(&copy).1, kept);
@@ -2567,7 +2590,10 @@ mod tests {
         set_settings(&live_db_at(&dir, 2), BARE, Some("canario-riot"));
         let stopped = reset_db(&dir).expect_err("must stop");
         assert!(!stopped.contains("canario"));
-        assert_eq!(settings_in(&dir.join(DB_FILE)), (pairs(BARE), "canario-riot".into()));
+        assert_eq!(
+            settings_in(&dir.join(DB_FILE)),
+            (pairs(BARE), "canario-riot".into())
+        );
         assert_eq!(rows_of(&dir.join(DB_FILE)), ["only-in-wal"]);
         assert!(!dir.join("backups").exists());
         // Encrypted: the copy has everything and the reset goes on.
@@ -2625,19 +2651,34 @@ mod tests {
         assert!(apply_pending_restore(&dir, M).expect("apply"));
         stage_restore(&dir, &from, M).expect("stage again");
         // Made bare between the two, like a copy set aside while Windows fails.
-        set_settings(&rusqlite::Connection::open(&aside).expect("open"), BARE, Some("canario-riot"));
-        let (was, live) = (settings_in(&aside), std::fs::read(dir.join(DB_FILE)).expect("read"));
+        set_settings(
+            &rusqlite::Connection::open(&aside).expect("open"),
+            BARE,
+            Some("canario-riot"),
+        );
+        let (was, live) = (
+            settings_in(&aside),
+            std::fs::read(dir.join(DB_FILE)).expect("read"),
+        );
         let err = apply_pending_restore_with(&dir, M, |_| Err("no".into())).expect_err("not safe");
         assert!(err.starts_with(KEYS_NOT_SAFE) && !err.contains("canario"));
         // The app opens with the data it had, and the old copy keeps its keys.
         assert!(!dir.join(PENDING_RESTORE_FILE).exists() && !dir.join("backups").exists());
         assert_eq!(std::fs::read(dir.join(DB_FILE)).expect("read"), live);
-        assert_eq!((settings_in(&aside), rows_of(&aside)), (was, vec!["only-in-wal".to_string()]));
+        assert_eq!(
+            (settings_in(&aside), rows_of(&aside)),
+            (was, vec!["only-in-wal".to_string()])
+        );
         // Windows works again: archived, whole and encrypted.
         stage_restore(&dir, &from, M).expect("stage");
         assert!(apply_pending_restore(&dir, M).expect("apply"));
         assert!(!on_disk(&dir.join("backups"), "canario-") && !on_disk(&dir, "canario-"));
-        let older = std::fs::read_dir(dir.join("backups")).expect("backups").flatten().next().expect("one").path();
+        let older = std::fs::read_dir(dir.join("backups"))
+            .expect("backups")
+            .flatten()
+            .next()
+            .expect("one")
+            .path();
         assert!(settings_in(&older).1.starts_with("dpapi:"));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&other);
@@ -2645,10 +2686,25 @@ mod tests {
 
     #[test]
     fn a_key_saved_badly_is_encrypted_as_it_is_or_reported_never_passed_over() {
-        for (n, value) in ["canario-suelto", "{\"k\":\"canario-x\"}", "\"canario-cortado", "12345"].iter().enumerate() {
+        for (n, value) in [
+            "canario-suelto",
+            "{\"k\":\"canario-x\"}",
+            "\"canario-cortado",
+            "12345",
+        ]
+        .iter()
+        .enumerate()
+        {
             let dir = temp_dir(&format!("bare-json-{n}"));
-            set_settings(&live_db_at(&dir, 3), &[("geminiApiKey", "null"), ("groqApiKey", value)], Some(""));
-            assert_eq!(encrypt_bare_keys(&dir, |s| Ok(s.replace("canario", "x"))), Ok(()));
+            set_settings(
+                &live_db_at(&dir, 3),
+                &[("geminiApiKey", "null"), ("groqApiKey", value)],
+                Some(""),
+            );
+            assert_eq!(
+                encrypt_bare_keys(&dir, |s| Ok(s.replace("canario", "x"))),
+                Ok(())
+            );
             let kept = settings_in(&dir.join(DB_FILE)).0;
             assert_eq!(kept[0].1, "null");
             let blob: String = serde_json::from_str(&kept[1].1).expect("json");
@@ -2660,13 +2716,21 @@ mod tests {
         let dir = temp_dir("bare-blob");
         let conn = live_db_at(&dir, 3);
         set_settings(&conn, BARE, Some("canario-riot"));
-        conn.execute("UPDATE preferences SET value = CAST('canario-blob' AS BLOB) WHERE key = 'groqApiKey'", []).expect("blob");
+        conn.execute(
+            "UPDATE preferences SET value = CAST('canario-blob' AS BLOB) WHERE key = 'groqApiKey'",
+            [],
+        )
+        .expect("blob");
         drop(conn);
         let err = encrypt_bare_keys(&dir, |s| Ok(s.to_uppercase())).expect_err("pending");
         assert!(!err.contains("canario"));
         assert!(has_bare_keys(&dir.join(DB_FILE)));
-        let riot: String = rusqlite::Connection::open(dir.join(DB_FILE)).expect("open")
-            .query_row("SELECT api_key FROM riot_config WHERE id = 1", [], |r| r.get(0)).expect("riot");
+        let riot: String = rusqlite::Connection::open(dir.join(DB_FILE))
+            .expect("open")
+            .query_row("SELECT api_key FROM riot_config WHERE id = 1", [], |r| {
+                r.get(0)
+            })
+            .expect("riot");
         assert_eq!(riot, "dpapi:CANARIO-RIOT");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2689,7 +2753,10 @@ mod tests {
         std::fs::write(dir.join(format!("{DB_FILE}-wal")), b"last changes").expect("wal");
         assert_eq!(told()["bareKeys"], false);
         assert_eq!(std::fs::read(dir.join(DB_FILE)).unwrap(), [0xAB; 4096]);
-        assert_eq!(std::fs::read(dir.join(format!("{DB_FILE}-wal"))).unwrap(), b"last changes");
+        assert_eq!(
+            std::fs::read(dir.join(format!("{DB_FILE}-wal"))).unwrap(),
+            b"last changes"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3678,11 +3745,15 @@ mod tests {
             conn.execute_batch("CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, success BOOLEAN, checksum BLOB)")
                 .expect("versions");
             for v in 1..=3 {
-                conn.execute("INSERT INTO _sqlx_migrations VALUES (?1, 1, ?2)", rusqlite::params![v, sha384("")])
-                    .expect("version");
+                conn.execute(
+                    "INSERT INTO _sqlx_migrations VALUES (?1, 1, ?2)",
+                    rusqlite::params![v, sha384("")],
+                )
+                .expect("version");
             }
         }
-        let manifest = serde_json::json!({ "version": 3, "sha256": file_sha256(&healthy[1]).expect("hash") });
+        let manifest =
+            serde_json::json!({ "version": 3, "sha256": file_sha256(&healthy[1]).expect("hash") });
         std::fs::write(manifest_path(&healthy[1]), manifest.to_string()).expect("manifest");
         // A file of the player's own in that folder is not ours to change.
         std::fs::copy(&healthy[0], backups.join("mine.db")).expect("mine");
@@ -3701,13 +3772,28 @@ mod tests {
         assert!(!on_disk(&dir, "canario-") && !on_disk(&backups, "canario-"));
         assert_eq!(opened(&dir.join("corrupt-5.db.sealed")), damaged.0);
         assert_eq!(opened(&dir.join("corrupt-5.db-wal.sealed")), damaged.1);
-        assert_eq!(opened(&backups.join("older-pre-restore-1.db.sealed")), archived.0);
-        assert_eq!(opened(&backups.join("older-pre-restore-1.db-wal.sealed")), archived.1);
-        assert_eq!(std::fs::read(dir.join("corrupt-7.db")).expect("kept"), [0xAB; 4096]);
+        assert_eq!(
+            opened(&backups.join("older-pre-restore-1.db.sealed")),
+            archived.0
+        );
+        assert_eq!(
+            opened(&backups.join("older-pre-restore-1.db-wal.sealed")),
+            archived.1
+        );
+        assert_eq!(
+            std::fs::read(dir.join("corrupt-7.db")).expect("kept"),
+            [0xAB; 4096]
+        );
         // -1, -1-wal, -2 and the last one, set aside until now, with its -wal.
         let older = files_starting(&backups, OLDER_PREFIX);
         assert_eq!(older.len(), 5, "{older:?}");
-        let last: Vec<_> = older.iter().filter(|f| !f.to_string_lossy().contains("restore-1.") && !f.to_string_lossy().contains("restore-2.")).collect();
+        let last: Vec<_> = older
+            .iter()
+            .filter(|f| {
+                !f.to_string_lossy().contains("restore-1.")
+                    && !f.to_string_lossy().contains("restore-2.")
+            })
+            .collect();
         assert_eq!((opened(last[1]), opened(last[0])), aside);
         for db in &healthy {
             assert!(settings_in(db).1.starts_with("dpapi:"));
@@ -3716,11 +3802,17 @@ mod tests {
         // The player still sees both damaged files, and the checked copy still passes.
         let told = recovery_status(&dir).expect("status");
         assert_eq!(
-            (&told["damaged"][0]["foundSecs"], &told["damaged"][0]["sealed"]),
+            (
+                &told["damaged"][0]["foundSecs"],
+                &told["damaged"][0]["sealed"]
+            ),
             (&serde_json::json!(7), &serde_json::json!(false))
         );
         assert_eq!(
-            (&told["damaged"][1]["foundSecs"], &told["damaged"][1]["sealed"]),
+            (
+                &told["damaged"][1]["foundSecs"],
+                &told["damaged"][1]["sealed"]
+            ),
             (&serde_json::json!(5), &serde_json::json!(true))
         );
         assert_eq!(told["damaged"].as_array().map(Vec::len), Some(2));
@@ -3774,7 +3866,9 @@ mod tests {
 
     #[test]
     fn a_restore_dropped_at_start_is_told_until_the_player_closes_it() {
-        let told = |dir: &std::path::Path| recovery_status(dir).expect("status")["restoreCancelled"].clone();
+        let told = |dir: &std::path::Path| {
+            recovery_status(dir).expect("status")["restoreCancelled"].clone()
+        };
         let (dir, other) = (temp_dir("told"), temp_dir("told-from"));
         drop(live_db_at(&dir, 2));
         drop(live_db_at(&other, 3));
@@ -3884,16 +3978,43 @@ mod tests {
         for (name, same) in [("before-reset-1.db", true), ("before-reset-2.db", false)] {
             let db = backups.join(name);
             db_with_row(&db, "row");
-            set_settings(&rusqlite::Connection::open(&db).expect("open"), BARE, Some("canario-riot"));
-            let hash = if same { file_sha256(&db).expect("hash") } else { "another".into() };
-            std::fs::write(manifest_path(&db), serde_json::json!({ "sha256": hash }).to_string()).expect("manifest");
-            std::fs::File::options().write(true).open(&db).expect("open").set_modified(long_ago).expect("date");
+            set_settings(
+                &rusqlite::Connection::open(&db).expect("open"),
+                BARE,
+                Some("canario-riot"),
+            );
+            let hash = if same {
+                file_sha256(&db).expect("hash")
+            } else {
+                "another".into()
+            };
+            std::fs::write(
+                manifest_path(&db),
+                serde_json::json!({ "sha256": hash }).to_string(),
+            )
+            .expect("manifest");
+            std::fs::File::options()
+                .write(true)
+                .open(&db)
+                .expect("open")
+                .set_modified(long_ago)
+                .expect("date");
             protect_kept_files(&dir, crate::dpapi::dpapi_protect);
             assert!(!on_disk(&backups, "canario-"));
-            assert_eq!(std::fs::metadata(&db).and_then(|m| m.modified()).expect("date"), long_ago);
+            assert_eq!(
+                std::fs::metadata(&db)
+                    .and_then(|m| m.modified())
+                    .expect("date"),
+                long_ago
+            );
             let told: serde_json::Value =
-                serde_json::from_slice(&std::fs::read(manifest_path(&db)).expect("manifest")).expect("json");
-            assert_eq!(told["sha256"] == file_sha256(&db).expect("hash").as_str(), same, "{name}");
+                serde_json::from_slice(&std::fs::read(manifest_path(&db)).expect("manifest"))
+                    .expect("json");
+            assert_eq!(
+                told["sha256"] == file_sha256(&db).expect("hash").as_str(),
+                same,
+                "{name}"
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
