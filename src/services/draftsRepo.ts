@@ -195,7 +195,7 @@ export async function linkDrafts(): Promise<void> {
          JOIN g o ON o.id = d.match_row AND o.account IS NULL
          LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1
          LEFT JOIN g n ON n.id = b.row_id
-       WHERE d.account IS NULL AND d.game_id IS NULL AND (n.id IS NULL OR (n.account IS NOT NULL AND n.game IS NOT o.game))
+       WHERE d.account IS NULL AND d.game_id IS NULL AND (n.id IS NULL OR (n.account IS NOT NULL AND NOT (n.game = o.game AND (o.region IS NULL OR n.region = o.region))))
          AND (o.id IN (SELECT row_id FROM best WHERE nth = 1) OR NOT EXISTS (SELECT 1 FROM fits f WHERE f.draft_id = d.id AND f.row_id = o.id))
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id

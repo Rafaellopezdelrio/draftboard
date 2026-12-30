@@ -675,6 +675,20 @@ describe("games stored without an account", () => {
     expect(await followed()).toEqual([0, 0]);
   });
 
+  it("nor for another account's game with the same number in another region", async () => {
+    as("", "na1");
+    await draft(0);
+    play(1, 17, true);
+    await viaLcu(1);
+    sql.exec("UPDATE matches SET region = 'NA1'");
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL, match_id = 'LCU_1', match_row = (SELECT id FROM matches)");
+    as("friend");
+    play(1, 3, false);
+    await viaRiot(1);
+    await drafts.linkDrafts();
+    expect(await followed()).toEqual([0, 0]);
+  });
+
   it("a draft of nobody is not taken over by a game with the same number days later", async () => {
     const save = (tsMs: number, champ: number) =>
       drafts.saveDraft({
