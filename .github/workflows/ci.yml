@@ -102,6 +102,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
+      # The Tauri macro needs the folder of the built frontend to be there,
+      # even empty. This job doesn't build it.
+      - name: Empty frontend folder
+        run: mkdir -p dist
+
       - name: clippy (deny warnings)
         run: cd src-tauri && cargo clippy --all-targets -- -D warnings
 
