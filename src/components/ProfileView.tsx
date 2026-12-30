@@ -9,15 +9,17 @@ import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { lcuPreviousSeason, type LcuSeasonEnd } from "../services/lcuPersonalData";
 import { cachedMatch, loadMatches } from "../services/matchCache";
-import { gameTags, killShare, lpChanges, scoreAll, type PlayerScore } from "../engine/matchDetail";
+import { gameTags, killShare, lpChanges, lpOver, scoreAll, type PlayerScore } from "../engine/matchDetail";
 import { bracketForTier } from "../engine/rankBenchmarks";
 import { perfTargets } from "../engine/perfScore";
 import { ItemSlots, RuneImgs, Scoreboard, SpellImg, type HeroRank } from "./coach/PostGameParts";
+import { LpChange } from "./ui/LpChange";
 import { ScoreRing, nota } from "./ui/ScoreRing";
 import { GlowEmblem } from "./ui/GlowEmblem";
 import { SplashFade } from "./ui/SplashFade";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
 import { ACCOUNT_CHANGED_EVENT, resolveAccount } from "../services/accountResolve";
+import { fromMyClient, isClientAccount } from "../services/clientAccount";
 import { loadSettings } from "../services/settingsRepo";
 import {
   getLeagueEntriesByPuuid,
@@ -32,8 +34,9 @@ import {
   type Region,
 } from "../services/riotApi";
 import { getCurrentSummoner } from "../services/lcuService";
-import type { RankState } from "../hooks/useLcuPersonalData";
-import { ladderValue, loadLpHistory, lpSummary, recordLp, type LpPoint, type LpQueue } from "../services/lpHistory";
+import type { RankMissing, RankState } from "../hooks/useLcuPersonalData";
+import { savedNote } from "./ui/savedNote";
+import { currentLpPoints, ladderValue, loadLpHistory, lpSummary, recordLp, startsNewSeason, type LpPoint, type LpQueue } from "../services/lpHistory";
 import { groupFriends, loadGameMates, type FriendsReport } from "../services/friends";
 import { champTable, currentStreak, dayGroups, mainRole, rollingWinRate, type ChampRow } from "../engine/profileStats";
 import { SparkLine } from "./ui/SparkLine";
@@ -43,7 +46,7 @@ import { NO_DIVISION, TIER_COLOR, rankEmblemUrl } from "../data/rankStyle";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { loadMyAccounts, rememberAccount, type MyAccount } from "../services/myAccounts";
 import { Tabs } from "./ui/Tabs";
-import { played, resultOf } from "../engine/remake";
+import { isRemake, played, resultOf } from "../engine/remake";
 import { RESULT_BG, RESULT_KEY, RESULT_TEXT, RESULT_TONE } from "./ui/gameResult";
 import { Check, ChevronDown, Copy, Flame, List, RefreshCw, Snowflake, Swords, User, Users } from "lucide-react";
 
@@ -51,6 +54,10 @@ interface Props {
   db: ChampionDb;
   /** Own rank from the LoL client (own profile only). */
   rank?: RankState;
+  /** When `rank` / `masteries` were read, if they are from before (see useLcuPersonalData). */
+  rankSavedAt?: number | null;
+  rankMissing?: RankMissing;
+  masteriesSavedAt?: number;
   /** Own masteries; read from Riot when not given. */
   masteries?: ChampionMasteryDto[];
   /** Another player (e.g. from the live game): their games come from Riot
@@ -127,7 +134,7 @@ const NO_RANKS = new Map<string, HeroRank>();
 const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : null);
 const pct = (w: number, g: number) => (g > 0 ? Math.round((w / g) * 100) : 0);
 
-export function ProfileView({ db, rank, masteries: ownMasteries, player: playerProp, accountPanels, onClose }: Props) {
+export function ProfileView({ db, rank, rankSavedAt, rankMissing, masteries: ownMasteries, masteriesSavedAt, player: playerProp, accountPanels, onClose }: Props) {
   const { t, i18n } = useTranslation();
   useEscape(onClose);
   // The user's other accounts on this PC (the Accounts switcher): viewing one
@@ -136,9 +143,12 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
   const [viewing, setViewing] = useState<MyAccount | null>(null);
   const player = playerProp ?? viewing ?? undefined;
   const [matches, setMatches] = useState<MatchRow[] | null>(null);
+  const [lpRows, setLpRows] = useState<MatchRow[]>([]);
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [ident, setIdent] = useState<{ name: string; tag: string; level: number | null; icon: number | null } | null>(null);
-  const [league, setLeague] = useState<LeagueEntryDto[] | null>(null);
+  const [leagueRead, setLeagueRead] = useState<{ of: string; at: number; entries: LeagueEntryDto[]; old?: boolean } | null>(null);
+  /** Some of what the profile shows could not be read this time. */
+  const [incomplete, setIncomplete] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
   const [tab, setTab] = useState<Tab>("games");
@@ -151,7 +161,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
   const [lastSeason, setLastSeason] = useState<{ solo: LcuSeasonEnd | null; flex: LcuSeasonEnd | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const [readMasteries, setReadMasteries] = useState<ChampionMasteryDto[]>([]);
-  const masteries = ownMasteries ?? readMasteries;
+  const masteries = (player ? null : ownMasteries) ?? readMasteries;
   const needMasteries = !ownMasteries;
   // Bumped when game details arrive from Riot, so the rows show them.
   const [, setDetailsTick] = useState(0);
@@ -169,6 +179,13 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
 
   useEffect(() => {
     let stale = false;
+    let failed = false;
+    const unread =
+      <T,>(value: T) =>
+      (): T => {
+        failed = true;
+        return value;
+      };
     setLoading(true);
     setFriends(null);
     if (player) {
@@ -183,17 +200,18 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
         let icon: number | null = null;
         if (c?.region && (c.apiKey || getRiotProxyUrl())) {
           const [sum, entries, mast, ids] = await Promise.all([
-            getSummonerByPuuid(c, player.puuid).catch(() => null),
-            getLeagueEntriesByPuuid(c, player.puuid).catch(() => null),
-            getTopMasteries(c, player.puuid, 6).catch(() => [] as ChampionMasteryDto[]),
-            getRecentMatchIds(c, player.puuid, OTHER_GAMES).catch(() => [] as string[]),
+            getSummonerByPuuid(c, player.puuid).catch(unread(null)),
+            getLeagueEntriesByPuuid(c, player.puuid).catch(unread(null)),
+            getTopMasteries(c, player.puuid, 6).catch(unread([] as ChampionMasteryDto[])),
+            getRecentMatchIds(c, player.puuid, OTHER_GAMES).catch(unread([] as string[])),
           ]);
           // Someone else's games: kept in memory only, not on this PC.
           const games = await loadMatches(c, ids, 4, false);
           if (stale) return;
+          if (games.length < ids.length) failed = true;
           level = sum?.summonerLevel ?? null;
           icon = sum?.profileIconId ?? null;
-          setLeague(entries);
+          setLeagueRead(entries && { of: player.puuid, at: Date.now(), entries });
           setReadMasteries(mast);
           rows = games
             .map((g) => summaryOf(g, player.puuid))
@@ -202,6 +220,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
         }
         setMatches(rows);
         setIdent({ name: player.name, tag: player.tag, level, icon });
+        setIncomplete(failed);
         setLoading(false);
       })();
       return () => {
@@ -209,28 +228,44 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
       };
     }
     // Last season's rank: only the LoL client knows it.
-    lcuPreviousSeason()
+    loadSettings()
+      .then((c) => fromMyClient(c, lcuPreviousSeason))
+      .catch(() => null)
       .then((s) => {
         if (!stale) setLastSeason(s);
-      })
-      .catch(() => {});
+      });
     void (async () => {
       const rows = await recentMatches(FETCH).catch(() => [] as MatchRow[]);
       if (stale) return;
       setMatches(rows);
+      setLpRows(rows.length < FETCH ? rows : []);
       let c = await loadSettings().catch(() => null);
       // Clean install: nothing saved yet, so read the account from the LoL client.
       if (!c?.puuid) c = (await resolveAccount().catch(() => null)) ?? c;
-      const lcu = await getCurrentSummoner();
+      const me = await getCurrentSummoner();
       if (stale) return;
+      // Another account in the client: its name and level are not this one's.
+      const lcu = isClientAccount(c, me) ? me : null;
       setCfg(c);
+      // If the visible history is truncated, use the same local queue window as Coach.
+      if (rows.length === FETCH && c?.puuid) {
+        const accountId = c.puuid;
+        const history = async (q: LpQueue, queueId: number) => {
+          const first = loadLpHistory(accountId, q)[0];
+          if (!first || first.t > rows[rows.length - 1].gameEndTimestampMs) return rows.filter(r => r.queueId === queueId);
+          return recentMatches(null, { queueId, since: first.t }).catch(() => []);
+        };
+        void Promise.all([history("solo", 420), history("flex", 440)]).then(([solo, flex]) => {
+          if (!stale) setLpRows([...solo, ...flex]);
+        });
+      }
       let level = lcu?.summonerLevel ?? null;
       let icon: number | null = null;
       if (c?.puuid && (c.apiKey || getRiotProxyUrl())) {
         const [sum, entries, mast] = await Promise.all([
-          getSummonerByPuuid(c, c.puuid).catch(() => null),
-          getLeagueEntriesByPuuid(c, c.puuid).catch(() => null),
-          needMasteries ? getTopMasteries(c, c.puuid, 6).catch(() => [] as ChampionMasteryDto[]) : null,
+          getSummonerByPuuid(c, c.puuid).catch(unread(null)),
+          getLeagueEntriesByPuuid(c, c.puuid).catch(unread(null)),
+          needMasteries ? getTopMasteries(c, c.puuid, 6).catch(unread([] as ChampionMasteryDto[])) : null,
         ]);
         if (stale) return;
         if (mast) setReadMasteries(mast);
@@ -238,11 +273,12 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
           level = sum.summonerLevel;
           icon = sum.profileIconId;
         }
-        if (entries) {
-          setLeague(entries);
+        if (!entries) setLeagueRead((l) => l && { ...l, old: true });
+        else {
+          setLeagueRead({ of: c.puuid, at: Date.now(), entries });
           for (const [q, type] of [["solo", "RANKED_SOLO_5x5"], ["flex", "RANKED_FLEX_SR"]] as const) {
             const e = entries.find((x) => x.queueType === type);
-            if (e) recordLp(c.puuid, q, { tier: e.tier, division: e.rank, lp: e.leaguePoints });
+            if (e) recordLp(c.puuid, q, { tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses });
           }
         }
       }
@@ -250,6 +286,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
       const tag = lcu?.tagLine || c?.riotIdTag || "";
       setIdent({ name, tag, level, icon });
       if (c?.puuid && name) setAccounts(rememberAccount({ puuid: c.puuid, name, tag, region: c.region }));
+      setIncomplete(failed);
       setLoading(false);
     })();
     return () => {
@@ -297,21 +334,40 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
   const account: Account | null = cfg && who ? { region: cfg.region, puuid: who } : null;
   // LP won or lost per ranked game, from the points this PC kept (own games only).
   const lpOf = (q: LpQueue, id: number) =>
-    account && !player ? lpChanges(loadLpHistory(account.puuid, q), all.filter((m) => m.queueId === id)) : new Map<string, number>();
+    account && !player ? lpChanges(loadLpHistory(account.puuid, q), lpRows.filter((m) => m.queueId === id)) : new Map<string, number>();
   const lpByMatch = new Map([...lpOf("solo", 420), ...lpOf("flex", 440)]);
+  /** LP over a day's listed games of one queue; undefined when there are none (or not our own). */
+  const lpOfDay = (day: number, listed: MatchRow[], queueId: 420 | 440): number | null | undefined => {
+    const mine = played(listed).filter((m) => m.queueId === queueId);
+    if (!account || player || mine.length === 0) return undefined;
+    const next = new Date(day);
+    next.setDate(next.getDate() + 1);
+    const games = lpRows.filter((m) => m.queueId === queueId);
+    const inDay = played(games).filter((m) => m.gameEndTimestampMs >= day && m.gameEndTimestampMs < next.getTime());
+    // A filter or the page may show only part of the day: then each game's own figure, or none.
+    if (inDay.length !== mine.length) {
+      const each = mine.map((m) => lpByMatch.get(m.matchId));
+      return each.every((v): v is number => v != null) ? each.reduce((s, v) => s + v, 0) : null;
+    }
+    return lpOver(loadLpHistory(account.puuid, queueId === 420 ? "solo" : "flex"), games, day, next.getTime());
+  };
   const champById = (id: number): Champ | undefined => db.champions[String(id)];
   const top = champTable(all);
   const heroChamp = top[0] ? champById(top[0].championId) : undefined;
   const role = mainRole(all);
   const lastGame = all[0];
 
+  // Only this profile's: after a failed read the one kept can be another account's.
+  const league = leagueRead && leagueRead.of === who ? leagueRead.entries : null;
+  const ownRank = player ? null : rank;
   const soloEntry = league?.find((e) => e.queueType === "RANKED_SOLO_5x5") ?? null;
   const flexEntry = league?.find((e) => e.queueType === "RANKED_FLEX_SR") ?? null;
   const solo = soloEntry
     ? { tier: soloEntry.tier, division: soloEntry.rank, lp: soloEntry.leaguePoints, wins: soloEntry.wins, losses: soloEntry.losses }
-    : rank && rank !== "unranked"
-      ? rank
+    : ownRank && ownRank !== "unranked"
+      ? ownRank
       : null;
+  const soloSavedAt = soloEntry ? (leagueRead?.old ? leagueRead.at : undefined) : ownRank ? rankSavedAt : undefined;
   /** Average score on a champion, from its games whose details are kept. */
   const champScore = (id: number) =>
     mean(all.filter((m) => m.championId === id).map((m) => scoreIn(account, m, solo?.tier ?? null)?.score).filter((v): v is number => v != null));
@@ -389,6 +445,10 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
           </button>
           </div>
         </div>
+
+        {incomplete && !loading && (
+          <p className="text-[13px] text-meh" role="status" data-testid="profile-incomplete">{t("savedData.incomplete")}</p>
+        )}
 
         {/* Hero: who you are and your rank, over your most played champion. */}
         <section
@@ -468,8 +528,11 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
                 </>
               ) : (
                 <p className="text-[15px] text-white/60">
-                  {rank === "unranked" || (player && league) ? t("simpleHome.unranked") : t("simpleHome.rankUnknown")}
+                  {ownRank === "unranked" || (player && league) ? t("simpleHome.unranked") : rankMissing === "reading" && !player ? "…" : t(player || rankMissing ? "savedData.rankUnread" : "simpleHome.rankUnknown")}
                 </p>
+              )}
+              {soloSavedAt !== undefined && (
+                <p className="text-[12px] text-white/50" role="status" data-testid="profile-rank-saved">{savedNote(t, soloSavedAt)}</p>
               )}
               {flexEntry && (
                 <p className="mt-1 flex items-center gap-1 text-[12px] text-white/50 iv-fig">
@@ -545,6 +608,9 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
                       );
                     })}
               </ul>
+              {champMode === "mastery" && !player && masteriesSavedAt !== undefined && (
+                <p className="text-[12px] text-white/50" role="status">{savedNote(t, masteriesSavedAt)}</p>
+              )}
               {champMode === "mastery" && masteries.length === 0 && <p className="text-sm text-white/50">{t("profile.noMastery")}</p>}
             </section>
             {!player && accountPanels}
@@ -574,7 +640,7 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
             {matches === null ? (
               <p className="text-sm text-white/55">{t("simpleHome.loading")}</p>
             ) : all.length === 0 ? (
-              <p className="text-sm text-white/55">{t("simpleHome.noGames")}</p>
+              <p className="text-sm text-white/55">{t(player && incomplete ? "savedData.gamesUnread" : "simpleHome.noGames")}</p>
             ) : tab === "games" ? (
               <GamesTab
                 matches={all}
@@ -597,7 +663,8 @@ export function ProfileView({ db, rank, masteries: ownMasteries, player: playerP
                 account={account}
                 tier={solo?.tier ?? null}
                 patch={db.patch}
-                lpByMatch={lpByMatch}
+                lpByMatch={player ? null : lpByMatch}
+                lpOfDay={lpOfDay}
                 champs={db.champions}
               />
             ) : tab === "champions" ? (
@@ -628,10 +695,10 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor, lastSeason }: {
   lastSeason: LcuSeasonEnd | null;
 }) {
   const { t, i18n } = useTranslation();
-  const sum = lpSummary(points);
+  const sum = lpSummary(points, queue);
   const W = 268;
   const H = 120;
-  const vals = points.map(ladderValue);
+  const vals = currentLpPoints(points, queue).map(ladderValue);
   const lo = Math.min(...vals) - 10;
   const hi = Math.max(...vals) + 10;
   const span = hi - lo || 1;
@@ -663,7 +730,7 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor, lastSeason }: {
           ))}
         </div>
       </div>
-      {sum && points.length >= 2 ? (
+      {sum && sum.changes > 0 ? (
         <>
           <p className="text-[13px] text-white/50">
             <span className={`text-[20px] font-bold iv-fig ${sum.delta >= 0 ? "text-good" : "text-bad"}`}>
@@ -712,7 +779,7 @@ function LpPanel({ points, queue, onQueue, rankText, tierColor, lastSeason }: {
         </>
       ) : (
         <>
-          <p className="text-[13px] text-white/55 leading-snug">{t("profile.lpEmpty")}</p>
+          <p className="text-[13px] text-white/55 leading-snug">{t(startsNewSeason(points, queue) ? "profile.lpNewSeason" : "profile.lpEmpty")}</p>
           {season && <div className="flex justify-end text-[12px]">{season}</div>}
         </>
       )}
@@ -735,6 +802,7 @@ function GamesTab({
   tier,
   patch,
   lpByMatch,
+  lpOfDay,
   champs,
 }: {
   champs: ChampionDb["champions"];
@@ -752,7 +820,9 @@ function GamesTab({
   account: Account | null;
   tier: string | null;
   patch: string;
-  lpByMatch: Map<string, number>;
+  /** null on another player's profile: only our own LP is kept. */
+  lpByMatch: Map<string, number> | null;
+  lpOfDay: (day: number, listed: MatchRow[], queueId: 420 | 440) => number | null | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const recent = played(shown).slice(0, PERF_GAMES);
@@ -788,11 +858,12 @@ function GamesTab({
   // By day when newest first; one plain list when sorted by a number.
   const groups = filters.sort === "recent" ? dayGroups(page) : [{ day: 0, games: page, wins: played(page).filter((m) => m.win).length, losses: played(page).filter((m) => !m.win).length }];
   const champOptions = champLines(byQueue(matches, queue), 200);
-  /** LP won or lost over a day's ranked games, when the app kept the points. */
-  const dayLp = (games: MatchRow[]) => {
-    const lp = games.map((m) => lpByMatch.get(m.matchId)).filter((v): v is number => v != null);
-    return lp.length ? lp.reduce((s, v) => s + v, 0) : null;
-  };
+  /** LP won or lost over a day, Solo/Duo and Flex apart: they are two ladders. */
+  const dayLp = (g: { day: number; games: MatchRow[] }) =>
+    ([["solo", 420], ["flex", 440]] as const).flatMap(([q, id]) => {
+      const lp = lpOfDay(g.day, g.games, id);
+      return lp === undefined ? [] : [{ q, lp }];
+    });
   const filtered = filters.role !== "all" || filters.champ !== 0;
   // Trend and streak always read the games newest first, whatever the sort.
   const byDate = [...shown].sort((x, y) => y.gameEndTimestampMs - x.gameEndTimestampMs);
@@ -947,11 +1018,11 @@ function GamesTab({
                 <span className="font-semibold text-white/70 first-letter:uppercase">{dayName(g.day)}</span>
                 <span className="text-white/45 iv-fig">
                   {t("profile.record", { wins: g.wins, losses: g.losses })}
-                  {dayLp(g.games) != null && (
-                    <span className={`ml-1.5 ${dayLp(g.games)! >= 0 ? "text-good" : "text-bad"}`}>
-                      {t("simpleHome.lp", { lp: `${dayLp(g.games)! >= 0 ? "+" : "−"}${Math.abs(dayLp(g.games)!)}` })}
+                  {dayLp(g).map(({ q, lp }) => (
+                    <span key={q} className="ml-2.5" data-testid={`day-lp-${q}`}>
+                      {t(`profile.lpQueue.${q}`)} <LpChange value={lp} day />
                     </span>
-                  )}
+                  ))}
                 </span>
               </div>
             )}
@@ -963,7 +1034,7 @@ function GamesTab({
                   account={account}
                   tier={tier}
                   patch={patch}
-                  lpChange={lpByMatch.get(m.matchId) ?? null}
+                  lpChange={lpByMatch && !isRemake(m) && (m.queueId === 420 || m.queueId === 440) ? lpByMatch.get(m.matchId) ?? null : undefined}
                   champById={champById}
                   champs={champs}
                   ago={ago}
@@ -992,7 +1063,8 @@ export function GameRow({ m, account, tier, patch, lpChange, champById, champs, 
   account: Account | null;
   tier: string | null;
   patch: string;
-  lpChange: number | null;
+  /** null = ranked without a reliable figure; undefined = not ranked, or not our own game. */
+  lpChange?: number | null;
   champById: (id: number) => Champ | undefined;
   ago: (ms: number) => string;
 }) {
@@ -1041,11 +1113,7 @@ export function GameRow({ m, account, tier, patch, lpChange, champById, champs, 
         <p className="text-[13px] font-semibold text-white truncate">{queueName(t, m.queueId)}</p>
         <p className={`text-[11px] truncate ${RESULT_TEXT[result]}`}>
           {t(RESULT_KEY[result])} · {clock(m.durationSec)}
-          {lpChange != null && (
-            <span className={`ml-1.5 iv-fig rounded-[3px] px-1 ${lpChange >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
-              {t("simpleHome.lp", { lp: `${lpChange >= 0 ? "+" : "−"}${Math.abs(lpChange)}` })}
-            </span>
-          )}
+          {lpChange !== undefined && <LpChange value={lpChange} chip className="ml-1.5 px-1" />}
         </p>
         <p className="text-[11px] text-white/40 whitespace-nowrap">{ago(m.gameEndTimestampMs)}</p>
       </div>

@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
 const saveDraft = vi.fn();
 const updateDraftPick = vi.fn();
+const setDraftGame = vi.fn();
 vi.mock("../services/draftsRepo", async (importOriginal) => ({
   followedAdvice: (await importOriginal<typeof import("../services/draftsRepo")>()).followedAdvice,
   // Return a real promise so the hook's `.catch(...)` is valid.
@@ -14,10 +15,12 @@ vi.mock("../services/draftsRepo", async (importOriginal) => ({
     updateDraftPick(...args);
     return Promise.resolve();
   },
+  setDraftGame: async (...args: unknown[]) => void setDraftGame(...args),
 }));
 
 import { useDraftLogger } from "./useDraftLogger";
 import { useDraftStore } from "../state/draftStore";
+import type { GamePhase } from "../state/inGameDetection";
 
 const base = {
   allyKeys: ["266"],
@@ -26,7 +29,8 @@ const base = {
   suggestedKeys: ["61", "238", "1"], // #1 suggestion = "61"
   teamMode: false,
   teamStyle: null as string | null,
-  inChampSelect: true,
+  phase: "ChampSelect" as GamePhase | null,
+  gameId: undefined as number | undefined,
 };
 
 describe("useDraftLogger", () => {
@@ -43,7 +47,7 @@ describe("useDraftLogger", () => {
   // Sion 08/12: the board keeps the lock in game, a crash retry remounted the
   // hook and logged the same game again (3 rows, one per remount).
   it("does NOT log outside champ select (remount in game)", () => {
-    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "14", inChampSelect: false }));
+    renderHook(() => useDraftLogger({ ...base, myChampionLocked: "14", phase: "InProgress" }));
     expect(saveDraft).not.toHaveBeenCalled();
   });
 
@@ -155,5 +159,105 @@ describe("useDraftLogger — uses the suggestions live at lock time", () => {
         suggestedKeys: ["238", "1"],
       })
     );
+  });
+});
+
+describe("useDraftLogger — which game the draft ended in", () => {
+  /** Locks Ahri, then goes through the phases as the 5 s poll sees them. */
+  const run = async (...steps: Array<[GamePhase | null, number?]>) => {
+    setDraftGame.mockReset();
+    const { rerender } = renderHook((p) => useDraftLogger(p), {
+      initialProps: { ...base, myChampionLocked: "103" as string | null },
+    });
+    for (const [phase, gameId] of steps) {
+      // The board drops the lock on the way to the game or the lobby.
+      rerender({ ...base, myChampionLocked: null, phase, gameId });
+      await act(async () => {});
+    }
+    return setDraftGame.mock.calls;
+  };
+
+  it("stores the game once, when it starts", async () => {
+    expect(await run(["GameStart"], ["InProgress", 77], ["InProgress", 77], ["EndOfGame", 77], ["Lobby"])).toEqual([[15, 77]]);
+  });
+
+  it.each(["Lobby", "Matchmaking", "ReadyCheck", "None"] as const)("back to %s without a game is a dodge", async (phase) => {
+    // The next game has a draft of its own: it must not land on the dodge.
+    expect(await run([phase], ["ChampSelect"], ["InProgress", 78])).toEqual([[15, 0]]);
+  });
+
+  it("says nothing when the client stopped answering in between", async () => {
+    expect(await run([null], ["Lobby"], ["InProgress", 78])).toEqual([]);
+  });
+
+  it("dropped while loading: the poll only sees Reconnect, and it is still a game", async () => {
+    expect(await run(["Reconnect", 77], ["InProgress", 77])).toEqual([[15, 77]]);
+    expect(await run(["Reconnect"], ["InProgress", 77])).toEqual([[15, 77]]);
+  });
+
+  it("a failed poll in champ select doesn't lose the game", async () => {
+    expect(await run([null], ["ChampSelect"], ["InProgress", 77])).toEqual([[15, 77]]);
+  });
+});
+
+describe("useDraftLogger: a client frame without my pick", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    saveDraft.mockReset();
+    updateDraftPick.mockReset();
+    setDraftGame.mockReset();
+  });
+  afterEach(() => void vi.useRealTimers());
+  /** Each step: the lock, the phase, the game id, and how long it lasts. */
+  const run = async (...steps: Array<[string | null, GamePhase | null, number | undefined, number]>) => {
+    const { rerender } = renderHook((p) => useDraftLogger(p), {
+      initialProps: { ...base, myChampionLocked: null as string | null },
+    });
+    for (const [myChampionLocked, phase, gameId, ms] of steps) {
+      rerender({ ...base, myChampionLocked, phase, gameId });
+      await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    }
+  };
+
+  it.each([71, undefined, 0])("the same pick back is the same draft (game id %s)", async (id) => {
+    await run(["61", "ChampSelect", id, 1000], [null, "ChampSelect", id, 1000], ["61", "ChampSelect", id, 1000], [null, "GameStart", 71, 1]);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(setDraftGame.mock.calls).toEqual([[15, 71]]);
+  });
+
+  it("a trade seen through the gap, same game: the row is updated", async () => {
+    await run(["61", "ChampSelect", 71, 1000], [null, "ChampSelect", 71, 1000], ["238", "ChampSelect", 71, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(updateDraftPick).toHaveBeenCalledWith(15, "238", ["266"], true);
+  });
+
+  it("the client failing to answer in between changes nothing", async () => {
+    await run(["61", "ChampSelect", 71, 1000], [null, null, undefined, 5000], ["61", "ChampSelect", 71, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("the same champion in the next draft is another draft: another game id", async () => {
+    await run(["61", "ChampSelect", 71, 1000], [null, "ChampSelect", 71, 1000], [null, "ChampSelect", 72, 1000], ["61", "ChampSelect", 72, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it("the same champion in the next draft is another draft: seen out of champ select", async () => {
+    await run(["61", "ChampSelect", undefined, 1000], [null, "ChampSelect", undefined, 1000], [null, null, undefined, 1000],
+      [null, "Lobby", undefined, 1000], ["61", "ChampSelect", undefined, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it("the same champion in the next draft is another draft: a dodge between two polls takes longer than a gap", async () => {
+    await run(["61", "ChampSelect", undefined, 1000], [null, "ChampSelect", undefined, 45_000], ["61", "ChampSelect", undefined, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it("the board keeps the lock through the game: not logged again, and the next draft is", async () => {
+    await run(["61", "ChampSelect", 71, 1000], ["61", "InProgress", 71, 60_000], ["61", "Lobby", undefined, 1000],
+      ["61", "ChampSelect", 72, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    await run(["61", "ChampSelect", 71, 1000], ["61", "InProgress", 71, 60_000], [null, "ChampSelect", undefined, 1000],
+      ["61", "ChampSelect", undefined, 1000]);
+    expect(saveDraft).toHaveBeenCalledTimes(3);
   });
 });

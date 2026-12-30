@@ -6,7 +6,8 @@
 import type { MatchFull, MatchParticipant, MatchTimeline, TimelineEvent } from "../services/riotApi";
 import { computeGpi } from "./gpiEngine";
 import { isRiftQueue } from "./rankBenchmarks";
-import { ladderValue, type LpPoint } from "../services/lpHistory";
+import { atIronFloor, countedBetween, ladderValue, lpReferences, type LpPoint } from "../services/lpHistory";
+import { isRemake } from "./remake";
 
 export interface Runes {
   primaryStyle: number;
@@ -219,6 +220,23 @@ export function gameTags(match: MatchFull, me: MatchParticipant, scores: Map<str
   return tags.slice(0, 2);
 }
 
+interface Counted { wins: number; losses: number }
+
+/** Whether Riot counted other games between two reads than the ones given. */
+function hidesGames(a: LpPoint, b: LpPoint, games: Counted): boolean {
+  const c = countedBetween(a, b);
+  return (c.wins != null && c.wins !== games.wins) || (c.losses != null && c.losses !== games.losses);
+}
+
+/** The reads, plus the repeated ones at the Solo/Duo floor (their game count is not known). */
+function withRepeats(points: LpPoint[], solo: boolean): LpPoint[] {
+  return !solo ? points : points.flatMap((p, i) => {
+    const t = p.zeroConfirmedAt;
+    return t && t > p.t && t < (points[i + 1]?.t ?? Infinity) && p.seasonId && atIronFloor(p)
+      ? [p, { ...p, t, wins: undefined, losses: undefined }] : [p];
+  });
+}
+
 /**
  * LP won or lost in a ranked game, from the app's own LP points: the last
  * point before the game ended against the first one after it. Both must fall
@@ -229,7 +247,9 @@ export function lpChangeFor(
   points: LpPoint[],
   endTs: number,
   prevEndTs: number | null = null,
-  nextEndTs: number | null = null
+  nextEndTs: number | null = null,
+  references = lpReferences(points),
+  expected: Counted | null = null
 ): number | null {
   let before: LpPoint | null = null;
   let after: LpPoint | null = null;
@@ -237,20 +257,101 @@ export function lpChangeFor(
     if (p.t <= endTs) before = p;
     else if (!after) after = p;
   }
-  if (!before || !after) return null;
+  if (!before || !after || references.has(after)) return null;
   if (prevEndTs != null && before.t <= prevEndTs) return null;
   if (nextEndTs != null && after.t > nextEndTs) return null;
-  return ladderValue(after) - ladderValue(before);
+  if (expected && hidesGames(before, after, expected)) return null;
+  const delta = ladderValue(after) - ladderValue(before);
+  // No single loss costs a division, nor does a win earn a whole tier: games are missing.
+  if (delta <= -100 || delta >= 400) return null;
+  // A smaller jump across separate days may include missing games too.
+  // This is a confidence guard on sparse reads, not a cap on LP per win.
+  if (delta >= 100 && after.t - before.t > 86_400_000) return null;
+  return delta;
 }
 
-/** LP change per game id for one queue's games (newest first, as stored). */
-export function lpChanges(points: LpPoint[], games: Array<{ matchId: string; gameEndTimestampMs: number }>): Map<string, number> {
+export interface LpGame { matchId: string; gameEndTimestampMs: number; win?: boolean; queueId?: number; durationSec?: number }
+
+/**
+ * LP change per game id for one queue's games (newest first, as stored).
+ * `hiddenBefore`: the list may lack games that ended up to then.
+ */
+export function lpChanges(
+  points: LpPoint[],
+  games: LpGame[],
+  hiddenBefore: number | null = null
+): Map<string, number> {
   const out = new Map<string, number>();
+  // Only game attribution uses the repeat. Charts still count rank changes only.
+  const reads = withRepeats(points, games[0]?.queueId === 420);
+  const references = lpReferences(reads);
   games.forEach((g, i) => {
+    if (isRemake({ durationSec: g.durationSec ?? 0 })) return;
     const next = i > 0 ? games[i - 1].gameEndTimestampMs : null;
-    const prev = i + 1 < games.length ? games[i + 1].gameEndTimestampMs : null;
-    const d = lpChangeFor(points, g.gameEndTimestampMs, prev, next);
-    if (d != null) out.set(g.matchId, d);
+    const previous = games[i + 1];
+    const prev = previous?.gameEndTimestampMs ?? hiddenBefore;
+    const one = g.win == null ? null : { wins: g.win ? 1 : 0, losses: g.win ? 0 : 1 };
+    let d = lpChangeFor(reads, g.gameEndTimestampMs, prev, next, references, one);
+    // Only remakes share the gap: they give no LP, so the counters settle it.
+    if (d == null && one) {
+      const real = (x: LpGame) => !isRemake({ durationSec: x.durationSec ?? 0 });
+      const after = games.slice(0, i).reverse().find(real)?.gameEndTimestampMs ?? null;
+      const before = games.slice(i + 1).find(real)?.gameEndTimestampMs ?? hiddenBefore;
+      const j = reads.findIndex((p) => p.t > g.gameEndTimestampMs);
+      const c = j > 0 ? countedBetween(reads[j - 1], reads[j]) : null;
+      if (c?.wins != null && c.losses != null) d = lpChangeFor(reads, g.gameEndTimestampMs, before, after, references, one);
+    }
+    // Exactly loss → win from the floor: only the win can explain a gain.
+    // Without a reading between them, leave the loss itself unlabelled.
+    if (d == null && g.queueId === 420 && g.win && previous?.win === false && previous.queueId === 420) {
+      const j = reads.findIndex(p => p.t > g.gameEndTimestampMs);
+      const start = reads[j - 1];
+      const end = reads[j];
+      if (start && atIronFloor(start) && start.t < previous.gameEndTimestampMs &&
+          start.seasonId && start.seasonId === end.seasonId &&
+          ladderValue(end) > 0) {
+        d = lpChangeFor(reads, g.gameEndTimestampMs, games[i + 2]?.gameEndTimestampMs ?? hiddenBefore, next, references, { wins: 1, losses: 1 });
+      }
+    }
+    if (d === 0 && g.win !== false) return;
+    if (d == null || (g.win === false && d > 0) || (g.win === true && d < 0)) return;
+    out.set(g.matchId, d);
   });
   return out;
+}
+
+/**
+ * LP over the games of one queue that ended in [from, to): null unless the
+ * reads around them hold those games and no other. `games`: as in lpChanges.
+ */
+export function lpOver(
+  points: LpPoint[],
+  games: LpGame[],
+  from: number,
+  to: number,
+  hiddenBefore: number | null = null
+): number | null {
+  const inside = games.filter((g) => g.gameEndTimestampMs >= from && g.gameEndTimestampMs < to);
+  const real = inside.filter((g) => !isRemake({ durationSec: g.durationSec ?? 0 }));
+  if (real.length === 0) return null;
+  if (real.length === 1) return lpChanges(points, games, hiddenBefore).get(real[0].matchId) ?? null;
+  const next = games[games.indexOf(inside[0]) - 1]?.gameEndTimestampMs ?? null;
+  const prev = games[games.indexOf(inside[inside.length - 1]) + 1]?.gameEndTimestampMs ?? hiddenBefore;
+  const reads = withRepeats(points, real[0].queueId === 420);
+  const first = real[real.length - 1].gameEndTimestampMs;
+  let before: LpPoint | null = null;
+  for (const p of reads) if (p.t <= first) before = p;
+  const after = reads.find((p) => p.t > real[0].gameEndTimestampMs);
+  if (!before || !after || (prev != null && before.t <= prev) || (next != null && after.t > next)) return null;
+  const start = before.t;
+  const references = lpReferences(reads);
+  if (reads.some((p) => p.t > start && p.t <= after.t && references.has(p))) return null;
+  const wins = real.filter((g) => g.win).length;
+  const losses = real.length - wins;
+  if (hidesGames(before, after, { wins, losses })) return null;
+  const delta = ladderValue(after) - ladderValue(before);
+  // The same limits as one game's change, per game.
+  if (delta <= -100 * Math.max(1, losses) || delta >= 400 * Math.max(1, wins)) return null;
+  if ((wins === 0 && delta > 0) || (losses === 0 && delta < 0)) return null;
+  return delta;
 }

@@ -1,11 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Draftboard",
-  "version": "0.6.27",
+  "version": "0.7.0",
   "identifier": "com.draftboard.app",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
@@ -13,15 +12,15 @@
     "windows": [
       {
         "label": "main",
-        "title": "Draftboard — LoL Draft Advisor",
-        "width": 1280,
-        "height": 800,
+        "title": "Five Shift",
+        "width": 1440,
+        "height": 940,
         "minWidth": 960,
         "minHeight": 600
       },
       {
         "label": "overlay",
-        "title": "Draftboard Overlay",
+        "title": "Five Shift Overlay",
         "url": "index.html?overlay=1",
         "width": 320,
         "height": 340,
@@ -61,28 +60,31 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "category": "Game",
     "shortDescription": "Pro-level LoL draft advisor + AI coach",
     "longDescription": "Premium League of Legends draft advisor with AI coaching, mastery-weighted suggestions, multi-region pro meta, live game inspection, and 7-day improvement plans. 100% local data, free to use.",
-    "copyright": "© 2026 Draftboard",
+    "copyright": "© 2026 Five Shift",
     "publisher": "Draftboard",
     "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
+      "icons/icon.png",
       "icons/icon.ico"
     ],
     "windows": {
       "wix": {
-        "language": ["es-ES", "en-US"]
+        "language": [
+          "es-ES",
+          "en-US"
+        ]
       },
       "nsis": {
         "installMode": "both",
         "installerIcon": "icons/icon.ico",
         "displayLanguageSelector": true,
-        "languages": ["English", "Spanish"],
+        "languages": [
+          "English",
+          "Spanish"
+        ],
         "customLanguageFiles": {
           "English": "nsis/English.nsh",
           "Spanish": "nsis/Spanish.nsh"
@@ -93,6 +95,11 @@
     "createUpdaterArtifacts": "v1Compatible"
   },
   "plugins": {
+    "sql": {
+      "preload": [
+        "sqlite:lol-draft-advisor.db"
+      ]
+    },
     "updater": {
       "endpoints": [
         "https://draftboard-riot-proxy.rafael-lopez-serrano-99.workers.dev/updater/latest.json"

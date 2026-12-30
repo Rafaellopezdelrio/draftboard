@@ -190,7 +190,7 @@ describe("OverlayApp", () => {
     expect(rowOf("Ahri").querySelector("svg")).toBeNull();
   });
 
-  it("defaults to ORDER, hides stats without an active player and HP without champion stats", () => {
+  it("nobody mine without an active player: blue and red, hides stats and HP without champion stats", () => {
     setGame({
       gameTime: 400,
       active: null,
@@ -202,10 +202,10 @@ describe("OverlayApp", () => {
     });
     const { unmount } = render(<OverlayApp />);
     expect(screen.getByText("Brawl")).toBeInTheDocument();
-    expect(screen.getByTitle("Tu equipo")).toHaveTextContent("4");
-    expect(screen.getByTitle("Equipo enemigo")).toHaveTextContent("1");
+    expect(screen.getByTitle("Equipo azul")).toHaveTextContent("4");
+    expect(screen.getByTitle("Equipo rojo")).toHaveTextContent("1");
     expect(screen.queryByText("KDA")).toBeNull();
-    expect(within(screen.getByText("Aliados").parentElement!).getByText("Ashe")).toBeInTheDocument();
+    expect(within(screen.getByText("Equipo azul").parentElement!).getByText("Ashe")).toBeInTheDocument();
     unmount();
 
     // Active player present but no matching record and no championStats.
@@ -220,6 +220,26 @@ describe("OverlayApp", () => {
     expect(screen.queryByText("HP")).toBeNull();
     expect(screen.queryByText("Aliados")).toBeNull();
     expect(screen.queryByText("Enemigos")).toBeNull();
+  });
+
+  it("my side is not known: blue and red, with nobody mine, no race and no team advice", () => {
+    setGame({
+      gameTime: 1900,
+      active: mkActive({ summonerName: "Ghost" }),
+      players: [
+        mkPlayer({ summonerName: "A", championName: "Ashe", team: "ORDER", scores: { kills: 12 } }),
+        mkPlayer({ summonerName: "B", championName: "Brand", team: "CHAOS", scores: { kills: 3 } }),
+      ],
+      events: [1, 2, 3].map((n) => ({ EventID: n, EventName: "DragonKill", EventTime: 400 * n, KillerName: "B", DragonType: "Fire" })),
+    });
+    const { container } = render(<OverlayApp />);
+    expect(screen.getByTitle("Equipo azul")).toHaveTextContent("12");
+    expect(screen.getByTitle("Equipo rojo")).toHaveTextContent("3");
+    expect(within(screen.getByText("Equipo azul").parentElement!).getByText("Ashe")).toBeInTheDocument();
+    expect(within(screen.getByText("Equipo rojo").parentElement!).getByText("Brand")).toBeInTheDocument();
+    for (const mine of ["Tu equipo", "Equipo enemigo"]) expect(screen.queryByTitle(mine)).toBeNull();
+    expect(container.textContent).not.toMatch(/Aliados|Enemigos|tu equipo|rival/i);
+    expect(container.querySelector(".text-good, .text-bad")).toBeNull();
   });
 
   it("shows objective countdowns and flags a due Baron as up", () => {
@@ -260,24 +280,22 @@ describe("OverlayApp", () => {
     });
     render(<OverlayApp />);
     expect(
-      screen.getByText("• Mueres demasiado (1/8/2). Prioriza NO morir sobre conseguir kills.")
+      screen.getByText("• Llevas 1/8/2.")
     ).toHaveClass("text-bad");
-    expect(screen.getByText("• HP al 10%: retírate o recall, evita trades.")).toHaveClass("text-meh");
+    expect(screen.getByText("• Vida al 10%.")).toHaveClass("text-meh");
     expect(
-      screen.getByText("• Vas +30 CS vs Darius. Transfiere la ventaja: roam u objetivo.")
+      screen.getByText("• Vas +30 CS vs Darius.")
     ).toHaveClass("text-good");
   });
 
-  it("renders info-level coach prompts with the neutral style", () => {
+  it("shows your gold and nothing to do with it", () => {
     setGame({
       gameTime: 900,
       active: mkActive({ currentGold: 2500 }),
       players: [mkPlayer({ summonerName: "Me#EUW", position: "UTILITY" })],
     });
     render(<OverlayApp />);
-    expect(
-      screen.getByText("• Tienes 2500 de oro sin gastar. Recall en la próxima ventana de oleada.")
-    ).toHaveClass("text-white/70");
+    expect(screen.queryByText(/^•/)).toBeNull();
   });
 
   it("close button hides the overlay window", () => {

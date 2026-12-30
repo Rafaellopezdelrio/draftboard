@@ -15,6 +15,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { PreferencesView } from "./PreferencesView";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 import { SECTIONS } from "./prefs/prefsConfig";
+import * as dbBackup from "../services/dbBackup";
 
 const TOGGLE_COUNT = SECTIONS.reduce((n, s) => n + s.items.length, 0);
 
@@ -48,8 +49,10 @@ function switchNames(): string[] {
   });
 }
 
+const openRecovery = vi.fn();
+
 async function renderView(onClose = vi.fn()) {
-  const utils = render(<PreferencesView onClose={onClose} />);
+  const utils = render(<PreferencesView onClose={onClose} onOpenRecovery={openRecovery} />);
   // AutostartField resolves isAutostartEnabled() on mount.
   await act(async () => {});
   return { ...utils, onClose };
@@ -90,6 +93,38 @@ describe("PreferencesView — toggles", () => {
   });
 });
 
+describe("PreferencesView — copies and recovery", () => {
+  const status = vi.spyOn(dbBackup, "getRecoveryStatus");
+  beforeEach(() => {
+    openRecovery.mockReset();
+    status.mockReset().mockResolvedValue({ pending: false, damaged: [] });
+  });
+
+  it("always leads to the copies, with no alarm when nothing happened", async () => {
+    await renderView();
+    const section = screen.getByRole("heading", { name: "Copias y recuperación" }).closest("section")!;
+    expect(section).not.toHaveTextContent(/dañados/);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir copias y recuperación" }));
+    expect(openRecovery).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps telling about the damage after the notice was closed", async () => {
+    status.mockResolvedValue({ pending: false, damaged: [{ path: "x", foundSecs: 1_766_500_000, sizeBytes: 1 }] });
+    await renderView();
+    expect(screen.getByText(/2025 .*la app encontró tus datos dañados y empezó vacía/)).toBeInTheDocument();
+  });
+
+  it("the search finds it, and only then does it stay", async () => {
+    await renderView();
+    const box = screen.getByPlaceholderText(/Buscar\.\.\./);
+    fireEvent.change(box, { target: { value: "copia de seguridad" } });
+    expect(screen.getByRole("button", { name: "Abrir copias y recuperación" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sin resultados/)).toBeNull();
+    fireEvent.change(box, { target: { value: "runas" } });
+    expect(screen.queryByRole("button", { name: "Abrir copias y recuperación" })).toBeNull();
+  });
+});
+
 describe("PreferencesView — search", () => {
   it("filters items by resolved label text and hides presets + custom fields", async () => {
     await renderView();
@@ -118,7 +153,7 @@ describe("PreferencesView — search", () => {
     fireEvent.change(screen.getByPlaceholderText(/Buscar\.\.\./), {
       target: { value: "número al azar" },
     });
-    expect(switchNames()).toEqual(["Enviar avisos de errores y uso anónimo"]);
+    expect(switchNames()).toEqual(["Enviar avisos de errores y uso (telemetría)"]);
     expect(screen.getByRole("heading", { name: "Privacidad" })).toBeInTheDocument();
   });
 

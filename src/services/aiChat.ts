@@ -117,6 +117,7 @@ Team questions (5-player queue, their group, "what are we doing wrong in the dra
 - If asked about a champion, mention their own games with it if available.
 - If asked something off-topic, politely steer back to LoL.
 - Don't repeat advice you already gave in this conversation, the closing tip included. Close with one thing for the next game only if it is new.
+- If they ask about a champion select or a game in progress: state facts and give at least two options ("you can A or B") with what each one gains and risks. Never order a single play, and never guess who a hidden player is.
 - Use English.
 
 ${plainStyle("en", { closingTip: false })}`;
@@ -150,6 +151,7 @@ Preguntas de equipo (cola de 5, su grupo, "qué hacemos mal en el draft"):
 - Si preguntan por un campeón, menciona sus partidas con él si las hay.
 - Si preguntan algo que no es de LoL, reconduce con amabilidad.
 - No repitas consejos que ya diste en esta conversación, tampoco el del final. Cierra con algo para la próxima partida solo si es nuevo.
+- Si preguntan por una selección o una partida en curso: describe hechos y da al menos dos opciones ("puedes A o B") con lo que gana y arriesga cada una. Nunca ordenes una única jugada ni adivines quién es un jugador oculto.
 - Responde en español de España: tú, nunca vos.
 
 ${plainStyle("es", { closingTip: false })}`;

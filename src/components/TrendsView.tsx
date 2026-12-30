@@ -7,6 +7,7 @@ import { analyzeLeaks, summarizeLeakForAi } from "../engine/leakEngine";
 import { analyzeProgress, summarizeProgressForAi } from "../engine/progressEngine";
 import { rollingWinRate } from "../engine/profileStats";
 import { recordLeak } from "../services/leakMemory";
+import { currentAccount } from "../services/currentAccount";
 import { buildPlaystyleProfile, getArchetypeMeta } from "../engine/playstyleEngine";
 import {
   bracketForTier,
@@ -19,6 +20,8 @@ import type { ChampionDb, Role } from "../types/champion";
 import { usePrefsStore } from "../state/prefsStore";
 import { aiTrendsAnalysis } from "../services/aiCoach";
 import { aiReady } from "../services/aiProvider";
+import { useAiGate } from "../services/aiGate";
+import { AiOffNotice } from "./ui/AiOffNotice";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { EmptyState } from "./ui/EmptyState";
 import { DraftAdherencePanel } from "./DraftAdherencePanel";
@@ -111,9 +114,14 @@ const QUEUE_OPTIONS: Array<{ value: number | "ALL"; label?: string }> = [
   { value: 1400, label: "Spellbook" },
 ];
 
+/** Opening the page moves keyboard focus to its title, so Tab carries on inside it. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 export function TrendsView({ db, onClose, rankTier }: Props) {
   const { t } = useTranslation();
   const [matches, setMatches] = useState<MatchRow[]>([]);
+  // Whose games these are: the leak found in them is remembered for that account.
+  const [account, setAccount] = useState<string | null>(null);
   const [role, setRole] = useState<Role | "ALL">("ALL");
   const [queue, setQueue] = useState<number | "ALL">("ALL");
   const aiEnabled = usePrefsStore((s) => s.prefs.aiCoachEnabled);
@@ -130,13 +138,17 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
   const aiUsable = aiReady(aiProvider, apiKey, usePrefsStore((s) => s.prefs.riotProxyUrl));
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const gate = useAiGate();
   const [aiErr, setAiErr] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   // Esc closes the AI window first, not the whole page.
   useEscape(onClose, !aiOpen);
 
   useEffect(() => {
-    recentMatches(200).then(setMatches);
+    void Promise.all([recentMatches(200), currentAccount()]).then(([rows, who]) => {
+      setMatches(rows);
+      setAccount(who);
+    });
   }, []);
 
   const filtered = useMemo(() => {
@@ -171,7 +183,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
   // there are enough games on both sides.
   const leak = useMemo(() => analyzeLeaks(filtered), [filtered]);
   // Direction of travel: the last games against the same number before them.
-  const progress = useMemo(() => analyzeProgress(filtered, PROGRESS_WINDOW), [filtered]);
+  const progress = useMemo(() => analyzeProgress(filtered, PROGRESS_WINDOW), [filtered, t]);
   // Persist the current #1 leak to AI memory (so the coach references it across
   // sessions) and surface a note when it has shifted since last time.
   const [leakProgress, setLeakProgress] = useState<string | null>(null);
@@ -181,13 +193,13 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
       return;
     }
     let cancelled = false;
-    recordLeak(leak).then((p) => {
+    recordLeak(leak, account).then((p) => {
       if (!cancelled) setLeakProgress(p);
     });
     return () => {
       cancelled = true;
     };
-  }, [leak]);
+  }, [leak, account]);
 
   // Rank-relative benchmarks: aggregate per-minute stats vs an estimated
   // baseline for the player's bracket + role.
@@ -235,7 +247,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
         kda: (sumK + sumA) / Math.max(1, sumD),
       }),
     };
-  }, [filtered, role, rankTier]);
+  }, [filtered, role, rankTier, t]);
 
   async function runAi() {
     setAiOpen(true);
@@ -292,11 +304,11 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
   return (
     <div className="fixed inset-0 z-40 iv-page flex items-start justify-center p-4 pt-6" onClick={onClose}>
       <div
-        className="animate-fade-in iv-panel p-4 w-[1040px] max-w-full max-h-[calc(100vh-40px)] flex flex-col"
+        className="animate-fade-in iv-panel p-4 w-[1040px] max-w-full max-h-full flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3">
-          <h2 className="text-[22px] font-semibold text-white tracking-tight">{t("trends.title")}</h2>
+          <h2 ref={focusOnMount} tabIndex={-1} className="text-[22px] font-semibold text-white tracking-tight">{t("trends.title")}</h2>
           <span className="text-xs text-white/40">{t("trends.matchCount", { count: filtered.length })}</span>
         </div>
 
@@ -507,6 +519,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
                   <div className="flex-1 min-w-0">
                     <p className={LABEL}>{t("trends.aiCoach")}</p>
                     <p className="text-[12px] text-white/55">{t("trends.aiIntro", { n: aiGames })}</p>
+                    <AiOffNotice />
                   </div>
                   {(aiText || aiErr) && !aiLoading && (
                     <button
@@ -520,7 +533,7 @@ export function TrendsView({ db, onClose, rankTier }: Props) {
                   <button
                     type="button"
                     onClick={runAi}
-                    disabled={aiLoading || !aiUsable}
+                    disabled={aiLoading || !aiUsable || gate !== "open"}
                     className="iv-primary text-xs font-semibold px-3 py-1.5 disabled:opacity-50"
                   >
                     {aiLoading ? t("trends.analyzing") : t("trends.analyzeLast", { n: aiGames })}

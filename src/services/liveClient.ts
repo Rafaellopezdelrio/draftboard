@@ -14,6 +14,7 @@
 // we get repeated errors (game over / not in game).
 
 import { invoke } from "@tauri-apps/api/core";
+import { all, isNum, isText, listOf, oneOf, optional, shape } from "./answer";
 import type { ChampionDb } from "../types/champion";
 
 function isTauri(): boolean {
@@ -322,6 +323,23 @@ export function attributeObjectives(
   return { dragonsByTeam, lastBaronTeam, lastBaronAt };
 }
 
+/** What the live screens read of each player and of the match. */
+const isGame = shape({
+  allPlayers: listOf(
+    shape({
+      championName: isText,
+      team: oneOf("ORDER", "CHAOS"),
+      level: isNum,
+      scores: shape(all(isNum, "kills", "deaths", "assists", "creepScore")),
+      items: listOf(shape({ itemID: isNum })),
+    })
+  ),
+  gameData: shape({ gameMode: isText, ...all(isNum, "gameTime", "mapNumber") }),
+  events: optional(shape({ Events: optional(listOf(shape({ EventName: isText }))) })),
+});
+/** Watching someone else's game, Riot sends an error text here instead of a player. */
+const isMe = shape(all(isNum, "currentGold", "level"));
+
 /**
  * One-shot fetch of the current game data. Resolves `null` if we're not in a
  * game (connection refused / 404) — that's the EXPECTED state most of the
@@ -331,19 +349,16 @@ export async function fetchLiveGameSnapshot(): Promise<LiveGameSnapshot | null> 
   if (!isTauri()) return null;
   try {
     const raw = await invoke<Record<string, unknown>>("live_client_all_game_data");
-    if (!raw || typeof raw !== "object") return null;
+    // Half an answer counts as none: the last good one stays on screen meanwhile.
+    if (!isGame(raw)) return null;
     // Normalise: events list is nested under `events.Events` in the Riot
     // payload; flatten for ergonomic consumption.
     const eventsList = (raw.events as { Events?: LiveGameEvent[] } | undefined)?.Events;
     return {
-      activePlayer: (raw.activePlayer as LiveGameActivePlayer | undefined) ?? null,
-      allPlayers: (raw.allPlayers as LiveGamePlayer[] | undefined) ?? [],
+      activePlayer: isMe(raw.activePlayer) ? (raw.activePlayer as LiveGameActivePlayer) : null,
+      allPlayers: raw.allPlayers as LiveGamePlayer[],
       events: eventsList ?? [],
-      gameData: (raw.gameData as LiveGameData | undefined) ?? {
-        gameMode: "",
-        gameTime: 0,
-        mapNumber: 0,
-      },
+      gameData: raw.gameData as LiveGameData,
     };
   } catch {
     // Connection refused / 404 / timeout = not in a game. Silent.

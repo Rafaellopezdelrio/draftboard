@@ -23,6 +23,9 @@ vi.mock("./accountResolve", () => ({
   settingsOrDefault: async () => ({ apiKey: "", region: "euw1", riotIdName: "", riotIdTag: "" }),
 }));
 
+const terms = vi.hoisted(() => ({ require: vi.fn() }));
+vi.mock("./termsConsent", () => ({ requireTerms: () => terms.require() }));
+
 import { ENRICH_MS, HISTORY_RETRY_MS, HISTORY_TRIES, RIOT_SOLO_GAMES, RIOT_TEAM_MATCHES, habitsOf, onlyPlayer, scoutPlayer, scoutTeam, soloChampsOf } from "./lobbyScout";
 
 describe("scoutPlayer", () => {
@@ -171,6 +174,18 @@ describe("scoutTeam", () => {
       expect(p?.soloSeason).toBeUndefined();
       expect(p?.soloChamps).toEqual([{ championId: 7, games: 1, wins: 1 }]);
       expect(riot.ids).toHaveBeenCalled();
+    });
+
+    it("legal notice not accepted -> no name goes to op.gg", async () => {
+      oneSoloGame();
+      opgg.fetch.mockResolvedValue(season(170, 180));
+      terms.require.mockImplementation(() => { throw new Error("Legal notice not accepted yet"); });
+      try {
+        await scoutTeam([{ cellId: 0, championId: 0, puuid: "abc", gameName: "Amigo" }]);
+      } finally {
+        terms.require.mockReset();
+      }
+      expect(opgg.fetch).not.toHaveBeenCalled();
     });
 
     it("no tag from the client -> op.gg not asked", async () => {

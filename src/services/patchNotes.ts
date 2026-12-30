@@ -10,6 +10,7 @@ import { httpFetch } from "./httpClient";
 import { getRiotProxyUrl } from "./riotApi";
 import { withRetry, RateLimitError, throwIfRateLimited } from "./retry";
 import { trackFetch } from "./breadcrumbs";
+import { BadAnswerError, isNum, isText, listOf, oneOf, readJson, shape, withoutAddress } from "./answer";
 
 export interface PatchChange {
   championId: string; // Data Dragon id (e.g. "LeeSin")
@@ -22,10 +23,18 @@ export interface PatchSummary {
   url?: string;
   changes: PatchChange[];
   fetchedAt: number;
+  /** Our server couldn't be asked: no changes here doesn't mean there are none. */
+  unread?: boolean;
 }
 
 // v2: drop summaries cached from the broken pre-26.21 worker parser.
 const STORAGE_KEY = "lol-draft-advisor:patch-notes:v2";
+/** Older than this, a summary is one kept from before (its `fetchedAt` says when). */
+export const PATCH_NOTES_FRESH_MS = 24 * 60 * 60 * 1000;
+
+const isChanges = listOf(shape({ championId: isText, type: oneOf("buff", "nerf", "rework", "adjust"), details: listOf(isText) }));
+const isNotes = shape({ patch: isText, changes: isChanges });
+const isKeptNotes = shape({ patch: isText, changes: isChanges, fetchedAt: isNum });
 
 /**
  * Returns the latest patch summary, fetching from CDragon if cache is stale.
@@ -37,16 +46,15 @@ export async function getLatestPatchSummary(
   // DDragon hands us the "X.Y.Z" build version; the worker (and Leaguepedia)
   // use "X.Y". Normalise once so the cache check and both fetchers agree.
   const key = patch.split(".").slice(0, 2).join(".");
-  // Cache for 24h
+  // Cache for 24h; an older copy of the same patch stays in case nothing answers.
+  let kept: PatchSummary | null = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const cached = JSON.parse(raw) as PatchSummary;
-      if (
-        cached.patch === key &&
-        Date.now() - cached.fetchedAt < 24 * 60 * 60 * 1000
-      ) {
-        return cached;
+      if (isKeptNotes(cached) && cached.patch === key) {
+        if (Date.now() - cached.fetchedAt < PATCH_NOTES_FRESH_MS) return cached;
+        kept = cached;
       }
     }
   } catch {
@@ -55,11 +63,14 @@ export async function getLatestPatchSummary(
 
   // Primary: our worker scrapes Riot's official patch notes page.
   let summary = await fetchFromRiotProxy(key);
+  const unread = summary?.unread;
   // Fallback: Leaguepedia Cargo. Works for older patches but rarely has
   // the same level of structured detail as Riot's own page.
   if (!summary || summary.changes.length === 0) {
     summary = await fetchFromLeaguepedia(key);
   }
+  if (summary.changes.length === 0 && kept) return kept;
+  if (summary.changes.length === 0 && unread) return { ...summary, unread };
   // Don't cache an empty summary: it usually means "worker down" or "notes not
   // published yet", and caching it would hide the real notes for 24h.
   if (summary.changes.length > 0) {
@@ -74,8 +85,8 @@ export async function getLatestPatchSummary(
 
 /**
  * Primary source: our CF worker (which scrapes Riot's official patch
- * notes page). Returns null if the proxy is unreachable so the fallback
- * Leaguepedia path can run.
+ * notes page). Returns null when it has no notes for the patch, and an
+ * `unread` summary when it couldn't be asked; Leaguepedia is tried in both.
  */
 async function fetchFromRiotProxy(patch: string): Promise<PatchSummary | null> {
   const proxyUrl = getRiotProxyUrl();
@@ -92,10 +103,12 @@ async function fetchFromRiotProxy(patch: string): Promise<PatchSummary | null> {
     const data = await withRetry(
       async () => {
         const res = await httpFetch(url, { headers: { Accept: "application/json" } });
-        throwIfRateLimited(res, url);
+        throwIfRateLimited(res);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await readJson(res);
+        if (!isNotes(body)) throw new BadAnswerError();
         trackFetch(url, "ok");
-        return (await res.json()) as {
+        return body as {
           patch: string;
           url?: string;
           changes: Array<{
@@ -111,12 +124,13 @@ async function fetchFromRiotProxy(patch: string): Promise<PatchSummary | null> {
         baseDelayMs: 500,
         // Allow 429 retries via RateLimitError + Retry-After. Other 4xx
         // are non-retriable (patch index missing, won't be there next try).
-        shouldRetry: (err) => {
+        shouldRetry: (err, attempt) => {
           if (err instanceof RateLimitError) return true;
+          if (err instanceof BadAnswerError) return attempt < 2;
           return !String((err as Error)?.message ?? "").match(/HTTP 4\d\d/);
         },
         onRetry: (e, n) =>
-          trackFetch(url, "fail", `attempt ${n}: ${String(e).slice(0, 80)}`),
+          trackFetch(url, "fail", `attempt ${n}: ${withoutAddress(e).slice(0, 80)}`),
       }
     );
     return {
@@ -129,8 +143,9 @@ async function fetchFromRiotProxy(patch: string): Promise<PatchSummary | null> {
       })),
       fetchedAt: Date.now(),
     };
-  } catch {
-    return null;
+  } catch (e) {
+    if (String((e as Error)?.message ?? "").includes("HTTP 404")) return null;
+    return { patch, changes: [], fetchedAt: Date.now(), unread: true };
   }
 }
 

@@ -76,6 +76,14 @@ describe("useScheduledJobs — personal sync", () => {
     expect(svc.syncPersonalData).toHaveBeenCalledTimes(3);
   });
 
+  it("runs nothing until the legal notice is accepted, then starts by itself", async () => {
+    const { rerender } = renderHook(({ ok }) => useScheduledJobs(true, ok), { initialProps: { ok: false } });
+    await advance(HOUR);
+    for (const fn of Object.values(svc)) expect(fn).not.toHaveBeenCalled();
+    rerender({ ok: true });
+    expect(svc.syncPersonalData).toHaveBeenCalled();
+  });
+
   it("skips a tick while the previous sync is still in flight", async () => {
     let resolveSlow!: () => void;
     renderHook(() => useScheduledJobs());

@@ -14,7 +14,7 @@ export interface PlayerThreat {
   level: ThreatLevel;
   /** 0–1 composite. 0.5 = average opponent. */
   score: number;
-  /** Short flags for chips: "main", "one-trick", "en racha", "smurf?"…
+  /** Short flags for chips: "main", "one-trick", "en racha"…
    *  Internal signal flags (not rendered) — kept stable for logic/tests. */
   tags: string[];
   /** i18n key for the single most useful note (scout.note.*), resolved by the
@@ -49,7 +49,6 @@ export function rankValue(rank: string | null | undefined, lp = 0): number | nul
   return tier * 4 + div + lp / 100;
 }
 
-const SMURF_LEVEL = 40;
 const ONE_TRICK_PTS = 200_000;
 const COMFORT_CAP_PTS = 300_000;
 // scoutPlayer only fetches the top masteries; a champion outside them is only
@@ -148,17 +147,8 @@ export function assessThreat({
     tags.push("coldstreak");
   }
 
-  // Smurf heuristic: low account level paired with strong rank or win rate.
-  const rv = rankValue(scout.rank, scout.lp ?? 0);
-  const smurf =
-    scout.summonerLevel != null &&
-    scout.summonerLevel < SMURF_LEVEL &&
-    ((rv != null && rv >= TIERS.DIAMOND * 4) || (wr != null && total >= 5 && wr >= 0.7));
-  if (smurf) {
-    score += 0.15;
-    tags.push("smurf?");
-  }
-
+  // Nothing is guessed about who is behind the account (no smurf label): the
+  // panel shows the level, rank and win rate the client gives, as they are.
   score = Math.max(0, Math.min(1, score));
   const level: ThreatLevel =
     score >= 0.68 ? "danger" : score >= 0.56 ? "elevated" : score < 0.42 ? "weak" : "neutral";
@@ -168,15 +158,7 @@ export function assessThreat({
   // the displayed and spoken verdict.
   let noteKey: string;
   let noteParams: Record<string, string | number> | undefined;
-  if (smurf) {
-    if (wrPct !== null) {
-      noteKey = "scout.note.smurfWr";
-      noteParams = { level: scout.summonerLevel ?? 0, wr: wrPct };
-    } else {
-      noteKey = "scout.note.smurf";
-      noteParams = { level: scout.summonerLevel ?? 0 };
-    }
-  } else if (oneTrick) {
+  if (oneTrick) {
     noteKey = "scout.note.oneTrick";
     noteParams = { champ, pts: Math.round(pm!.points / 1000) };
   } else if (scout.hotStreak && wr !== null && wr >= 0.6) {

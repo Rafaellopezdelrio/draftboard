@@ -10,6 +10,7 @@ import type { ChampionDb, Role } from "../../types/champion";
 import { inferEnemyRoles } from "../../data/matchupTips";
 import { CHAMPION_ROLES } from "../../data/championRoles";
 import { usePrefsStore } from "../../state/prefsStore";
+import { useRetryTick } from "../../hooks/useRetryTick";
 import { fetchMatchupBuild, type MatchupBuildResponse } from "../../services/opggMatchupBuild";
 import { localItemName } from "../../services/itemMeta";
 import type { BuildAdaptation } from "../../engine/adaptiveBuildEngine";
@@ -76,6 +77,7 @@ export function MatchupBuildCard({
   const oppDdId = opp?.id;
   const want = oppDdId ? `${championDdId}:${role}:${oppDdId}:${lang}` : null;
   const [got, setGot] = useState<{ key: string; data: MatchupBuildResponse | null } | null>(null);
+  const again = useRetryTick(got?.key === want && !got?.data ? got : null, want);
 
   useEffect(() => {
     if (!want || !oppDdId) return;
@@ -86,7 +88,7 @@ export function MatchupBuildCard({
     return () => {
       stale = true;
     };
-  }, [want, championDdId, role, oppDdId, lang]);
+  }, [want, championDdId, role, oppDdId, lang, again]);
 
   // The usual 4th-6th items: op.gg's matchup data stops at the third.
   const generalKey = `${championDdId}:${role}`;
@@ -103,7 +105,7 @@ export function MatchupBuildCard({
     return () => {
       stale = true;
     };
-  }, [generalKey, championDdId, role]);
+  }, [generalKey, championDdId, role, again]);
   const lateItems = late?.key === generalKey ? late.ids : [];
 
   // Only the answer for the pair on screen — never the previous opponent's.

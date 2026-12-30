@@ -22,6 +22,8 @@ import { getMatchupTips } from "../data/matchupTips";
 import { generateChampionGuide, getCachedGuide } from "../services/aiChampionGuide";
 import { riftItemNames } from "../services/itemMeta";
 import { aiReady } from "../services/aiProvider";
+import { useAiGate } from "../services/aiGate";
+import { AiOffNotice } from "./ui/AiOffNotice";
 import { usePrefsStore } from "../state/prefsStore";
 import {
   Sparkles,
@@ -34,10 +36,13 @@ import {
   Bot,
 } from "lucide-react";
 import type { Role } from "../types/champion";
+import { CHAMPION_ROLES } from "../data/championRoles";
 
 interface Props {
   db: ChampionDb;
   championKey: string;
+  /** Lane it was opened from (a Tier List row); the usual one when omitted. */
+  role?: Role;
   onClose: () => void;
 }
 
@@ -45,15 +50,18 @@ type Tab = "overview" | "abilities" | "build" | "tips" | "ai";
 
 const ROLE_LIKE: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
-export function ChampionGuideView({ db, championKey, onClose }: Props) {
+export function ChampionGuideView({ db, championKey, role, onClose }: Props) {
   const { t } = useTranslation();
   useEscape(onClose);
   const champ = db.champions[championKey];
   const [tab, setTab] = useState<Tab>("overview");
+  const gate = useAiGate(true);
   const [detail, setDetail] = useState<ChampionDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  // champ.roles is only guessed from Riot's class tags (Kayle: bot, support).
+  const lanes: string[] = CHAMPION_ROLES[champ?.id ?? ""] ?? champ?.roles ?? [];
   const [selectedRole, setSelectedRole] = useState<Role>(
-    (champ?.roles[0] as Role) ?? "MIDDLE"
+    role ?? (lanes[0] as Role) ?? "MIDDLE"
   );
 
   useEffect(() => {
@@ -135,7 +143,7 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
             </span>
             <div className="flex gap-1">
               {ROLE_LIKE.map((r) => {
-                const isAvailable = champ.roles.includes(r);
+                const isAvailable = lanes.includes(r) || r === role;
                 const isSelected = selectedRole === r;
                 return (
                   <button
@@ -183,7 +191,9 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
             <AbilitiesTab detail={detail} patch={db.patch} />
           )}
 
-          {!loading && tab === "build" && (
+          {!loading && gate !== "open" && (tab === "build" || tab === "tips") && <AiOffNotice advice />}
+
+          {!loading && gate === "open" && tab === "build" && (
             <BuildPanel
               db={db}
               championKey={championKey}
@@ -192,7 +202,7 @@ export function ChampionGuideView({ db, championKey, onClose }: Props) {
             />
           )}
 
-          {!loading && tab === "tips" && (
+          {!loading && gate === "open" && tab === "tips" && (
             <TipsTab db={db} championKey={championKey} championId={champ.id} />
           )}
 
@@ -449,6 +459,7 @@ function AiGuideTab({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [cached, setCached] = useState(false);
+  const gate = useAiGate();
 
   // The guide is written for one role in one language: reload on either change.
   useEffect(() => {
@@ -522,7 +533,9 @@ function AiGuideTab({
         )}
       </div>
 
-      {!text && !loading && (
+      <AiOffNotice />
+
+      {gate === "open" && !text && !loading && (
         <>
           <p className="text-xs text-white/65 mb-2">
             {t("championGuide.ai.description", { name: championName, role: t(`simpleLive.lane.${role}`) })}
@@ -543,15 +556,15 @@ function AiGuideTab({
         </>
       )}
 
-      {loading && (
+      {gate === "open" && loading && (
         <p className="text-white/50 text-xs text-center py-6">
           {t("championGuide.ai.generating")}
         </p>
       )}
 
-      {err && <p className="text-xs text-bad">{err}</p>}
+      {gate === "open" && err && <p className="text-xs text-bad">{err}</p>}
 
-      {text && (
+      {gate === "open" && text && (
         <>
           <div className="text-xs text-white/85 leading-relaxed space-y-1.5">
             <Markdown source={text} />

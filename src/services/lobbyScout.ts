@@ -12,7 +12,9 @@ import { settingsOrDefault } from "./accountResolve";
 import { loadMatches } from "./matchCache";
 import { getAccountByRiotId, getRecentMatchIds, getRiotProxyUrl, type RiotConfig } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";
+import { all, isNum, listOf, optional, shape } from "./answer";
 import { OPGG_REGION } from "./livePlayerHistory";
+import { requireTerms } from "./termsConsent";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -24,7 +26,7 @@ export interface ScoutedPlayer {
   summonerId: number;
   /** "BjergsenLol" / "Faker" — what shows on their profile. */
   summonerName: string;
-  /** Account level (300+ = experienced, <50 = smurf/new). */
+  /** Account level as the client gives it. */
   level: number;
   /** Solo queue rank, e.g. "DIAMOND IV". null if unranked. */
   soloRank: string | null;
@@ -357,6 +359,11 @@ interface OpggSummoner {
   champions: Array<{ championId: number; play: number; win: number }>;
 }
 
+const isOpggSummoner = shape({
+  ...all(isNum, "soloGames", "rankedGames"),
+  champions: optional(listOf(shape(all(isNum, "championId", "play", "win")))),
+});
+
 /** Most played champions this season (op.gg via our worker) for players
  * whose ranked games are mostly solo queue (Rafael, 13/12: most played, not
  * recent). */
@@ -365,8 +372,9 @@ async function addSeasonMains(p: ScoutedPlayer, id: RiotId, platform: string, la
   const region = OPGG_REGION[platform];
   if (!proxy || !region || late.now) return;
   try {
+    requireTerms();
     const q = new URLSearchParams({ name: id.name, tag: id.tag, region });
-    const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`);
+    const s = await fetchProxyJson<OpggSummoner>(`${proxy}/opgg/summoner?${q}`, isOpggSummoner);
     const champs = (s.champions ?? []).slice(0, SOLO_CHAMPS_SHOWN);
     if (late.now || !(s.rankedGames > 0) || s.soloGames / s.rankedGames < SEASON_SOLO_SHARE || champs.length === 0) return;
     p.soloSeason = s.soloGames;

@@ -4,6 +4,7 @@ import type { Role } from "../types/champion";
 import { getRiotProxyUrl } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";
 import { ROLE_TO_OPGG } from "./opggMatchups";
+import { all, isNum, isText, listOf, shape } from "./answer";
 
 export interface OpggSynergy {
   championId: number;
@@ -13,6 +14,10 @@ export interface OpggSynergy {
   /** 0-100, as op.gg gives it. */
   winRate: number;
 }
+
+const isSynergies = shape({
+  synergies: listOf(shape({ championName: isText, ...all(isNum, "championId", "play", "win", "winRate") })),
+});
 
 const cache = new Map<string, { ts: number; data: OpggSynergy[] }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
@@ -29,7 +34,7 @@ export async function fetchOpggSynergies(allyDdId: string, allyRole: Role, withR
     `${proxyUrl}/opgg/synergies?champion=${encodeURIComponent(allyDdId.toLowerCase())}` +
     `&role=${ROLE_TO_OPGG[allyRole]}&with=${ROLE_TO_OPGG[withRole]}`;
   try {
-    const data = await fetchProxyJson<{ synergies?: OpggSynergy[] }>(url);
+    const data = await fetchProxyJson<{ synergies?: OpggSynergy[] }>(url, isSynergies);
     const rows = data.synergies ?? [];
     if (rows.length > 0) cache.set(key, { ts: Date.now(), data: rows });
     return rows;

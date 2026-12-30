@@ -13,7 +13,7 @@ import type { ChampionDb } from "../types/champion";
 import type { ChampionMasteryDto } from "../services/riotApi";
 import type { PatchSummary } from "../services/patchNotes";
 
-vi.mock("../services/patchNotes", () => ({ getLatestPatchSummary: vi.fn() }));
+vi.mock("../services/patchNotes", () => ({ getLatestPatchSummary: vi.fn(), PATCH_NOTES_FRESH_MS: 86_400_000 }));
 import { getLatestPatchSummary } from "../services/patchNotes";
 const getSummary = vi.mocked(getLatestPatchSummary);
 
@@ -39,7 +39,7 @@ const m = (championId: number): ChampionMasteryDto => ({
 });
 
 function summary(changes: PatchSummary["changes"]): PatchSummary {
-  return { patch: "16.10", changes, fetchedAt: 0 };
+  return { patch: "16.10", changes, fetchedAt: Date.now() };
 }
 
 async function renderPanel(masteries: ChampionMasteryDto[]) {
@@ -95,6 +95,20 @@ describe("PatchImpactPanel", () => {
     expect(header).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("26.10")).toBeInTheDocument();
     expect(screen.queryByText("Lee Sin")).not.toBeInTheDocument();
+  });
+
+  it("says how old the notes are when new ones could not be read", async () => {
+    const changes: PatchSummary["changes"] = [{ championId: "LeeSin", type: "nerf", details: [] }];
+    getSummary.mockResolvedValue({ ...summary(changes), fetchedAt: Date.now() - 3 * 86_400_000 });
+    const { unmount } = await renderPanel([m(64)]);
+    fireEvent.click(screen.getByRole("button", { name: /Impacto de parche/ }));
+    expect(screen.getByText(/^Guardado hace 3 días/)).toBeInTheDocument();
+    unmount();
+    getSummary.mockResolvedValue(summary(changes));
+    await renderPanel([m(64)]);
+    if (!screen.queryByText("nerf")) fireEvent.click(screen.getByRole("button", { name: /Impacto de parche/ }));
+    expect(screen.getByText("nerf")).toBeInTheDocument();
+    expect(screen.queryByText(/^Guardado/)).toBeNull();
   });
 
   it("lists affected mains with type, main badge and up to 2 details", async () => {

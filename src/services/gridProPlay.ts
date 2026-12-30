@@ -7,6 +7,7 @@
 
 import { httpFetch } from "./httpClient";
 import { fetchProxyJson } from "./proxyFetch";
+import { all, isBool, isNum, isText, listOf, shape } from "./answer";
 import { getRiotProxyUrl } from "./riotApi";
 import { inferEnemyRoles } from "../data/matchupTips";
 import type { ChampionDb, Role } from "../types/champion";
@@ -34,6 +35,10 @@ export interface ProGames {
   bans: Map<string, number>;
   games: number;
 }
+
+const isSeriesState = shape({
+  games: listOf(shape({ n: isNum, teams: listOf(shape({ won: isBool, ...all(listOf(isText), "picks", "bans") })) })),
+});
 
 /** Series per sync: bounds the run (and the load on GRID) on a busy month. */
 const MAX_SERIES = 250;
@@ -128,7 +133,7 @@ export async function fetchGridProGames(
     for (let i = 0; i < list.length; i++) {
       onProgress(i, list.length);
       try {
-        const state = await fetchProxyJson<GridSeriesState>(`${proxy}/grid/series-state?id=${list[i]}`);
+        const state = await fetchProxyJson<GridSeriesState>(`${proxy}/grid/series-state?id=${list[i]}`, isSeriesState);
         readSeries(db, state, find, out);
       } catch {
         // One series failing (not started, no data) must not sink the rest.

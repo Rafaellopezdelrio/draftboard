@@ -12,6 +12,22 @@ import { splitRiotId } from "./riotId";
 import { choosePosition, settleTeamPositions } from "./positionFix";
 import { riotIdLookalikes } from "./riotIdLookalikes";
 import { i18n } from "../i18n";
+import { requireTerms } from "./termsConsent";
+import { redactSecrets } from "./redact";
+import { TimeoutError, withTimeout } from "./retry";
+import { BadAnswerError, readJson, withoutAddress, type Check } from "./answer";
+import {
+  isAccount,
+  isCurrentGame,
+  isLeagueEntries,
+  isLeagueList,
+  isMasteries,
+  isMatch,
+  isMatchIds,
+  isPuuidOnly,
+  isSummoner,
+  isTimeline,
+} from "./riotAnswers";
 
 export type Region = "euw1" | "na1" | "kr" | "eun1" | "br1" | "la1" | "la2" | "oc1" | "tr1" | "ru" | "jp1";
 export type Cluster = "europe" | "americas" | "asia" | "sea";
@@ -29,6 +45,8 @@ const REGION_TO_CLUSTER: Record<Region, Cluster> = {
   jp1: "asia",
   oc1: "sea",
 };
+/** Every server name that Riot's addresses can start with. */
+const RIOT_HOSTS = new Set<string>([...Object.keys(REGION_TO_CLUSTER), ...Object.values(REGION_TO_CLUSTER)]);
 
 export interface RiotConfig {
   apiKey: string;
@@ -120,7 +138,16 @@ function maybeProxify(url: string): string {
 /** HTTP 404 from Riot. Lets callers detect "not found" without parsing the translated message. */
 export class RiotNotFoundError extends Error {}
 
-async function api<T>(url: string, key: string, attempt = 0, rlAttempt = 0): Promise<T> {
+/** Longest wait for one answer, body included. */
+const ANSWER_MS = 15_000;
+
+/** `valid` says whether the body is what was asked for: see answer.ts. */
+async function api<T>(url: string, key: string, valid: Check, attempt = 0, rlAttempt = 0): Promise<T> {
+  requireTerms();
+  // The region comes from stored data and is part of the address. The key and
+  // the player's ids only go to Riot (or to the server set, see maybeProxify).
+  const host = url.match(/^https:\/\/([a-z0-9]+)\.api\.riotgames\.com\//)?.[1];
+  if (!host || !RIOT_HOSTS.has(host)) throw new Error("Riot API: unknown region");
   await limiterFor(url).take();
   const finalUrl = maybeProxify(url);
   // When using the proxy, the X-Riot-Token header is injected server-side.
@@ -129,19 +156,24 @@ async function api<T>(url: string, key: string, attempt = 0, rlAttempt = 0): Pro
     ? {}
     : { "X-Riot-Token": key.trim() };
   let res: Response;
+  let body: unknown;
   try {
-    res = await httpFetch(finalUrl, { headers });
+    [res, body] = await withTimeout(
+      httpFetch(finalUrl, { headers }).then(async (r) => [r, r.ok ? await readJson(r) : undefined] as const),
+      ANSWER_MS
+    );
   } catch (e) {
-    // Network-level error — retry up to 3 times with exponential backoff
-    if (attempt < 3) {
+    // Network-level error — retry up to 3 times with exponential backoff; only
+    // once when nothing came at all, which already took ANSWER_MS.
+    if (attempt < (e instanceof TimeoutError ? 1 : 3)) {
       await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
-      return api(url, key, attempt + 1, rlAttempt);
+      return api(url, key, valid, attempt + 1, rlAttempt);
     }
     // Through Draftboard's server: plain message, no raw exception text.
     throw new Error(
       proxyUrl
         ? i18n.t("serviceErrors.serverUnreachable")
-        : i18n.t("serviceErrors.noConnection", { target: "Riot API", detail: String(e).slice(0, 100) })
+        : i18n.t("serviceErrors.noConnection", { target: "Riot API", detail: redactSecrets(withoutAddress(e), key).slice(0, 100) })
     );
   }
   if (res.status === 429) {
@@ -158,7 +190,7 @@ async function api<T>(url: string, key: string, attempt = 0, rlAttempt = 0): Pro
     const raw = parseInt(res.headers.get("Retry-After") ?? "5", 10);
     const waitSec = Number.isFinite(raw) ? Math.min(Math.max(raw, 1), 30) : 5;
     await new Promise((r) => setTimeout(r, waitSec * 1000));
-    return api(url, key, attempt, rlAttempt + 1);
+    return api(url, key, valid, attempt, rlAttempt + 1);
   }
   if (res.status === 401 || res.status === 403) {
     // Through Draftboard's server the key is ours: never tell the user to go
@@ -171,13 +203,22 @@ async function api<T>(url: string, key: string, attempt = 0, rlAttempt = 0): Pro
   if (res.status >= 500 && attempt < 3) {
     // Server error — Riot occasionally has 503s, retry
     await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
-    return api(url, key, attempt + 1, rlAttempt);
+    return api(url, key, valid, attempt + 1, rlAttempt);
   }
   if (!res.ok) {
     if (proxyUrl) throw new Error(i18n.t("serviceErrors.proxyRiotDown"));
-    throw new Error(`Riot API ${res.status}: ${url}`);
+    // No address: it carries the player's name or id.
+    throw new Error(`Riot API ${res.status}`);
   }
-  return res.json() as Promise<T>;
+  if (!valid(body)) {
+    // A cut or half-made answer is often a one-off: one more try, no more.
+    if (attempt < 1) {
+      await new Promise((r) => setTimeout(r, 500));
+      return api(url, key, valid, attempt + 1, rlAttempt);
+    }
+    throw new BadAnswerError();
+  }
+  return body as T;
 }
 
 /** The player's own account. Same lookup as the player search (lookalike
@@ -200,7 +241,8 @@ export async function getRecentMatchIds(
   const cluster = REGION_TO_CLUSTER[cfg.region];
   return api(
     `https://${cluster}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}${queue ? `&queue=${queue}` : ""}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isMatchIds
   );
 }
 
@@ -216,7 +258,8 @@ export async function getAccountByRiotId(
   const byName = (name: string) =>
     api<AccountDto>(
       `https://${cluster}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(name)}/${encodeURIComponent(tagLine)}`,
-      cfg.apiKey
+      cfg.apiKey,
+      isAccount
     );
   try {
     return await byName(gameName);
@@ -250,7 +293,8 @@ export async function getSummonerByPuuid(
 ): Promise<SummonerDto> {
   return api(
     `https://${cfg.region}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isSummoner
   );
 }
 
@@ -277,7 +321,8 @@ export async function getLeagueEntriesByPuuid(
 ): Promise<LeagueEntryDto[]> {
   return api(
     `https://${cfg.region}.api.riotgames.com/lol/league/v4/entries/by-puuid/${puuid}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isLeagueEntries
   );
 }
 
@@ -318,7 +363,8 @@ export async function getCurrentGameByPuuid(
   try {
     return await api<CurrentGameInfo>(
       `https://${cfg.region}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${puuid}`,
-      cfg.apiKey
+      cfg.apiKey,
+      isCurrentGame
     );
   } catch (e) {
     if (e instanceof RiotNotFoundError) return null;
@@ -350,7 +396,8 @@ export interface LeagueListDto {
 export async function getMasterLeague(cfg: RiotConfig): Promise<LeagueListDto> {
   return api(
     `https://${cfg.region}.api.riotgames.com/lol/league/v4/masterleagues/by-queue/RANKED_SOLO_5x5`,
-    cfg.apiKey
+    cfg.apiKey,
+    isLeagueList
   );
 }
 
@@ -358,7 +405,8 @@ export async function getMasterLeague(cfg: RiotConfig): Promise<LeagueListDto> {
 export async function getChallengerLeague(cfg: RiotConfig): Promise<LeagueListDto> {
   return api(
     `https://${cfg.region}.api.riotgames.com/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5`,
-    cfg.apiKey
+    cfg.apiKey,
+    isLeagueList
   );
 }
 
@@ -368,7 +416,8 @@ export async function getPuuidBySummonerId(
 ): Promise<string> {
   const s = await api<{ puuid: string }>(
     `https://${cfg.region}.api.riotgames.com/lol/summoner/v4/summoners/${summonerId}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isPuuidOnly
   );
   return s.puuid;
 }
@@ -380,7 +429,8 @@ export async function getTopMasteries(
 ): Promise<ChampionMasteryDto[]> {
   return api(
     `https://${cfg.region}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/top?count=${count}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isMasteries
   );
 }
 
@@ -598,7 +648,8 @@ export async function getMatchFull(
   const cluster = REGION_TO_CLUSTER[cfg.region];
   const m = await api<MatchDto>(
     `https://${cluster}.api.riotgames.com/lol/match/v5/matches/${matchId}`,
-    cfg.apiKey
+    cfg.apiKey,
+    isMatch
   );
   const full: MatchFull = {
     matchId: m.metadata.matchId,
@@ -665,7 +716,8 @@ export async function getMatchTimeline(
   const cluster = REGION_TO_CLUSTER[cfg.region];
   const t = await api<TimelineDto>(
     `https://${cluster}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`,
-    cfg.apiKey
+    cfg.apiKey,
+    isTimeline
   );
   const participantToPuuid: Record<number, string> = {};
   for (const p of t.info.participants) participantToPuuid[p.participantId] = p.puuid;

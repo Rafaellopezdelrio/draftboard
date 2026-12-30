@@ -18,6 +18,11 @@ export interface UpdateInfo {
   releaseNotes?: string;
 }
 
+/** A stable app never takes a test version (0.8.0-beta.1), even if the server offers one by mistake. */
+export function isForThisApp(update: { version: string; currentVersion: string }): boolean {
+  return !update.version.includes("-") || update.currentVersion.includes("-");
+}
+
 /**
  * One-shot check. Returns info about whether an update is available.
  * Doesn't download or install — call `installUpdate()` for that.
@@ -27,7 +32,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const update = await check();
-    if (!update?.available) return { available: false };
+    if (!update?.available || !isForThisApp(update)) return { available: false };
     return {
       available: true,
       version: update.version,
@@ -54,7 +59,7 @@ export async function installUpdate(
     const { check } = await import("@tauri-apps/plugin-updater");
     const { relaunch } = await import("@tauri-apps/plugin-process");
     const update = await check();
-    if (!update?.available) return false;
+    if (!update?.available || !isForThisApp(update)) return false;
     let downloaded = 0;
     let total = 0;
     await update.downloadAndInstall((event) => {

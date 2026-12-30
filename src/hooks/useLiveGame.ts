@@ -74,6 +74,15 @@ let mainEmit:
   | ((event: string, payload: unknown) => Promise<void>)
   | null = null;
 
+// Gameflow keeps running while hidden. A confirmed end must not wait for
+// three missed Live Client polls before the main window can return home.
+export function clearLiveGameAfterMatch() {
+  mainPollerPrevInGame = false;
+  mainPollerMisses = 0;
+  mainState = { inGame: false, snapshot: null, reason: "not-running" };
+  for (const cb of mainSubscribers) cb(mainState);
+}
+
 function startMainPoller(): void {
   if (mainPollerActive) return;
   mainPollerActive = true;
@@ -92,7 +101,13 @@ function startMainPoller(): void {
       return;
     }
 
+    const beforePoll = mainState;
     const snap = await fetchLiveGameSnapshot();
+    // The match ended while this request was in flight.
+    if (mainState !== beforePoll) {
+      mainPollerTimer = setTimeout(tick, POLL_INTERVAL_MS);
+      return;
+    }
     const nowInGame =
       !!snap &&
       snap.gameData?.gameTime !== undefined &&

@@ -1,27 +1,21 @@
 // In-game tab of the detailed view, as in the approved mockup (Rafael, 07/12):
-// what to do right now, objective timers, what your gold buys, how each lane
+// what stands out right now, objective timers, your gold, how each lane
 // is going and which enemies are ahead or behind. Everything comes from Riot's
 // official Live Client snapshot. Stays mounted while in game so the voice
 // coach keeps talking on the other tabs.
 
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb, Role } from "../../types/champion";
 import { useLiveGame, useLiveGameTime } from "../../hooks/useLiveGame";
 import { attributeObjectives, findMyPlayer, liveChampionKey, type LiveGamePlayer } from "../../services/liveClient";
-import { deriveTimers, formatTime, isSwiftplay, SUMMONERS_RIFT_MAP } from "../../services/liveTimers";
-import { getItemMeta, loadItemMeta, localItemName, subscribeToItemMeta } from "../../services/itemMeta";
+import { deriveTimers, formatTime, isSwiftplay } from "../../services/liveTimers";
 import { setOverlayVisible } from "../../services/overlay";
 import { coachLiveGame, type LiveCoachSeverity } from "../../engine/liveCoachEngine";
-import { suggestInGameAdaptations } from "../../engine/inGameAdapter";
-import { planNextPurchase } from "../../engine/buildPath";
-import { getPowerSpikes } from "../../data/powerSpikes";
 import { usePrefsStore } from "../../state/prefsStore";
 import { useDraftStore } from "../../state/draftStore";
 import { LiveVoice } from "../LiveGamePanel";
 import { laneLeads, pickRivals } from "../SimpleLiveView";
-import { usePlannedBuild } from "../overlay/BuildPathCard";
-import { ItemIcon } from "../build/icons";
 import { AiMatchupRow } from "../MatchupTipsPanel";
 
 const SECTION = "text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold";
@@ -58,9 +52,6 @@ export function LiveTab({ db, noLaneMode }: Props) {
   useEffect(() => {
     void setOverlayVisible(inGame && showOverlay);
   }, [inGame, showOverlay]);
-  const [, itemsLoaded] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => subscribeToItemMeta(itemsLoaded), []);
-  useEffect(() => void loadItemMeta(db.patch), [db.patch]);
 
   const control = useMemo(() => (snapshot ? attributeObjectives(snapshot.events, snapshot.allPlayers) : null), [snapshot]);
   const timers = useMemo(
@@ -78,11 +69,9 @@ export function LiveTab({ db, noLaneMode }: Props) {
   const me = snapshot?.activePlayer;
   const myRecord = snapshot ? findMyPlayer(me, snapshot.allPlayers) : null;
   const myChampKey = myRecord ? liveChampionKey(db, myRecord) : null;
-  const myChamp = myChampKey ? db.champions[myChampKey] : null;
   // The game's own position first; when it gives none, the role from champ
-  // select (an off-role Sion jungle keeps its jungle build).
+  // select.
   const role = ROLES.includes(myRecord?.position as Role) ? (myRecord?.position as Role) : draftRole;
-  const plan = usePlannedBuild(myChamp?.id ?? null, role);
 
   if (!inGame || !snapshot) {
     return (
@@ -92,9 +81,10 @@ export function LiveTab({ db, noLaneMode }: Props) {
     );
   }
 
-  const myTeam = myRecord?.team ?? "ORDER";
+  // Not found (watching, or a name that doesn't match): no side is mine.
+  const myTeam = myRecord?.team ?? null;
   const allies = snapshot.allPlayers.filter((p) => p.team === myTeam);
-  const enemies = snapshot.allPlayers.filter((p) => p.team !== myTeam);
+  const enemies = myTeam ? snapshot.allPlayers.filter((p) => p.team !== myTeam) : [];
   const laneOpponent = enemies.find((p) => myRecord?.position && p.position === myRecord.position) ?? null;
   const gold = Math.floor(me?.currentGold ?? 0);
 
@@ -104,15 +94,12 @@ export function LiveTab({ db, noLaneMode }: Props) {
     gameTime,
     nextDragonAt: timers?.nextDragonAt ?? null,
     nextBaronAt: timers?.nextBaronAt ?? null,
-    currentGold: gold,
     myTeam,
     dragonsByTeam: control?.dragonsByTeam ?? null,
     lastBaronTeam: control?.lastBaronTeam ?? null,
     lastBaronAt: control?.lastBaronAt ?? null,
     myHpPct:
       me?.championStats && me.championStats.maxHealth > 0 ? me.championStats.currentHealth / me.championStats.maxHealth : null,
-    spikeProfile: myChamp ? getPowerSpikes(myChamp.id) : null,
-    isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
     swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
   const [headline, second] = [...insights].sort(
@@ -134,23 +121,6 @@ export function LiveTab({ db, noLaneMode }: Props) {
     .filter((o): o is { key: typeof o.key; at: number } => o.at != null)
     .sort((a, b) => a.at - b.at);
 
-  const owned = myRecord?.items.map((it) => it.itemID) ?? [];
-  const next = plan
-    ? planNextPurchase({
-        plan,
-        owned,
-        gold,
-        recipe: (id) => {
-          const m = getItemMeta(db.patch, id);
-          return m ? { goldTotal: m.goldTotal, from: m.from } : null;
-        },
-      })
-    : null;
-  const buyNow = next?.parts.filter((p) => p.buyNow) ?? [];
-  const counters = myChamp
-    ? suggestInGameAdaptations({ champion: myChamp, enemyPlayers: enemies, gameTime, myItems: myRecord?.items ?? [] }).slice(0, 2)
-    : [];
-  const item = (id: number) => localItemName(id, getItemMeta(db.patch, id)?.name ?? `#${id}`);
   // Spanish only groups from five digits by default; the mockup reads 1.350.
   const fmt = (n: number) =>
     new Intl.NumberFormat(i18n.language === "en" ? "en-US" : "es-ES", { useGrouping: "always" } as unknown as Intl.NumberFormatOptions).format(n);
@@ -199,47 +169,10 @@ export function LiveTab({ db, noLaneMode }: Props) {
               </div>
             </div>
           )}
-          <div className={ROW} data-testid="live-gold">
-            <p className={`${SECTION} mb-1`}>{t("lt.gold", { gold: fmt(gold) })}</p>
-            {next && next.toGo === 0 && (
-              <p className="flex items-center flex-wrap gap-1.5">
-                {t("lt.buy")}
-                <ItemIcon patch={db.patch} id={next.target} />
-                <span className="font-semibold text-white">{item(next.target)}</span>
-                <span className="text-good">{t("lt.canBuy")}</span>
-              </p>
-            )}
-            {next && next.toGo > 0 && buyNow.length > 0 && (
-              <p className="flex items-center flex-wrap gap-1.5">
-                {t("lt.buy")}
-                {buyNow.map((p, i) => (
-                  <span key={`${p.id}-${i}`} className="inline-flex items-center gap-1">
-                    {i > 0 && <span className="text-white/40">+</span>}
-                    <ItemIcon patch={db.patch} id={p.id} />
-                    <span className="font-semibold text-white">{item(p.id)}</span>
-                    <span className="text-white/50">({fmt(p.cost)})</span>
-                  </span>
-                ))}
-                {buyNow.length < next.parts.filter((p) => !p.owned).length && (
-                  <span className="text-white/50">{t("lt.towards", { item: item(next.target) })}</span>
-                )}
-              </p>
-            )}
-            {next && buyNow.length === 0 && (
-              <p className="text-white/70">{t("lt.toGo", { gold: fmt(next.toGo), item: item(next.target) })}</p>
-            )}
-            {!next && <p className="text-white/60">{t("simpleLive.buyNone")}</p>}
-            {counters.map((s) => (
-              <p key={s.key} className="flex items-center gap-1.5 text-xs mt-1">
-                <span className="text-meh">{t("lt.vsThem")}</span>
-                <ItemIcon patch={db.patch} id={s.itemId} />
-                <span className="text-white">{localItemName(s.itemId, s.itemName)}</span>
-                <span className="text-white/50">
-                  ({t((s.reasonKey ?? "").replace("inGameAdapt.", "simpleLive.buy."), { ...s.reasonParams, defaultValue: s.reason })})
-                </span>
-              </p>
-            ))}
-          </div>
+          {/* Spectating there is no gold of mine to show. */}
+          {me && <div className={ROW} data-testid="live-gold">
+            <p className={SECTION}>{t("lt.gold", { gold: fmt(gold) })}</p>
+          </div>}
         </section>
 
         <section className={CARD}>

@@ -34,20 +34,21 @@ const existingMatchIdsMock = vi.fn();
 const saveMatchMock = vi.fn();
 const dropLcuTwinsMock = vi.fn();
 const storedMatchEndsMock = vi.fn(async () => new Map<string, number>());
-const claimUnownedMatchesMock = vi.fn(async (..._a: unknown[]) => {});
 vi.mock("./matchRepo", () => ({
   existingMatchIds: () => existingMatchIdsMock(),
   saveMatch: (...a: unknown[]) => saveMatchMock(...a),
   dropLcuTwins: () => dropLcuTwinsMock(),
   storedMatchEnds: () => storedMatchEndsMock(),
-  claimUnownedMatches: (...a: unknown[]) => claimUnownedMatchesMock(...a),
-  gameIdOf: (id: string) => id.slice(id.lastIndexOf("_") + 1),
+  isStoredGame: async (m: MatchSummary) =>
+    [...((await existingMatchIdsMock()) as Set<string>)].some((id) => id.split("_")[1] === m.matchId.split("_")[1]),
 }));
 
-const linkDraftToMatchMock = vi.fn();
-vi.mock("./draftsRepo", () => ({
-  linkDraftToMatch: (...a: unknown[]) => linkDraftToMatchMock(...a),
-}));
+// Real SQLite covers it in draftMatches.test.ts.
+const claimMock = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("./unowned", () => ({ claimConfirmedByRiot: (...a: unknown[]) => claimMock(...a) }));
+
+const linkDraftsMock = vi.fn();
+vi.mock("./draftsRepo", () => ({ linkDrafts: () => linkDraftsMock() }));
 
 const lcuRecentMatchesMock = vi.fn();
 const lcuMasteriesMock = vi.fn();
@@ -58,7 +59,7 @@ vi.mock("./lcuPersonalData", () => ({
   lcuRank: () => lcuRankMock(),
 }));
 
-import { syncPersonalData, backfillSeason, seasonStartMs, SEASON_QUEUES, type SyncProgress } from "./personalDataSync";
+import { syncPersonalData, __testOnly_resetSeasonRead, backfillSeason, seasonStartMs, SEASON_QUEUES, type SyncProgress } from "./personalDataSync";
 
 const SETTINGS = {
   apiKey: "RGAPI-test",
@@ -108,7 +109,7 @@ beforeEach(() => {
     existingMatchIdsMock,
     saveMatchMock,
     dropLcuTwinsMock,
-    linkDraftToMatchMock,
+    linkDraftsMock,
     lcuRecentMatchesMock,
     lcuMasteriesMock,
     lcuRankMock,
@@ -120,7 +121,7 @@ beforeEach(() => {
   existingMatchIdsMock.mockResolvedValue(new Set<string>());
   saveMatchMock.mockResolvedValue(undefined);
   dropLcuTwinsMock.mockResolvedValue(undefined);
-  linkDraftToMatchMock.mockResolvedValue(undefined);
+  linkDraftsMock.mockResolvedValue(undefined);
   getTopMasteriesMock.mockResolvedValue([]);
   lcuRecentMatchesMock.mockResolvedValue([]);
   lcuMasteriesMock.mockResolvedValue([]);
@@ -130,9 +131,37 @@ beforeEach(() => {
   // getMatch calls (seen with --sequence.shuffle, seed 12).
   seasonIdsMock.mockReset().mockResolvedValue([]);
   storedMatchEndsMock.mockReset().mockResolvedValue(new Map());
+  __testOnly_resetSeasonRead();
 });
 
 describe("syncPersonalData — Riot API path", () => {
+  it("imports and links a client game missing from a successful Riot listing", async () => {
+    loadSettingsMock.mockResolvedValue(SETTINGS);
+    getCurrentSummonerMock.mockResolvedValue({ puuid: "local", gameName: "Tester", tagLine: "EUW", region: "EUW" });
+    getRecentMatchIdsMock.mockResolvedValue(["EUW1_1"]);
+    existingMatchIdsMock.mockResolvedValue(new Set(["EUW1_1"]));
+    const jayce = { ...summary("LCU_2", 126), queueId: 2400, durationSec: 1047 };
+    lcuRecentMatchesMock.mockResolvedValue([jayce, summary("LCU_1")]);
+    const synced = vi.fn();
+    window.addEventListener("draftboard:matches-synced", synced, { once: true });
+    try {
+      expect((await syncPersonalData()).matches).toBe(1);
+      expect(saveMatchMock).toHaveBeenCalledOnce();
+      expect(saveMatchMock).toHaveBeenCalledWith(jayce, "me", "euw1");
+      expect(lcuRecentMatchesMock).toHaveBeenCalledWith(20, "local");
+      expect(linkDraftsMock).toHaveBeenCalledOnce();
+      // Once everything is stored, so it sees the client's and Riot's games.
+      expect(linkDraftsMock.mock.invocationCallOrder[0]).toBeGreaterThan(saveMatchMock.mock.invocationCallOrder[0]);
+      expect(synced).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("draftboard:matches-synced", synced);
+    }
+    saveMatchMock.mockClear();
+    getCurrentSummonerMock.mockResolvedValue({ gameName: "Other", tagLine: "EUW", region: "EUW" });
+    await syncPersonalData();
+    expect(saveMatchMock).not.toHaveBeenCalled();
+  });
+
   it("downloads only unknown matches, skips failures and links drafts", async () => {
     loadSettingsMock.mockResolvedValue(SETTINGS);
     getRecentMatchIdsMock.mockResolvedValue(["EUW1_1", "EUW1_2", "EUW1_3"]);
@@ -142,7 +171,7 @@ describe("syncPersonalData — Riot API path", () => {
       return summary(id, 157);
     });
     // A draft-link failure must not abort or un-count the save.
-    linkDraftToMatchMock.mockRejectedValue(new Error("no draft"));
+    linkDraftsMock.mockRejectedValue(new Error("no draft"));
     getTopMasteriesMock.mockResolvedValue([mastery(103), mastery(157)]);
     const progress: SyncProgress[] = [];
 
@@ -150,9 +179,10 @@ describe("syncPersonalData — Riot API path", () => {
 
     expect(result).toEqual({ matches: 1, masteries: 2, rank: null, source: "Riot API" });
     expect(getRecentMatchIdsMock).toHaveBeenCalledWith(SETTINGS, "me", 50);
+    expect(claimMock).toHaveBeenCalledWith(SETTINGS, "me");
     expect(getMatchMock.mock.calls.map((c) => c[2])).toEqual(["EUW1_2", "EUW1_3"]);
     expect(saveMatchMock).toHaveBeenCalledTimes(1);
-    expect(linkDraftToMatchMock).toHaveBeenCalledWith("EUW1_2", 157, 1_700_000_000_000);
+    expect(linkDraftsMock).toHaveBeenCalledTimes(1);
     expect(getTopMasteriesMock).toHaveBeenCalledWith(SETTINGS, "me", 20);
     expect(progress.map((p) => p.message)).toEqual([
       "Listando partidas...",
@@ -241,9 +271,10 @@ describe("syncPersonalData — LCU path", () => {
     lcuRankMock.mockResolvedValue(RANK);
     existingMatchIdsMock.mockResolvedValue(new Set());
 
-    getCurrentSummonerMock.mockResolvedValue({ gameName: "tester", tagLine: "euw", region: "EUW" });
+    getCurrentSummonerMock.mockResolvedValue({ puuid: "local", gameName: "tester", tagLine: "euw", region: "EUW" });
     await syncPersonalData();
-    expect(saveMatchMock).toHaveBeenCalledWith(expect.objectContaining({ matchId: "LCU_5" }), "me");
+    expect(lcuRecentMatchesMock).toHaveBeenLastCalledWith(20, "local"); // that player's, nobody else's
+    expect(saveMatchMock).toHaveBeenCalledWith(expect.objectContaining({ matchId: "LCU_5" }), "me", "euw1");
 
     saveMatchMock.mockClear();
     getCurrentSummonerMock.mockResolvedValue({ gameName: "Smurfy", tagLine: "123", region: "EUW" });
@@ -257,7 +288,7 @@ describe("syncPersonalData — LCU path", () => {
     lcuMasteriesMock.mockResolvedValue([mastery(103), mastery(64), mastery(1)]);
     lcuRankMock.mockResolvedValue(RANK);
     existingMatchIdsMock.mockResolvedValue(new Set(["LCU_1"]));
-    linkDraftToMatchMock.mockRejectedValue(new Error("no draft"));
+    linkDraftsMock.mockRejectedValue(new Error("no draft"));
     const progress: SyncProgress[] = [];
 
     const result = await syncPersonalData((p) => progress.push(p));
@@ -268,7 +299,7 @@ describe("syncPersonalData — LCU path", () => {
       "LCU_2",
       "LCU_3",
     ]);
-    expect(linkDraftToMatchMock).toHaveBeenCalledWith("LCU_2", 64, 1_700_000_000_000);
+    expect(linkDraftsMock).toHaveBeenCalledTimes(1);
     expect(progress).toEqual([
       { source: "LCU", done: 0, total: 1, message: "Conectando al cliente...", messageKey: "sync.connecting" },
       { source: "LCU", done: 2, total: 3, message: "Guardando 2/3", messageKey: "sync.saving", messageParams: { done: 2, total: 3 } },
@@ -285,7 +316,7 @@ describe("syncPersonalData — LCU path", () => {
 
     expect(result.matches).toBe(1);
     expect(saveMatchMock.mock.calls.map((c) => (c[0] as MatchSummary).matchId)).toEqual(["LCU_9"]);
-    expect(linkDraftToMatchMock).toHaveBeenCalledTimes(1);
+    expect(linkDraftsMock).toHaveBeenCalledTimes(1);
   });
 
   it("treats individual LCU endpoint failures as empty data", async () => {
@@ -363,7 +394,7 @@ describe("backfillSeason", () => {
     storedMatchEndsMock.mockReset().mockResolvedValue(new Map());
     getMatchMock.mockReset();
     saveMatchMock.mockReset().mockResolvedValue(undefined);
-    linkDraftToMatchMock.mockReset().mockResolvedValue(undefined);
+    linkDraftsMock.mockReset().mockResolvedValue(undefined);
   });
 
   it("season starts on 1 January of the current year", () => {
@@ -410,5 +441,57 @@ describe("backfillSeason", () => {
     const progress: SyncProgress[] = [];
     expect(await backfillSeason(CFG, (p) => progress.push(p), NOW)).toBe(1);
     expect(progress[progress.length - 1]).toMatchObject({ messageKey: "sync.season", messageParams: { done: 1 } });
+  });
+});
+
+describe("the season is listed once, not on every sync", () => {
+  const ids = Array.from({ length: 50 }, (_, i) => "EUW1_" + (900 - i));
+  const listings = () => seasonIdsMock.mock.calls.length;
+  beforeEach(() => {
+    loadSettingsMock.mockResolvedValue(SETTINGS);
+    getRecentMatchIdsMock.mockResolvedValue(ids);
+    existingMatchIdsMock.mockResolvedValue(new Set(ids));
+  });
+
+  it("reads it on the first sync and skips it while nothing is missing", async () => {
+    await syncPersonalData();
+    expect(listings()).toBe(SEASON_QUEUES.length);
+    await syncPersonalData();
+    await syncPersonalData();
+    expect(listings()).toBe(SEASON_QUEUES.length);
+    expect(getRecentMatchIdsMock).toHaveBeenCalledTimes(3); // the last 50 are still read
+  });
+
+  it("a new game is still saved without listing the season again", async () => {
+    await syncPersonalData();
+    getRecentMatchIdsMock.mockResolvedValue(["EUW1_901", ...ids.slice(0, 49)]);
+    getMatchMock.mockResolvedValue(summary("EUW1_901"));
+    expect((await syncPersonalData()).matches).toBe(1);
+    expect(listings()).toBe(SEASON_QUEUES.length);
+  });
+
+  it("another account, or 50 unknown games at once, reads it again", async () => {
+    await syncPersonalData();
+    loadSettingsMock.mockResolvedValue({ ...SETTINGS, puuid: "smurf" });
+    await syncPersonalData();
+    expect(listings()).toBe(SEASON_QUEUES.length * 2);
+    existingMatchIdsMock.mockResolvedValue(new Set());
+    getMatchMock.mockImplementation(async (_c, _p, id) => summary(id as string));
+    await syncPersonalData();
+    expect(listings()).toBe(SEASON_QUEUES.length * 3);
+  });
+
+  it("a game or a page that failed is tried again on the next sync", async () => {
+    seasonIdsMock.mockImplementation(async (...a: unknown[]) => ((a[3] as number) === 420 ? ["EUW1_5"] : []));
+    getMatchMock.mockRejectedValue(new Error("500"));
+    await syncPersonalData();
+    seasonIdsMock.mockRejectedValueOnce(new Error("offline"));
+    await syncPersonalData();
+    const before = listings();
+    seasonIdsMock.mockResolvedValue([]);
+    await syncPersonalData();
+    expect(listings()).toBe(before + SEASON_QUEUES.length);
+    await syncPersonalData();
+    expect(listings()).toBe(before + SEASON_QUEUES.length);
   });
 });

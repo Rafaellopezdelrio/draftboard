@@ -8,6 +8,7 @@
 import { withRetry, RateLimitError, throwIfRateLimited } from "./retry";
 import { httpFetch } from "./httpClient";
 import { trackFetch } from "./breadcrumbs";
+import { BadAnswerError, readJson, withoutAddress, type Check } from "./answer";
 
 /**
  * GET `url` and parse the JSON body, with 3 retries (exp backoff) on flake/5xx
@@ -15,28 +16,39 @@ import { trackFetch } from "./breadcrumbs";
  * are surfaced immediately — they're bad params, not flake. Logs a breadcrumb
  * on success and on each retry. Throws on final failure; the caller decides the
  * fallback (empty list / null / cached value).
+ *
+ * `valid` says whether the body is what was asked for (see answer.ts); a bad one
+ * is asked again once. Errors never carry the address: it can hold a player's name.
  */
-export function fetchProxyJson<T>(url: string): Promise<T> {
+export function fetchProxyJson<T>(url: string, valid: Check = () => true): Promise<T> {
   return withRetry(
     async () => {
-      const res = await httpFetch(url, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-      });
+      let res: Response;
+      try {
+        res = await httpFetch(url, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        });
+      } catch (e) {
+        throw new Error(withoutAddress(e));
+      }
       // Rate-limit: throwIfRateLimited reads Retry-After + throws RateLimitError
       // so withRetry honours the server's hint instead of exp backoff.
-      throwIfRateLimited(res, url);
+      throwIfRateLimited(res);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await readJson(res);
+      if (body === undefined || !valid(body)) throw new BadAnswerError();
       trackFetch(url, "ok");
-      return (await res.json()) as T;
+      return body as T;
     },
     {
       attempts: 3,
       baseDelayMs: 500,
       // Retry 429 (handled above via RateLimitError + Retry-After) + flake/5xx.
       // Other 4xx are non-retriable programmer errors — surface immediately.
-      shouldRetry: (err) => {
+      shouldRetry: (err, attempt) => {
         if (err instanceof RateLimitError) return true;
+        if (err instanceof BadAnswerError) return attempt < 2;
         return !String((err as Error)?.message ?? "").match(/HTTP 4\d\d/);
       },
       onRetry: (e, n) =>

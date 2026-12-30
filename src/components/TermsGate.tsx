@@ -7,10 +7,12 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollText, Shield, Database, Bot } from "lucide-react";
+import { ScrollText, Shield, Database, Globe, Send } from "lucide-react";
 import { usePrefsStore } from "../state/prefsStore";
 import { TERMS_VERSION } from "../config";
 import { reportInstall } from "../services/reports";
+import { termsAccepted } from "../services/termsConsent";
+import { EgressList } from "./EgressList";
 import { enableAutostart } from "../services/autostart";
 
 interface Props {
@@ -30,7 +32,7 @@ export function TermsGate({ children }: Props) {
   const [shareChecked, setShareChecked] = useState(false);
   // New installs: start with Windows, hidden by the clock, so the app is
   // there when champ select comes up (Rafael, 30/11). Ticked, can be unticked.
-  const [autostartChecked, setAutostartChecked] = useState(true);
+  const [autostartChecked, setAutostartChecked] = useState(false);
 
   // Wait for prefs to hydrate from SQLite before deciding whether to
   // show the gate — otherwise the user sees the gate flash even after
@@ -39,15 +41,16 @@ export function TermsGate({ children }: Props) {
 
   // Re-prompt when the terms version bumps even if user already accepted
   // an older version (GDPR: material wording changes need fresh consent).
-  const accepted =
-    !!acceptedAt && acceptedVersion === TERMS_VERSION;
-  const isReAcceptance = !!acceptedAt && acceptedVersion !== TERMS_VERSION;
+  const accepted = termsAccepted({ termsAcceptedAt: acceptedAt, termsAcceptedVersion: acceptedVersion });
+  const isReAcceptance = !!acceptedAt && !accepted;
 
   if (accepted) return <>{children}</>;
 
   return (
-    <div className="fixed inset-0 z-[100] iv-ground flex items-center justify-center p-4 overflow-y-auto">
-      <div className="iv-float w-full max-w-2xl my-8">
+    // m-auto, not items-center: centred, a notice taller than the window loses
+    // its beginning above the scroll area and nobody can read it.
+    <div className="fixed inset-0 z-[100] iv-ground flex p-4 overflow-y-auto">
+      <div className="iv-float w-full max-w-2xl m-auto">
         <header className="p-6 border-b border-border-subtle">
           <div className="flex items-center gap-3">
             <Shield className="w-6 h-6 text-accent" />
@@ -70,23 +73,24 @@ export function TermsGate({ children }: Props) {
                 <strong>{t("terms.dataMatchesLabel")}</strong>: {t("terms.dataMatchesDetail")}
               </li>
               <li>
+                <strong>{t("terms.dataChatsLabel")}</strong>: {t("terms.dataChatsDetail")}
+              </li>
+              <li>
                 <strong>{t("terms.dataPrefsLabel")}</strong>: {t("terms.dataPrefsDetail")}
               </li>
-              <li>
-                <strong>{t("terms.dataInstallLabel")}</strong>: {t("terms.dataInstallDetail")}
-              </li>
-              <li>
-                <strong>{t("terms.dataTelemetryLabel")}</strong> {t("terms.dataTelemetryDetail")}
-              </li>
             </ul>
-            <p className="text-white/55 text-xs mt-2">{t("terms.dataGdpr")}</p>
+            <p className="text-white/55 text-xs mt-2">{t("terms.dataControl")}</p>
           </Section>
 
-          <Section icon={Bot} title={t("terms.sourcesTitle")}>
+          <Section icon={Send} title={t("dataPrivacy.egress.title")}>
+            <p className="text-xs text-white/55 mb-2">{t("dataPrivacy.egress.detail")}</p>
+            <EgressList />
+          </Section>
+
+          <Section icon={Globe} title={t("terms.sourcesTitle")}>
             <p className="text-white/70">
               {t("terms.sourcesPrefix")}{" "}
-              <strong>Riot Data Dragon, op.gg, u.gg, lolvvv, Leaguepedia</strong>,{" "}
-              {t("terms.sourcesSuffix")}
+              <strong>Riot, CommunityDragon, op.gg, u.gg, lolvvv, Leaguepedia, GRID</strong>.
             </p>
           </Section>
 
@@ -134,7 +138,8 @@ export function TermsGate({ children }: Props) {
           <button
             onClick={() => {
               // First acceptance ever = a new install (an update keeps it).
-              if (!acceptedAt) reportInstall();
+              // It is a count like the rest of the telemetry: only with a yes.
+              if (!acceptedAt && shareChecked) reportInstall();
               if (!acceptedAt && autostartChecked) void enableAutostart();
               setPref("telemetryEnabled", shareChecked);
               // Write timestamp + version atomically so a partial save

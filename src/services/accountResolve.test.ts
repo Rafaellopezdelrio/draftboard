@@ -42,7 +42,7 @@ describe("resolveAccount", () => {
     const out = await resolveAccount();
     const expected = { apiKey: "", region: "euw1", riotIdName: "Rafa", riotIdTag: "EUW", puuid: "riot-format" };
     expect(getAccount).toHaveBeenCalledWith({ apiKey: "", region: "euw1", riotIdName: "Rafa", riotIdTag: "EUW" });
-    expect(saveSettings).toHaveBeenCalledWith(expected);
+    expect(saveSettings).toHaveBeenCalledWith(expected, null);
     // Never the client's own puuid: it is a different format.
     expect(out).toEqual(expected);
   });
@@ -62,6 +62,19 @@ describe("resolveAccount", () => {
     proxy.url = null;
     expect(await resolveAccount()).toBeNull();
     expect(getCurrentSummoner).not.toHaveBeenCalled();
+  });
+
+  it("a late answer never replaces what was saved meanwhile, nor counts once that player is gone", async () => {
+    const other = { apiKey: "", region: "euw1", riotIdName: "Other", riotIdTag: "1", puuid: "other" };
+    loadSettings.mockResolvedValueOnce(null).mockResolvedValue(other);
+    expect(await resolveAccount()).toBe(other);
+    loadSettings.mockResolvedValue(null);
+    getAccount.mockImplementation(async () => {
+      getCurrentSummoner.mockResolvedValue({ puuid: "x", gameName: "Other", tagLine: "1", region: "EUW" });
+      return { puuid: "riot-format" };
+    });
+    expect(await resolveAccount()).toBeNull();
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it("shares one run between concurrent callers", async () => {
@@ -97,7 +110,15 @@ describe("followClientAccount (main and smurf)", () => {
     getAccount.mockResolvedValue({ puuid: "smurf" });
     const out = await followClientAccount();
     expect(out).toEqual({ apiKey: "", region: "euw1", riotIdName: "Smurfy", riotIdTag: "123", puuid: "smurf" });
-    expect(saveSettings).toHaveBeenCalledWith(out);
+    expect(saveSettings).toHaveBeenCalledWith(out, main);
+  });
+
+  it("another account or key saved while Riot answered: that one is used", async () => {
+    const other = { ...main, apiKey: "newer" };
+    loadSettings.mockResolvedValueOnce(main).mockResolvedValue(other);
+    getCurrentSummoner.mockResolvedValue({ puuid: "x", gameName: "Smurfy", tagLine: "123", region: "EUW" });
+    saveSettings.mockRejectedValue(new Error("settings not saved: another change came first"));
+    expect(await followClientAccount()).toBe(other);
   });
 
   it("client closed, Riot unreachable or no server: keeps the saved account", async () => {
@@ -135,6 +156,21 @@ describe("followClientAccount (main and smurf)", () => {
     await followClientAccount();
     expect(seen).toHaveBeenCalledTimes(1);
     window.removeEventListener("draftboard:account-changed", seen);
+  });
+
+  it.each([
+    ["someone else is logged in", { puuid: "y", gameName: "Third", tagLine: "3", region: "EUW" }],
+    ["nobody says who is", null],
+  ])("Riot answers when %s: that answer is dropped", async (_when, now) => {
+    const later = { ...main, riotIdName: "Third", riotIdTag: "3", puuid: "third" };
+    loadSettings.mockResolvedValueOnce(main).mockResolvedValue(later);
+    getCurrentSummoner.mockResolvedValue({ puuid: "x", gameName: "Smurfy", tagLine: "123", region: "EUW" });
+    getAccount.mockImplementation(async () => {
+      getCurrentSummoner.mockResolvedValue(now);
+      return { puuid: "smurf" };
+    });
+    expect(await followClientAccount()).toBe(later);
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it("clean install: takes the client's account", async () => {

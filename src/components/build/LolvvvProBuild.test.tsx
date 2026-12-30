@@ -73,7 +73,7 @@ describe("LolvvvProBuild", () => {
     fireEvent.click(await screen.findByText("Aplicar →"));
     await waitFor(() =>
       expect(lcu.applyRunesResult).toHaveBeenCalledWith({
-        name: "Draftboard · Aatrox · Pros",
+        name: "Five Shift · Aatrox · Pros",
         primaryStyleId: 8000,
         subStyleId: 8400,
         selectedPerkIds: PERKS,

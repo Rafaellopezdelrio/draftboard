@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readLobby, dodgeHint, isSmurf, type LobbyRead } from "./lobbyInsights";
+import { readLobby, dodgeHint, playerTags, type LobbyRead } from "./lobbyInsights";
 import type { ScoutedPlayer } from "../services/lobbyScout";
 import { rankValue } from "./scoutInsights";
 
@@ -157,38 +157,16 @@ describe("dodgeHint", () => {
   });
 });
 
-describe("isSmurf", () => {
-  it("flags a low-level ranked account with a small sample", () => {
-    expect(isSmurf(sp({ level: 45, soloGames: 20 }))).toBe(true);
+describe("playerTags — first time on the champion", () => {
+  const keys = (champGames: ScoutedPlayer["champGames"]) => playerTags(sp({ championId: 103, champGames }), undefined).map((x) => x.key);
+
+  it("only when their games were seen and none was with it", () => {
+    expect(keys({ 86: 12 })).toContain("lobby.tags.firstTime");
+    expect(keys({ 86: 12, 103: 1 })).not.toContain("lobby.tags.firstTime");
   });
 
-  it("flags a low-level ranked account with a strong win rate (even at volume)", () => {
-    expect(isSmurf(sp({ level: 45, soloGames: 200, soloWinRate: 0.62 }))).toBe(true);
-  });
-
-  it("does NOT flag a low-level account grinding at an average win rate", () => {
-    expect(isSmurf(sp({ level: 45, soloGames: 200, soloWinRate: 0.5 }))).toBe(false);
-  });
-
-  it("does NOT flag a high-level account", () => {
-    expect(isSmurf(sp({ level: 120, soloGames: 20 }))).toBe(false);
-  });
-
-  it("does NOT flag an unranked low-level account", () => {
-    expect(isSmurf(sp({ level: 45, soloRank: null, soloGames: 20 }))).toBe(false);
-  });
-
-  it("does NOT flag a fresh IRON IV placement account", () => {
-    expect(isSmurf(sp({ level: 45, soloRank: "IRON IV", soloGames: 20 }))).toBe(false);
-  });
-
-  it("does NOT flag a real new player with a losing record", () => {
-    expect(
-      isSmurf(sp({ level: 45, soloRank: "BRONZE III", soloGames: 25, soloWinRate: 0.36 }))
-    ).toBe(false);
-  });
-
-  it("does NOT flag a player we failed to load", () => {
-    expect(isSmurf(sp({ level: 45, soloGames: 20, loaded: false }))).toBe(false);
+  it("no game seen at all says nothing", () => {
+    expect(keys({})).not.toContain("lobby.tags.firstTime");
+    expect(keys(undefined)).not.toContain("lobby.tags.firstTime");
   });
 });

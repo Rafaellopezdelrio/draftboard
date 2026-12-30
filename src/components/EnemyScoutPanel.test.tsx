@@ -146,7 +146,7 @@ describe("EnemyScoutPanel", () => {
     const header = screen.getByRole("button", { name: /Scout enemigos/ });
     expect(header).toHaveAttribute("aria-expanded", "false");
     // Once scouted, the collapsed header carries the team verdict.
-    expect(within(header).getByText("Sin amenazas claras — ejecuta tu plan.")).toBeInTheDocument();
+    expect(within(header).getByText("Ningún rival destaca por sus datos.")).toBeInTheDocument();
     expect(screen.queryByText("Slot 2 vacío")).toBeNull();
 
     await user.click(header);
@@ -201,21 +201,21 @@ describe("EnemyScoutPanel", () => {
     expect(screen.getByTitle("Aatrox · M7 · 150k")).toBeInTheDocument();
     expect(screen.getByTitle("Ahri · M5 · 40k")).toBeInTheDocument();
     expect(
-      screen.getByText("Juega su main (Aatrox). Respeta sus picks de poder.")
+      screen.getByText("Juega su campeón principal (Aatrox).")
     ).toBeInTheDocument();
 
     // Enemy #2: unranked, 40% over 5 games -> neutral, standard note.
     expect(screen.getByText("2W·3L")).toBeInTheDocument();
     expect(screen.getByText("Sin clasificar")).toBeInTheDocument();
-    expect(screen.getByText("Oponente estándar. Ejecuta tu plan de carril.")).toBeInTheDocument();
+    expect(screen.getByText("Sin nada que destacar en sus datos.")).toBeInTheDocument();
 
     expect(
-      screen.getByText("1 amenaza: juega seguro y coordina vs ellos.")
+      screen.getByText("1 rival destaca por su forma o por su campeón.")
     ).toBeInTheDocument();
 
     // Danger read is spoken; no hot-streak / one-trick toasts.
     expect(speak).toHaveBeenCalledWith(
-      "Amenaza: Juega su main (Aatrox). Respeta sus picks de poder.",
+      "Amenaza: Juega su campeón principal (Aatrox).",
       "threat-11"
     );
     expect(speak).toHaveBeenCalledTimes(1);
@@ -224,7 +224,7 @@ describe("EnemyScoutPanel", () => {
 
   it("shows the safe summary when no enemy is a threat", async () => {
     render(<EnemyScoutPanel db={db} enemySummonerIds={[11]} enemyChampionIds={[null]} />);
-    expect(await screen.findByText("Sin amenazas claras — ejecuta tu plan.")).toBeInTheDocument();
+    expect(await screen.findByText("Ningún rival destaca por sus datos.")).toBeInTheDocument();
     expect(m.scoutPlayer).toHaveBeenCalledWith(CFG, "puuid-11", undefined);
   });
 
@@ -237,16 +237,16 @@ describe("EnemyScoutPanel", () => {
     render(<EnemyScoutPanel db={db} enemySummonerIds={[11, 22]} enemyChampionIds={[null, null]} />);
 
     expect(
-      await screen.findByText("2 amenazas: juega seguro y coordina vs ellos.")
+      await screen.findByText("2 rivales destacan por su forma o por su campeón.")
     ).toBeInTheDocument();
-    const hotNote = screen.getByText("En racha (60%). Confiado — castiga sus overextends.");
+    const hotNote = screen.getByText("En racha: 60% de victorias recientes.");
     expect(hotNote.parentElement).toHaveClass("text-meh");
 
     expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual([
       expect.stringMatching(/^🔥 Enemigo en racha \(GOLD II\)\s*$/),
     ]);
     // Elevated (not danger) -> only the streak line is spoken.
-    expect(speak.mock.calls).toEqual([["Cuidado, enemigo en racha", "hot-11"]]);
+    expect(speak.mock.calls).toEqual([["Un rival llega en racha", "hot-11"]]);
   });
 
   it("marks a slot as error when the LCU has no puuid or the scout throws", async () => {
@@ -311,8 +311,8 @@ describe("EnemyScoutPanel", () => {
       ["🎯 One-trick: Ahri (250k puntos)", "warn", 7000],
     ]);
     expect(speak.mock.calls).toEqual([
-      ["Cuidado, enemigo en racha con Ahri", "hot-11"],
-      ["Amenaza: OTP de Ahri (250k). No pelees el 1v1 temprano; pide jungla.", "threat-11"],
+      ["Un rival llega en racha con Ahri", "hot-11"],
+      ["Amenaza: Ahri es su campeón de siempre (250k de maestría). Opciones: intercambios cortos, farmear o buscar el 2 contra 1.", "threat-11"],
     ]);
 
     expect(screen.getByText("en racha")).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe("EnemyScoutPanel", () => {
         "🔥 Enemy on a win streak (DIAMOND I) on Ahri",
         "🎯 One-trick: Ahri (250k points)",
       ]);
-      expect(speak.mock.calls[0]).toEqual(["Careful, enemy on a win streak on Ahri", "hot-11"]);
+      expect(speak.mock.calls[0]).toEqual(["An enemy is on a win streak on Ahri", "hot-11"]);
     } finally {
       await i18n.changeLanguage("es");
     }
@@ -365,7 +365,7 @@ describe("EnemyScoutPanel", () => {
     expect(screen.queryByText("en racha")).toBeNull();
     // The threat read itself is still shown.
     expect(
-      screen.getByText("OTP de Ahri (250k). No pelees el 1v1 temprano; pide jungla.")
+      screen.getByText("Ahri es su campeón de siempre (250k de maestría). Opciones: intercambios cortos, farmear o buscar el 2 contra 1.")
     ).toBeInTheDocument();
   });
 
@@ -376,7 +376,7 @@ describe("EnemyScoutPanel", () => {
     render(<EnemyScoutPanel db={db} enemySummonerIds={[11]} enemyChampionIds={[null]} />);
     expect(await screen.findByText("coldstreak")).toBeInTheDocument();
     expect(
-      screen.getByText("Bajo de forma (40%). Snowballea tu carril, puede tiltear.")
+      screen.getByText("40% de victorias recientes.")
     ).toBeInTheDocument();
   });
 
@@ -555,12 +555,12 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
 
     // One slot per target; the five zero ids don't render "empty" rows.
     expect(screen.queryByText(/vacío/)).toBeNull();
-    expect(screen.getByText("Juega su main (Aatrox). Respeta sus picks de poder.")).toBeInTheDocument();
-    expect(screen.getByText("Oponente estándar. Ejecuta tu plan de carril.")).toBeInTheDocument();
+    expect(screen.getByText("Juega su campeón principal (Aatrox).")).toBeInTheDocument();
+    expect(screen.getByText("Sin nada que destacar en sus datos.")).toBeInTheDocument();
     // Panel open: verdict in the body only (header summary is collapsed-only).
-    expect(screen.getAllByText("1 amenaza: juega seguro y coordina vs ellos.")).toHaveLength(1);
+    expect(screen.getAllByText("1 rival destaca por su forma o por su campeón.")).toHaveLength(1);
     expect(speak).toHaveBeenCalledWith(
-      "Amenaza: Juega su main (Aatrox). Respeta sus picks de poder.",
+      "Amenaza: Juega su campeón principal (Aatrox).",
       "threat-pu-a"
     );
   });
@@ -594,12 +594,12 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
       await screen.findByText("70%");
       await screen.findByText("40%");
       expect(
-        screen.getByText("Jungla rival con su main (Aatrox). Respeta sus momentos fuertes y sigue su ruta.")
+        screen.getByText("Jungla rival con su campeón principal (Aatrox).")
       ).toBeInTheDocument();
-      expect(screen.getByText("Rival normal. Ve a por él según cómo vaya su línea.")).toBeInTheDocument();
+      expect(screen.getByText("Sin nada que destacar en sus datos.")).toBeInTheDocument();
       expect(screen.queryByText(/tu carril|pide jungla/)).toBeNull();
       expect(speak).toHaveBeenCalledWith(
-        "Amenaza: Jungla rival con su main (Aatrox). Respeta sus momentos fuertes y sigue su ruta.",
+        "Amenaza: Jungla rival con su campeón principal (Aatrox).",
         "threat-pu-jg"
       );
     } finally {
@@ -620,7 +620,7 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
     await flush();
     const header = screen.getByRole("button", { name: /Scout enemigos/ });
     expect(header).toHaveAttribute("aria-expanded", "false");
-    expect(within(header).getByText("Sin amenazas claras — ejecuta tu plan.")).toBeInTheDocument();
+    expect(within(header).getByText("Ningún rival destaca por sus datos.")).toBeInTheDocument();
   });
 
   it("shows the filled count in the header while target scouts are still pending", async () => {
@@ -701,7 +701,7 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
       expect(m.scoutPlayer).toHaveBeenCalledTimes(1);
       expect(m.scoutPlayer).toHaveBeenCalledWith(CFG, "pu-jg", 266);
       expect(
-        screen.getByText("Jungla rival normal. Sigue su ruta y juega en el lado contrario del mapa.")
+        screen.getByText("Jungla rival sin nada que destacar en sus datos.")
       ).toBeInTheDocument();
     } finally {
       useDraftStore.setState({ myRole: null });
@@ -724,7 +724,7 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
         />
       );
       expect(await screen.findByText("50%")).toBeInTheDocument();
-      expect(screen.getByText("Oponente estándar. Ejecuta tu plan de carril.")).toBeInTheDocument();
+      expect(screen.getByText("Sin nada que destacar en sus datos.")).toBeInTheDocument();
       expect(screen.queryByText(/Fuera de su pool|Ve a por él/)).toBeNull();
     } finally {
       m.isRandomPickScout.mockReturnValue(false);
@@ -862,8 +862,8 @@ describe("EnemyScoutPanel - loading-screen targets (anonymized select)", () => {
     const keys = speak.mock.calls.map((c) => c[1] as string);
     expect(keys.filter((k) => k.startsWith("hot-"))).toEqual(["hot-pu-a", "hot-pu-b"]);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(speak).toHaveBeenCalledWith("Cuidado, enemigo en racha con Ahri", "hot-pu-a");
-    expect(speak).toHaveBeenCalledWith("Cuidado, enemigo en racha con Aatrox", "hot-pu-b");
+    expect(speak).toHaveBeenCalledWith("Un rival llega en racha con Ahri", "hot-pu-a");
+    expect(speak).toHaveBeenCalledWith("Un rival llega en racha con Aatrox", "hot-pu-b");
     expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual([
       "🔥 Enemigo en racha (GOLD II) con Ahri",
       "🔥 Enemigo en racha (GOLD II) con Aatrox",

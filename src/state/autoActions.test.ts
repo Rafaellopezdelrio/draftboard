@@ -2,13 +2,13 @@ import { describe, it, expect } from "vitest";
 import { buildItemSetTitle } from "./autoActions";
 
 // Naming-convention guard: the item set pushed to the LCU MUST start
-// with "Draftboard" so users can identify ours in the in-game shop vs
+// with "Five Shift" so users can identify ours in the in-game shop vs
 // sets from Blitz / op.gg desktop / etc. This pin prevents silent
 // rename refactors that would break user recognition.
 
 describe("buildItemSetTitle — locked naming convention", () => {
-  it("starts with 'Draftboard'", () => {
-    expect(buildItemSetTitle("Aatrox").startsWith("Draftboard")).toBe(true);
+  it("starts with 'Five Shift'", () => {
+    expect(buildItemSetTitle("Aatrox").startsWith("Five Shift")).toBe(true);
   });
 
   it("contains the full champion name", () => {
@@ -17,8 +17,8 @@ describe("buildItemSetTitle — locked naming convention", () => {
     expect(buildItemSetTitle("Kai'Sa")).toContain("Kai'Sa");
   });
 
-  it("uses the exact 'Draftboard - {Champion}' format", () => {
-    expect(buildItemSetTitle("Aatrox")).toBe("Draftboard - Aatrox");
+  it("uses the exact 'Five Shift - {Champion}' format", () => {
+    expect(buildItemSetTitle("Aatrox")).toBe("Five Shift - Aatrox");
   });
 
   it("does not include role / patch / extras", () => {

@@ -2,17 +2,18 @@
 // current version and notes; "Instalar" runs installUpdate and reports
 // download progress; the close button dismisses for the session.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { UpdateBanner } from "./UpdateBanner";
 import type { UpdateInfo } from "../services/appUpdater";
 
 const h = vi.hoisted(() => ({
   info: { available: false } as UpdateInfo,
+  enabled: undefined as boolean | undefined,
   installUpdate: vi.fn(),
 }));
 vi.mock("../services/appUpdater", () => ({
-  useUpdateCheck: () => h.info,
+  useUpdateCheck: (enabled?: boolean) => { h.enabled = enabled; return h.info; },
   installUpdate: h.installUpdate,
 }));
 
@@ -21,7 +22,15 @@ beforeEach(() => {
   h.installUpdate.mockReset();
 });
 
+afterEach(() => { vi.unstubAllEnvs(); });
+
 describe("UpdateBanner", () => {
+  it.each([[false, true], [true, false]])("looks for updates in the published app only (dev build: %s)", (dev, looks) => {
+    vi.stubEnv("DEV", dev);
+    render(<UpdateBanner />);
+    expect(h.enabled).toBe(looks);
+  });
+
   it("renders nothing when no update is available", () => {
     h.info = { available: false };
     const { container } = render(<UpdateBanner />);

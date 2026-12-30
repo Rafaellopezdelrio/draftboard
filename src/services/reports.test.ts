@@ -82,7 +82,7 @@ describe("trackFeature", () => {
 
 describe("technicalDetails", () => {
   it("names the app version and the Windows build only", () => {
-    expect(technicalDetails()).toMatch(/^Draftboard \S+ · /);
+    expect(technicalDetails()).toMatch(/^Five Shift \S+ · /);
   });
 });
 

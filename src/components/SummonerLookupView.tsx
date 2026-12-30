@@ -58,6 +58,10 @@ interface ScoutData {
   puuid: string;
   level: number | null;
   rank: LeagueEntryDto | null;
+  /** The rank could not be read: not the same as having none. */
+  rankUnread: boolean;
+  /** Something of the player could not be read this time. */
+  incomplete: boolean;
   masteries: ChampionMasteryDto[];
   recentMatches: RecentMatch[];
 }
@@ -151,18 +155,23 @@ export function SummonerLookupView({ db, onClose }: Props) {
       };
       const readServer = async (region: Region) => {
         const cfg = { ...ownCfg, region };
+        let incomplete = false;
+        const part = <T,>(fallback: T) => (e: unknown): T => {
+          if (!(e instanceof RiotNotFoundError)) incomplete = true;
+          return soft(fallback)(e);
+        };
         const [summoner, masteries, matchIds] = await Promise.all([
-          getSummonerByPuuid(cfg, account.puuid).catch(soft(null)),
-          getTopMasteries(cfg, account.puuid, 7).catch(soft([])),
-          getRecentMatchIds(cfg, account.puuid, 5).catch(soft([])),
+          getSummonerByPuuid(cfg, account.puuid).catch(part(null)),
+          getTopMasteries(cfg, account.puuid, 7).catch(part([])),
+          getRecentMatchIds(cfg, account.puuid, 5).catch(part([])),
         ]);
         // Use puuid-based endpoint — Riot is phasing out the by-summoner one
         // and it returns empty for many regions/accounts now.
         const leagueEntries = await getLeagueEntriesByPuuid(
           cfg,
           account.puuid
-        ).catch(soft([]));
-        return { region, cfg, summoner, masteries, matchIds, leagueEntries };
+        ).catch(part(null));
+        return { region, cfg, summoner, masteries, matchIds, leagueEntries, incomplete };
       };
       // Auto mode tries the server the tag names, then the user's own: region
       // tags are often vanity ("#KR1" on an EUW account).
@@ -189,7 +198,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
           r.summoner ||
           r.masteries.length > 0 ||
           r.matchIds.length > 0 ||
-          r.leagueEntries.length > 0
+          (r.leagueEntries?.length ?? 0) > 0
         ) {
           found = r;
         }
@@ -203,8 +212,9 @@ export function SummonerLookupView({ db, onClose }: Props) {
         );
       }
       const { region, cfg, summoner, masteries, matchIds, leagueEntries } = found;
+      let incomplete = found.incomplete;
       const soloq =
-        leagueEntries.find((e) => e.queueType === "RANKED_SOLO_5x5") ?? null;
+        leagueEntries?.find((e) => e.queueType === "RANKED_SOLO_5x5") ?? null;
 
       // The last games in full, so each row looks like Perfil's: grade,
       // items, spells, runes, opponent and the scoreboard when opened.
@@ -217,6 +227,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
             const row: MatchRow = { ...s, visionScore: s.visionScore ?? null, goldEarned: s.goldEarned ?? null };
             return { row, full } satisfies RecentMatch;
           } catch {
+            incomplete = true;
             return null;
           }
         })
@@ -229,6 +240,8 @@ export function SummonerLookupView({ db, onClose }: Props) {
         puuid: account.puuid,
         level: summoner?.summonerLevel ?? null,
         rank: soloq,
+        rankUnread: leagueEntries === null,
+        incomplete,
         masteries,
         recentMatches: recents.filter(Boolean) as ScoutData["recentMatches"],
       });
@@ -396,6 +409,9 @@ export function SummonerLookupView({ db, onClose }: Props) {
 
           {data && (
             <>
+              {data.incomplete && (
+                <p className="text-[13px] text-meh" role="status" data-testid="lookup-incomplete">{t("savedData.incomplete")}</p>
+              )}
               {/* HERO PROFILE — splash backdrop from the player's most-mastered
                 * champion, rank emblem prominent, level + Riot ID, action
                 * buttons (copy puuid, op.gg external). The visual identity
@@ -442,7 +458,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
                           <span className="font-semibold text-white">
                             {data.rank
                               ? `${NO_DIVISION.has(data.rank.tier.toUpperCase()) ? tierName(data.rank.tier) : `${tierName(data.rank.tier)} ${data.rank.rank}`} · ${t("summonerLookup.lp", { n: data.rank.leaguePoints })}`
-                              : t("summonerLookup.unranked")}
+                              : t(data.rankUnread ? "savedData.rankUnread" : "summonerLookup.unranked")}
                           </span>
                           {data.level !== null && (
                             <span className="text-white/50">· {t("summonerLookup.level", { n: data.level })}</span>
@@ -544,7 +560,6 @@ export function SummonerLookupView({ db, onClose }: Props) {
                         account={{ region: data.server, puuid: data.puuid }}
                         tier={data.rank?.tier ?? null}
                         patch={db.patch}
-                        lpChange={null}
                         champById={(id) => db.champions[String(id)]}
                         champs={db.champions}
                         ago={ago}
@@ -555,7 +570,7 @@ export function SummonerLookupView({ db, onClose }: Props) {
               )}
 
               {/* Empty state for unranked + no matches */}
-              {!data.rank && data.masteries.length === 0 && data.recentMatches.length === 0 && (
+              {!data.incomplete && !data.rank && data.masteries.length === 0 && data.recentMatches.length === 0 && (
                 <p className="text-center text-white/40 text-sm py-4">
                   {t("summonerLookup.noPublicData")}
                 </p>

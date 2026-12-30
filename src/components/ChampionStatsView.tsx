@@ -36,6 +36,9 @@ const plain = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
+/** Opening the page moves keyboard focus to its title, so Tab carries on inside it. */
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 export function ChampionStatsView({ db, onClose }: Props) {
   const { t } = useTranslation();
   useEscape(onClose);
@@ -91,7 +94,7 @@ export function ChampionStatsView({ db, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between mb-3 gap-3">
-          <h2 className="text-[22px] font-semibold text-white tracking-tight">{t("championStats.title")}</h2>
+          <h2 ref={focusOnMount} tabIndex={-1} className="text-[22px] font-semibold text-white tracking-tight">{t("championStats.title")}</h2>
           <div className="flex items-center gap-3">
             <span className="text-xs text-white/40">{t("championStats.gameCount", { count: games.length })}</span>
             <button

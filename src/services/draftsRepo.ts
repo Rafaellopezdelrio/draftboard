@@ -5,11 +5,14 @@
 // winning?"
 //
 // The `drafts` table shipped in migration 001 but was never wired — this is
-// the repo half. Writes come from useDraftLogger (on lock-in); the match link
-// is set by personalDataSync after a match syncs.
+// the repo half. Writes come from useDraftLogger (on lock-in, then the game it
+// ended in); the match link is worked out by linkDrafts after each sync.
 
 import { REMAKE_SEC } from "../engine/remake";
 import { getDb, isTauri } from "../db/client";
+import { isClientAccount } from "./clientAccount";
+import { getCurrentSummoner } from "./lcuService";
+import { gameSql, lcuTwinSql, regionSql } from "./matchRepo";
 import { loadSettings } from "./settingsRepo";
 
 export interface DraftRecord {
@@ -29,16 +32,30 @@ export interface DraftRecord {
 }
 
 /** Persist a completed draft (match_id starts NULL — linked later). Returns
- *  the new row id, or 0 outside Tauri. */
+ *  the new row id, or 0 outside Tauri. With `gameId` (its game, known since
+ *  champ select) it has one row only: the app closed and opened again halfway
+ *  gets the one it had, with the champion of now. */
 export async function saveDraft(
-  d: Omit<DraftRecord, "id" | "matchId">
+  d: Omit<DraftRecord, "id" | "matchId"> & { gameId?: number }
 ): Promise<number> {
   if (!isTauri()) return 0;
+  const { gameId } = d;
   const db = await getDb();
+  const saved = await loadSettings().catch(() => null);
+  // Someone else just logged in and the app hasn't followed yet: not this
+  // account's, and whose it is comes out with its game.
+  const me = saved?.puuid && saved.riotIdName ? await getCurrentSummoner().catch(() => null) : null;
+  const cfg = me?.gameName && !isClientAccount(saved, me) ? null : saved;
+  // One saved before the app followed the player is of nobody yet.
+  const mine = "game_id = $12 AND (account IS NULL OR (account IS $10 AND region IS $11))";
   const r = await db.execute(
     `INSERT INTO drafts
-       (ts_ms, ally_keys, enemy_keys, banned_keys, picked_key, suggested_keys, followed_suggestion, team_mode, team_style, match_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL)`,
+       (ts_ms, ally_keys, enemy_keys, banned_keys, picked_key, suggested_keys, followed_suggestion, team_mode, team_style, account, region, match_id${gameId ? ", game_id" : ""})
+     ${
+       gameId
+         ? `SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULL,$12 WHERE NOT EXISTS (SELECT 1 FROM drafts WHERE ${mine})`
+         : "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULL)"
+     }`,
     [
       d.tsMs,
       d.allyKeys.join(","),
@@ -49,8 +66,20 @@ export async function saveDraft(
       d.followedSuggestion ? 1 : 0,
       d.teamMode ? 1 : 0,
       d.teamStyle,
+      cfg?.puuid || null,
+      cfg?.puuid ? cfg.region?.toUpperCase() ?? null : null,
+      ...(gameId ? [gameId] : []),
     ]
   );
+  if (gameId && r.rowsAffected === 0) {
+    const [had] = await db.select<Array<{ id: number; picked_key: string; suggested_keys: string }>>(
+      "SELECT id, picked_key, suggested_keys FROM drafts WHERE game_id = $1 AND (account IS NULL OR (account IS $2 AND region IS $3)) ORDER BY id DESC LIMIT 1",
+      [gameId, cfg?.puuid || null, cfg?.puuid ? cfg.region?.toUpperCase() ?? null : null]
+    );
+    if (d.pickedKey && had.picked_key !== d.pickedKey)
+      await updateDraftPick(had.id, d.pickedKey, d.allyKeys, followedAdvice(d.pickedKey, had.suggested_keys.split(",")));
+    return had.id;
+  }
   return Number(r.lastInsertId ?? 0);
 }
 
@@ -71,31 +100,85 @@ export async function updateDraftPick(
   );
 }
 
+/** Which game the champ select ended in; 0 = none (dodge). */
+export async function setDraftGame(id: number, gameId: number): Promise<void> {
+  if (!isTauri() || !id) return;
+  const db = await getDb();
+  await db.execute("UPDATE drafts SET game_id = $1 WHERE id = $2", [gameId, id]);
+}
+
+/** `match_row` of a draft that may be the one of the next game or not: linkDrafts
+ * must not decide by the time what the app could not tell. No game has id 0. */
+const DOUBTFUL = 0;
+
+export async function setDraftDoubt(id: number, doubt: boolean): Promise<void> {
+  if (!isTauri() || !id) return;
+  const db = await getDb();
+  await db.execute(
+    doubt
+      ? `UPDATE drafts SET match_row = ${DOUBTFUL} WHERE id = $1 AND game_id IS NULL AND match_id IS NULL`
+      : `UPDATE drafts SET match_row = NULL WHERE id = $1 AND match_row = ${DOUBTFUL}`,
+    [id]
+  );
+}
+
+// Lock-in to game start: 8.1 min at most in the 69 real linked drafts (12/2026).
+const MAX_WAIT_MS = 15 * 60 * 1000;
+/** For games that can't be timed or whose account or region isn't known. */
+const LONG_WAIT_MS = 2 * 60 * 60 * 1000;
+/** The PC clock and Riot's may differ a little. */
+const CLOCK_SLACK_MS = 60 * 1000;
+
 /**
- * Link the most recent UNLINKED draft to a freshly-synced match. We match on
- * the champion played + a 2h window ending at the match's end timestamp (the
- * draft happens ~20-40min before the game ends). Conservative: only one draft
- * is linked per match, the newest qualifying one.
+ * Gives every stored game its one draft, and every other draft no result.
+ * Worked out from all the rows each time, not match by match as they arrive:
+ * the same game comes twice (client, then Riot), and the second time used to
+ * take the dodge before it. Idempotent; never deletes a draft.
+ *
+ * A game is its number, its region and the account that played it: numbers
+ * repeat across regions, and two accounts of this PC can share a game. A draft
+ * never goes with a game that contradicts what it knows of the three; when that
+ * leaves more than one possible game, or two possible accounts, it gets none.
+ *
+ * A draft that knows its game (game_id) only goes with that one. The rest
+ * (older versions, app closed at the start) go by champion, account and time:
+ * the last lock before the start, and the first game after the lock. One marked
+ * by setDraftDoubt gets none.
  */
-export async function linkDraftToMatch(
-  matchId: string,
-  championId: number,
-  matchEndTsMs: number
-): Promise<void> {
+export async function linkDrafts(): Promise<void> {
   if (!isTauri()) return;
   const db = await getDb();
-  const windowMs = 2 * 60 * 60 * 1000;
+  const agrees = (d: string) =>
+    `(${d}.region IS NULL OR g.region IS NULL OR ${d}.region = g.region)`;
+  // Unknown duration (0): the start can't be told, so up to 2 h before the end.
   await db.execute(
-    `UPDATE drafts SET match_id = $1
-     WHERE id = (
-       SELECT id FROM drafts
-       WHERE match_id IS NULL
-         AND picked_key = $2
-         AND ts_ms <= $3 AND ts_ms >= $4
-       ORDER BY ts_ms DESC
-       LIMIT 1
-     )`,
-    [matchId, String(championId), matchEndTsMs, matchEndTsMs - windowMs]
+    `WITH g AS MATERIALIZED (
+       SELECT m.id, m.match_id, m.account, m.duration_sec, CAST(m.champion_id AS TEXT) AS champion,
+              ${gameSql("m")} AS game, ${regionSql("m")} AS region,
+              m.end_ts_ms - m.duration_sec * 1000 AS start
+       FROM matches m WHERE NOT ${lcuTwinSql("m")}
+     ), fits AS (
+       SELECT d.id AS draft_id, d.ts_ms, g.id AS row_id, g.match_id AS found,
+              ROW_NUMBER() OVER (PARTITION BY d.id ORDER BY g.start, g.id) AS nth,
+              MIN(ifnull(g.account, '')) OVER (PARTITION BY d.id) = MAX(ifnull(g.account, '')) OVER (PARTITION BY d.id)
+                AND (d.game_id IS NULL OR COUNT(*) OVER (PARTITION BY d.id) = 1) AS clear
+       FROM drafts d JOIN g ON d.picked_key = g.champion
+         AND (d.account IS NULL OR d.account = g.account) AND ${agrees("d")}
+       WHERE d.match_row IS NOT ${DOUBTFUL} AND CASE WHEN d.game_id IS NOT NULL
+           THEN d.game_id = g.game
+             AND ((d.account = g.account AND d.region = g.region) OR d.ts_ms BETWEEN g.start - $3 AND g.start + $1)
+           ELSE d.ts_ms BETWEEN g.start - CASE WHEN g.duration_sec > 0 THEN $2 ELSE $3 END AND g.start + $1
+             AND NOT EXISTS (SELECT 1 FROM drafts k WHERE k.game_id = g.game AND ${agrees("k")}
+                             AND (k.account IS NULL OR g.account IS NULL OR k.account = g.account))
+         END
+     ), best AS (
+       SELECT draft_id, row_id, found, ROW_NUMBER() OVER (PARTITION BY row_id ORDER BY ts_ms DESC, draft_id DESC) AS nth
+       FROM fits WHERE nth = 1 AND clear
+     )
+     UPDATE drafts SET match_id = r.found, match_row = r.row_id
+     FROM (SELECT d.id, b.found, b.row_id FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1) r
+     WHERE drafts.id = r.id AND drafts.match_row IS NOT ${DOUBTFUL} AND (drafts.match_id IS NOT r.found OR drafts.match_row IS NOT r.row_id)`,
+    [CLOCK_SLACK_MS, MAX_WAIT_MS, LONG_WAIT_MS]
   );
 }
 
@@ -151,6 +234,7 @@ export async function draftAdviceStats(): Promise<AdviceStats> {
     notFollowedWins: 0,
   };
   if (!isTauri()) return empty;
+  await linkDrafts().catch(() => {});
   const db = await getDb();
   // Only the current account's games (a smurf's drafts don't count for the main).
   const params: unknown[] = [];
@@ -163,7 +247,7 @@ export async function draftAdviceStats(): Promise<AdviceStats> {
   const rows = await db.select<Array<{ picked: string; suggested: string; win: number }>>(
     `SELECT d.picked_key AS picked, d.suggested_keys AS suggested, m.win AS win
      FROM drafts d
-     JOIN matches m ON d.match_id = m.match_id${mine}
+     JOIN matches m ON m.id = d.match_row${mine}
        AND NOT (m.duration_sec > 0 AND m.duration_sec < ${REMAKE_SEC})`,
     params
   );

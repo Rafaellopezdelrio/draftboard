@@ -67,6 +67,4 @@ export const UI_FEEDBACK_MS = {
 export const BOOT_TIMEOUTS_MS = {
   /** prefsStore.load() max wait before falling back to defaults. */
   prefsLoad: 3_000,
-  /** Recovery toast probe delay (wait for prefs load to settle). */
-  recoveryProbeDelay: 1_500,
 } as const;

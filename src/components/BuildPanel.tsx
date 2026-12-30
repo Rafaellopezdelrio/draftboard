@@ -116,7 +116,7 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
   // ABOVE the early return so all hooks run unconditionally (rules-of-hooks).
   const adaptations: BuildAdaptation[] = useMemo(
     () => (champ ? suggestBuildAdaptations({ db, champion: champ, enemyKeys }) : []),
-    [db, champ, enemyKeys]
+    [db, champ, enemyKeys, t]
   );
 
   // Situational rune/shard tweaks for the enemy comp (MR vs AP, tenacity vs
@@ -168,7 +168,7 @@ function BuildPanelInner({ db, championKey, role, enemyKeys = [], gameMode }: Pr
       gameTime: liveGame.snapshot.gameData.gameTime,
       myItems: me.items,
     });
-  }, [liveGame.inGame, liveGame.snapshot, champ]);
+  }, [liveGame.inGame, liveGame.snapshot, champ, t]);
 
   const liveOpponentKey = useMemo(
     () => (liveGame.inGame && liveGame.snapshot ? liveLaneOpponentKey(db, liveGame.snapshot) : null),

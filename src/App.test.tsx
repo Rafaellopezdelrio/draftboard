@@ -9,6 +9,8 @@ import { render, screen, fireEvent, act, waitFor } from "@testing-library/react"
 
 const h = vi.hoisted(() => ({
   props: {} as Record<string, Record<string, unknown>>,
+  // What each part that uses the internet was told: may it start?
+  net: {} as Record<string, boolean>,
   boot: {
     db: null as unknown,
     error: null as string | null,
@@ -20,10 +22,15 @@ const h = vi.hoisted(() => ({
     status: { connected: false, reason: null as string | null },
     session: null as unknown,
   },
-  gamePhase: { phase: null as string | null },
+  aiGate: "open",
+  adviceGate: null as string | null, // when it isn't the AI's
+  account: 0,
+  gamePhase: { phase: null as string | null, gameId: undefined as number | undefined },
+  speak: vi.fn(),
   live: { inGame: false, snapshot: null as unknown, reason: "not-running" },
   pushToast: vi.fn(),
-  invoke: vi.fn(async () => undefined),
+  syncPersonalData: vi.fn(async () => {}),
+  invoke: vi.fn(async (_cmd: string): Promise<unknown> => undefined),
   setUiLocale: vi.fn(),
   setRiotProxyUrl: vi.fn(),
   personalStats: vi.fn(async () => [] as unknown[]),
@@ -51,7 +58,6 @@ function stub(name: string) {
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
 vi.mock("./db/client", () => ({
-  probeRustRecoveryMarker: vi.fn(async () => {}),
   isTauri: () => false,
   getDb: vi.fn(),
 }));
@@ -80,20 +86,22 @@ vi.mock("./state/lcuSync", () => ({ useLcuSync: () => h.lcu, clearBoardAfterGame
 vi.mock("./components/ui/ToastContainer", () => ({
   useToast: () => ({ push: h.pushToast }),
 }));
-vi.mock("./hooks/useChampionDbBoot", () => ({ useChampionDbBoot: () => h.boot }));
+vi.mock("./hooks/useChampionDbBoot", () => ({ useChampionDbBoot: (ok: boolean) => { h.net.boot = ok; return h.boot; } }));
 vi.mock("./hooks/useNetworkStatus", () => ({
-  useNetworkStatus: () => ({ online: true, workerReachable: true }),
+  useNetworkStatus: (ok: boolean) => { h.net.health = ok; return { online: true, workerReachable: true }; },
 }));
 vi.mock("./hooks/useTrayHealth", () => ({ useTrayHealth: vi.fn() }));
 vi.mock("./state/inGameDetection", () => ({ useGamePhase: () => h.gamePhase }));
+vi.mock("./services/aiGate", () => ({ useAiGate: (advice?: boolean) => (advice && h.adviceGate) || h.aiGate, useAiGatePoll: (n: number) => { h.account = n; } }));
 vi.mock("./hooks/useLcuPersonalData", () => ({
-  useLcuPersonalData: () => ({ masteries: [], rankTier: null, rank: null }),
+  useLcuPersonalData: (ok: boolean) => { h.net.account = ok; return { masteries: [], rankTier: null, rank: null }; },
 }));
-vi.mock("./hooks/useAutoOpenCoach", () => ({ useAutoOpenCoach: vi.fn() }));
+vi.mock("./services/personalDataSync", () => ({ syncPersonalData: h.syncPersonalData }));
+vi.mock("./services/voiceCoach", () => ({ voiceCoach: { speak: h.speak } }));
 vi.mock("./state/autoActions", () => ({ useAutoActions: vi.fn() }));
 vi.mock("./hooks/useOverlayFollowLol", () => ({ useOverlayFollowLol: vi.fn() }));
-vi.mock("./state/scheduledJobs", () => ({ useScheduledJobs: vi.fn() }));
-vi.mock("./hooks/useVoiceCoach", () => ({ useVoiceCoach: vi.fn() }));
+vi.mock("./state/scheduledJobs", () => ({ useScheduledJobs: (_c: boolean, ok: boolean) => { h.net.jobs = ok; } }));
+vi.mock("./hooks/useVoiceCoach", () => ({ useVoiceCoach: (ok: boolean) => { h.net.voice = ok; } }));
 vi.mock("./hooks/useThemeAccent", () => ({ useThemeAccent: vi.fn() }));
 vi.mock("./hooks/useLcuToasts", () => ({
   useLcuConnectToasts: vi.fn(),
@@ -101,7 +109,11 @@ vi.mock("./hooks/useLcuToasts", () => ({
 }));
 vi.mock("./hooks/useViewBreadcrumbs", () => ({ useViewBreadcrumb: vi.fn() }));
 vi.mock("./hooks/useSentrySessionTags", () => ({ useSentrySessionTags: vi.fn() }));
-vi.mock("./hooks/useTelemetryConsent", () => ({ useTelemetryConsent: vi.fn() }));
+vi.mock("./hooks/useTelemetryConsent", () => ({ useTelemetryConsent: (_t: boolean, _l: boolean, ok: boolean) => { h.net.telemetry = ok; } }));
+vi.mock("./hooks/useLobbyScout", async (orig) => {
+  const real = await orig<typeof import("./hooks/useLobbyScout")>();
+  return { ...real, useLobbyScout: (...a: Parameters<typeof real.useLobbyScout>) => { h.net.lobby = !!a[0]; return real.useLobbyScout(...a); } };
+});
 vi.mock("./hooks/useSystemToasts", () => ({ useSystemToasts: vi.fn() }));
 vi.mock("./hooks/useRoleDerivation", () => ({ useRoleDerivation: vi.fn() }));
 vi.mock("./hooks/useSuggestions", () => ({ useSuggestions: () => h.suggestions }));
@@ -112,7 +124,7 @@ vi.mock("./hooks/useTeamMode", async (orig) => ({
 vi.mock("./hooks/useEnemyCounters", () => ({ useEnemyCounters: () => null }));
 vi.mock("./hooks/useDraftPrediction", () => ({ useDraftPrediction: () => null }));
 vi.mock("./hooks/useDraftLogger", () => ({ useDraftLogger: vi.fn() }));
-vi.mock("./hooks/useLiveGame", () => ({ useLiveGame: () => h.live }));
+vi.mock("./hooks/useLiveGame", () => ({ useLiveGame: () => h.live, clearLiveGameAfterMatch: vi.fn() }));
 
 // Eager panels/banners
 vi.mock("./components/DraftBoard", () => ({ DraftBoard: stub("DraftBoard") }));
@@ -174,6 +186,7 @@ vi.mock("./components/LiveGameView", () => ({ LiveGameView: stub("LiveGameView")
 vi.mock("./components/AboutModal", () => ({ AboutModal: stub("AboutModal") }));
 vi.mock("./components/ShortcutsHelp", () => ({ ShortcutsHelp: stub("ShortcutsHelp") }));
 
+import { ACCOUNT_CHANGED_EVENT } from "./services/accountResolve";
 import App from "./App";
 import { useDraftStore } from "./state/draftStore";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "./state/prefsStore";
@@ -221,7 +234,10 @@ beforeEach(() => {
   h.boot.usingStaleCache = false;
   h.lcu.status = { connected: false, reason: null };
   h.lcu.session = null;
+  h.aiGate = "open";
+  h.adviceGate = null;
   h.gamePhase.phase = null;
+  h.gamePhase.gameId = undefined;
   h.live = { inGame: false, snapshot: null, reason: "not-running" };
   h.liveRosterKeys.mockReturnValue({ allyKeys: [], enemyKeys: [] });
   useDraftStore.setState(draftInitial, true);
@@ -230,8 +246,74 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("App — damaged data", () => {
+  const notice = () => screen.queryByRole("alert", { name: /Tus datos estaban dañados/ });
+  const asked = (cmd: string) => h.invoke.mock.calls.filter((c) => c[0] === cmd).length;
+  function rust(pending: boolean) {
+    h.invoke.mockImplementation(async (cmd: string) =>
+      cmd === "db_recovery_status"
+        ? { pending, damaged: [{ path: "C:\\d\\corrupt-1.db", foundSecs: 1_700_000_000, sizeBytes: 10 }] }
+        : undefined
+    );
+  }
+  afterEach(() => h.invoke.mockImplementation(async () => undefined));
+
+  it("the notice waits for the terms, however long they take, and stays until it is closed", async () => {
+    rust(true);
+    seedPrefs({ onboardingDone: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderApp();
+    expect(await screen.findByText("Aviso legal y privacidad")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    // Nothing accepted on its own, and the notice not used up behind the terms.
+    expect(screen.getByText("Aviso legal y privacidad")).toBeInTheDocument();
+    expect(notice()).toBeNull();
+    expect(asked("db_recovery_dismiss")).toBe(0);
+
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(notice()).toBeInTheDocument();
+    expect(asked("db_recovery_dismiss")).toBe(0);
+
+    // Looking at the options doesn't close it either.
+    fireEvent.click(screen.getByRole("button", { name: "Ver qué puedo recuperar" }));
+    expect(await screen.findByTestId("DataPrivacyView")).toBeInTheDocument();
+    expect(h.props.DataPrivacyView.atRecovery).toBe(true);
+    fireEvent.click(screen.getByText("close-DataPrivacyView"));
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar aviso" }));
+    expect(notice()).toBeNull();
+    expect(asked("db_recovery_dismiss")).toBe(1);
+    expect(asked("db_restore_from")).toBe(0);
+  });
+
+  it("no notice when there is nothing to tell, or it was already closed", async () => {
+    rust(false);
+    await renderApp();
+    await waitFor(() => expect(asked("db_recovery_status")).toBe(1));
+    await act(async () => {});
+    expect(notice()).toBeNull();
+  });
+
+  it("Preferences lead to the copies", async () => {
+    await renderApp();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.click(await screen.findByText("cmd-prefs"));
+    await screen.findByTestId("PreferencesView");
+    act(() => (h.props.PreferencesView.onOpenRecovery as () => void)());
+    expect(await screen.findByTestId("DataPrivacyView")).toBeInTheDocument();
+    expect(h.props.DataPrivacyView.atRecovery).toBe(true);
+    expect(screen.queryByTestId("PreferencesView")).not.toBeInTheDocument();
+  });
 });
 
 describe("App — boot states and gates", () => {
@@ -266,11 +348,24 @@ describe("App — boot states and gates", () => {
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
   });
 
-  it("loads prefs after probing the recovery marker, then syncs the locale", async () => {
-    const { probeRustRecoveryMarker } = await import("./db/client");
+  it.each([
+    ["never accepted", {}],
+    ["an older notice accepted", { termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1 }],
+  ])("client open and in champ select, %s: nothing that uses the internet starts until the yes", async (_n, p) => {
+    seedPrefs({ onboardingDone: true, ...p });
+    h.lcu.status = { connected: true, reason: null };
+    h.lcu.session = { myTeam: [], theirTeam: [], actions: [], bans: {}, localPlayerCellId: 0, timer: {} };
+    await renderApp();
+    const parts = ["boot", "health", "account", "jobs", "voice", "telemetry", "lobby"];
+    expect(h.net).toEqual(Object.fromEntries(parts.map((k) => [k, false])));
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Acepto/ }));
+    await waitFor(() => expect(h.net).toEqual(Object.fromEntries(parts.map((k) => [k, true]))));
+  });
+
+  it("loads prefs, then syncs the locale", async () => {
     seedPrefs({ ...ACCEPTED, uiLocale: "en" });
     await renderApp();
-    expect(probeRustRecoveryMarker).toHaveBeenCalledTimes(1);
     // Gated on `loaded`: only the persisted locale is ever applied, never the default.
     await waitFor(() => expect(h.setUiLocale).toHaveBeenCalledWith("en"));
     expect(h.setUiLocale).not.toHaveBeenCalledWith("es");
@@ -383,20 +478,53 @@ describe("App — header", () => {
   });
 
   it.each([
-    ["AI Coach", "AiChatView"],
+    ["Coach · Chat", "AiChatView"],
+    ["Tendencias", "TrendsView"],
+    ["Plan 7 días", "LessonPlanView"],
+  ])("%s starts afresh when the player switches account", async (label, view) => {
+    await renderApp();
+    if (view !== "AiChatView") fireEvent.click(screen.getByRole("button", { name: "Más opciones de perfil" }));
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    const before = await screen.findByTestId(view);
+    act(() => void window.dispatchEvent(new CustomEvent("draftboard:account-changed")));
+    expect(screen.getByTestId(view)).not.toBe(before);
+  });
+
+  it.each([
+    ["Coach · Chat", "AiChatView"],
     ["Tier List", "TierListView"],
-    ["Buscar", "SummonerLookupView"],
-    ["Partida en vivo", "LiveGameView"],
-    ["Coach post-partida", "CoachView"],
+    ["Buscar jugador", "SummonerLookupView"],
+    ["Marcador en vivo", "LiveGameView"],
+    ["Repaso", "CoachView"],
     ["Tendencias", "TrendsView"],
     ["Perfil", "ProfileView"],
     ["Plan 7 días", "LessonPlanView"],
-  ])("sidebar entry %s opens and closes %s", async (label, view) => {
+  ])("top navigation entry %s opens and closes %s", async (label, view) => {
+    if (view === "LiveGameView") h.gamePhase.phase = "InProgress";
     await renderApp();
+    if (["Tendencias", "Plan 7 días"].includes(label)) {
+      fireEvent.click(screen.getByRole("button", { name: "Más opciones de perfil" }));
+    }
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(await screen.findByTestId(view)).toBeInTheDocument();
     fireEvent.click(screen.getByText(`close-${view}`));
     expect(screen.queryByTestId(view)).not.toBeInTheDocument();
+  });
+
+  it("keeps the profile link separate from its menu and returns focus on Escape", async () => {
+    await renderApp();
+    const arrow = screen.getByRole("button", { name: "Más opciones de perfil" });
+    fireEvent.click(screen.getByRole("button", { name: "Perfil" }));
+    expect(await screen.findByTestId("ProfileView")).toBeVisible();
+    expect(arrow).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(arrow);
+    const champions = screen.getByRole("button", { name: "Mis campeones" });
+    expect(screen.queryByRole("button", { name: "Marcador en vivo" })).toBeNull();
+    champions.focus();
+    fireEvent.keyDown(champions, { key: "Escape" });
+    expect(arrow).toHaveFocus();
+    expect(champions).not.toBeInTheDocument();
+    expect(screen.getByTestId("ProfileView")).toBeVisible();
   });
 
   it("players (not DEV) get no Riot config place", async () => {
@@ -412,7 +540,7 @@ describe("App — header", () => {
     }
   });
 
-  it("Configuración opens its places in the sidebar; each one opens its page", async () => {
+  it("Configuración opens its places in the top navigation; each one opens its page", async () => {
     await renderApp();
     expect(screen.queryByRole("button", { name: "Preferencias" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
@@ -425,13 +553,14 @@ describe("App — header", () => {
     ]) {
       fireEvent.click(screen.getByRole("button", { name: label }));
       expect(await screen.findByTestId(view)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Configuración" }));
       expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-current", "page");
       fireEvent.click(screen.getByText(`close-${view}`));
       expect(screen.queryByTestId(view)).not.toBeInTheDocument();
     }
   });
 
-  it("the sidebar keeps one page open at a time and marks it as current", async () => {
+  it("the top navigation keeps one page open at a time and marks it as current", async () => {
     await renderApp();
     expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Tier List" }));
@@ -584,6 +713,96 @@ describe("App — center tabs", () => {
 });
 
 describe("App — in-game wiring", () => {
+  it.each(["phase", "session"])("opens the post-game coach, then reveals the new draft on the first %s signal", async (signal) => {
+    h.gamePhase.phase = "InProgress";
+    h.gamePhase.gameId = 2;
+    const { rerender } = await renderApp();
+    h.gamePhase.gameId = undefined;
+    h.speak.mockClear();
+    vi.useFakeTimers();
+    h.gamePhase.phase = "EndOfGame";
+    rerender(<App />);
+    h.gamePhase.phase = "Lobby";
+    rerender(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(screen.getByTestId("CoachView")).toBeVisible();
+    expect(h.props.CoachView.reviewGameId).toBe(2);
+    expect(h.speak).not.toHaveBeenCalled();
+    if (signal === "phase") h.gamePhase.phase = "ChampSelect";
+    else h.lcu.session = { gameId: 2, myTeam: [{ cellId: 0, championId: 0 }], theirTeam: [] };
+    rerender(<App />);
+    expect(screen.queryByTestId("CoachView")).not.toBeInTheDocument();
+    expect(screen.getByTestId("SelectionTab")).toBeVisible();
+    for (const name of ["Selección", "Build", "En partida"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", String(name === "Selección"));
+    }
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(screen.queryByTestId("CoachView")).toBeNull();
+    expect(screen.getByTestId("SelectionTab")).toBeVisible();
+  });
+
+  it.each(["Reconnect", null, "TerminatedInError"])("does not take %s for the end of the game", async (phase) => {
+    h.gamePhase.phase = "InProgress";
+    h.gamePhase.gameId = 2;
+    const { rerender } = await renderApp();
+    h.speak.mockClear();
+    vi.useFakeTimers();
+    h.gamePhase.phase = phase;
+    rerender(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(screen.queryByTestId("CoachView")).toBeNull();
+    expect(h.syncPersonalData).not.toHaveBeenCalled();
+    h.gamePhase.phase = "InProgress";
+    rerender(<App />);
+    expect(h.speak).not.toHaveBeenCalled();
+    h.gamePhase.phase = "EndOfGame";
+    rerender(<App />);
+    h.gamePhase.phase = "Lobby";
+    rerender(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(h.props.CoachView.reviewGameId).toBe(2);
+  });
+
+  it("changing account drops the review that was about to open", async () => {
+    h.gamePhase.phase = "InProgress";
+    h.gamePhase.gameId = 2;
+    const { rerender } = await renderApp();
+    vi.useFakeTimers();
+    h.gamePhase.phase = "Lobby";
+    rerender(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    act(() => void window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT)));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.queryByTestId("CoachView")).toBeNull();
+  });
+
+  it("does not reopen Coach when the last match sync resolves during the new draft", async () => {
+    let finish!: () => void;
+    h.syncPersonalData.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    h.gamePhase.phase = "InProgress";
+    const { rerender } = await renderApp();
+    vi.useFakeTimers();
+    h.gamePhase.phase = "Lobby";
+    rerender(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(h.syncPersonalData).toHaveBeenCalledOnce();
+    h.gamePhase.phase = "ChampSelect";
+    rerender(<App />);
+    await act(async () => finish());
+    expect(screen.queryByTestId("CoachView")).not.toBeInTheDocument();
+    expect(screen.getByTestId("SelectionTab")).toBeVisible();
+  });
+
+  it.each(["PreEndOfGame", "Lobby"])("discards paused live data on InProgress → %s", async (phase) => {
+    const { clearLiveGameAfterMatch } = await import("./hooks/useLiveGame");
+    h.gamePhase.phase = "InProgress";
+    const { rerender } = await renderApp();
+    expect(clearLiveGameAfterMatch).not.toHaveBeenCalled();
+    h.gamePhase.phase = phase;
+    rerender(<App />);
+    expect(clearLiveGameAfterMatch).toHaveBeenCalledTimes(1);
+  });
+
   it("returns home after an actual game even if the manual board was open before it", async () => {
     h.lcu.status = { connected: true, reason: null };
     const { rerender } = await renderApp();
@@ -682,10 +901,81 @@ describe("App — simple view (default)", () => {
     expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
     expect(screen.queryByTestId("SimpleDraftView")).not.toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
-    act(() => (h.props.SimpleHomeView.onOpenReview as () => void)());
+    const solo = { matchId: "EUW1_42" };
+    act(() => (h.props.SimpleHomeView.onOpenReview as (m: typeof solo) => void)(solo));
     expect(await screen.findByTestId("CoachView")).toBeInTheDocument();
-    act(() => (h.props.SimpleHomeView.onOpenChat as () => void)());
+    expect(h.props.CoachView.initialMatch).toBe(solo);
+    act(() => (h.props.CoachView.onClose as () => void)());
+    act(() => (h.props.SimpleHomeView.onOpenChat as (m: typeof solo) => void)(solo));
     expect(await screen.findByTestId("AiChatView")).toBeInTheDocument();
+    expect(h.props.AiChatView.focusMatch).toBe(solo);
+  });
+
+  it("turns the chat off during a game and while nobody can tell", async () => {
+    const { rerender } = await renderApp();
+    act(() => (h.props.SimpleHomeView.onOpenChat as (open: boolean) => void)(true));
+    await screen.findByTestId("AiChatView");
+    // Which phase means what is in services/aiInGame.test.ts.
+    for (const [gate, off, unsure] of [["open", false, false], ["game", true, false], ["unknown", true, true], ["open", false, false]]) {
+      h.aiGate = gate as string;
+      rerender(<App />);
+      expect([gate, h.props.AiChatView.off, h.props.AiChatView.unsure]).toEqual([gate, off, unsure]);
+    }
+  });
+
+  it.each([true, false])("champion advice goes away with a game or a doubt, and comes back (simple view: %s)", async (simpleView) => {
+    seedPrefs({ ...ACCEPTED, simpleView });
+    h.gamePhase.phase = "ChampSelect";
+    const { rerender } = await renderApp();
+    const names = simpleView ? ["SimpleDraftView", "EnemyScoutPanel"] : ["SelectionTab"];
+    const shown = () => names.map((n) => !!screen.queryByTestId(n));
+    expect(shown()).toEqual(names.map(() => true));
+    for (const [gate, why] of [["game", /consejos están apagados/], ["unknown", /consejos esperan/]] as const) {
+      h.aiGate = gate;
+      rerender(<App />);
+      expect([gate, ...shown()]).toEqual([gate, ...names.map(() => false)]);
+      expect(screen.getByRole("status")).toHaveTextContent(why);
+      h.aiGate = "open";
+      rerender(<App />);
+      expect(shown()).toEqual(names.map(() => true));
+    }
+  });
+
+  it("right after a game the champion advice is back while the AI chat still waits", async () => {
+    const { rerender } = await renderApp();
+    act(() => (h.props.SimpleHomeView.onOpenChat as (open: boolean) => void)(true));
+    await screen.findByTestId("AiChatView");
+    h.gamePhase.phase = "ChampSelect";
+    h.aiGate = "unknown";
+    rerender(<App />);
+    expect(screen.getByTestId("advice-off")).toBeInTheDocument();
+    h.adviceGate = "open";
+    rerender(<App />);
+    expect(screen.queryByTestId("advice-off")).toBeNull();
+    expect(h.props.AiChatView.off).toBe(true);
+  });
+
+  it("looks for a game again when the player switches account", async () => {
+    await renderApp();
+    const before = h.account;
+    act(() => void window.dispatchEvent(new CustomEvent("draftboard:account-changed")));
+    expect(h.account).toBe(before + 1);
+  });
+
+  it("leaves the demo without an extra click on champion select", async () => {
+    const { rerender } = await renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Equipo" }));
+    expect(screen.getByTestId("vestuario")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scout" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Pizarra" })).toBeVisible();
+    h.gamePhase.phase = "ChampSelect";
+    rerender(<App />);
+    expect(screen.queryByTestId("vestuario")).not.toBeInTheDocument();
+    expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Equipo" })).toBeDisabled();
+    h.gamePhase.phase = "None";
+    rerender(<App />);
+    expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
   });
 
   it("manual draft opens the full layout from home", async () => {
@@ -695,14 +985,18 @@ describe("App — simple view (default)", () => {
     expect(screen.queryByTestId("SimpleHomeView")).not.toBeInTheDocument();
   });
 
-  it("shows the three-step screen with the sidebar instead of the panels", async () => {
+  it("shows the three-step screen with the top navigation instead of the panels", async () => {
     h.gamePhase.phase = "ChampSelect";
     await renderApp();
     expect(screen.getByTestId("SimpleDraftView")).toBeInTheDocument();
     expect(screen.queryByTestId("DraftBoard")).not.toBeInTheDocument();
-    for (const name of ["Inicio", "Partida en vivo", "AI Coach", "Buscar", "Configuración"]) {
+    for (const name of ["Inicio", "Marcador en vivo", "Coach · Chat", "Buscar jugador", "Configuración", "Selección", "Build", "En partida"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    fireEvent.click(screen.getByRole("button", { name: "Build" }));
+    expect(screen.getByRole("button", { name: "Build" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Selección" }));
+    expect(await screen.findByTestId("SelectionTab")).toBeVisible();
   });
 
   // Rafael 24/11: the rival scout's voice only played behind "more details".
@@ -748,12 +1042,12 @@ describe("App — simple view (default)", () => {
     });
   });
 
-  it("the sidebar opens the same views in the simple view", async () => {
+  it("the top navigation opens the same views in the simple view", async () => {
     await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Tier List" }));
     expect(await screen.findByTestId("TierListView")).toBeInTheDocument();
     fireEvent.click(screen.getByText("close-TierListView"));
-    fireEvent.click(screen.getByRole("button", { name: "Coach post-partida" }));
+    fireEvent.click(screen.getByRole("button", { name: "Repaso" }));
     expect(await screen.findByTestId("CoachView")).toBeInTheDocument();
   });
 
@@ -781,6 +1075,29 @@ describe("App — simple view (default)", () => {
     h.gamePhase.phase = "Lobby";
     rerender(<App />);
     expect(screen.getByTestId("SimpleHomeView")).toBeInTheDocument();
+  });
+
+  it("during the draft the scoreboard is shown off, with when it becomes available", async () => {
+    h.gamePhase.phase = "ChampSelect";
+    await renderApp();
+    const scoreboard = screen.getByRole("button", { name: "Marcador en vivo" });
+    expect(scoreboard).toBeDisabled();
+    expect(scoreboard).toHaveAccessibleDescription("Disponible al cargar la partida");
+    expect(screen.getByText("Disponible al cargar la partida")).toBeVisible();
+  });
+
+  it("distinguishes the live scoreboard from the in-game advice tab", async () => {
+    h.gamePhase.phase = "InProgress";
+    await renderApp();
+    const scoreboard = screen.getByRole("button", { name: "Marcador en vivo" });
+    expect(scoreboard).toHaveAttribute("data-live", "true");
+    expect(scoreboard).toBeEnabled();
+    expect(screen.queryByText("Disponible al cargar la partida")).toBeNull();
+    fireEvent.click(scoreboard);
+    expect(await screen.findByTestId("LiveGameView")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "En partida" }));
+    expect(screen.queryByTestId("LiveGameView")).toBeNull();
+    expect(await screen.findByTestId("LiveTab")).toBeVisible();
   });
 
   it("in game the simple live screen shows; details brings the full live panel and back", async () => {

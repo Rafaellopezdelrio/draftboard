@@ -55,7 +55,8 @@ export function trackNavigation(view: string, action: "open" | "close"): void {
 }
 
 /** A fetch finished. Useful when a downstream crash happens after a slow
- * or failed network call — the breadcrumb tells us what was loading. */
+ * or failed network call — the breadcrumb tells us what was loading. Only the
+ * site and the first two steps of the path: the rest can name a player. */
 export function trackFetch(
   url: string,
   status: "ok" | "fail",
@@ -63,7 +64,7 @@ export function trackFetch(
 ): void {
   trackEvent(
     "fetch",
-    `${status.toUpperCase()} ${url.replace(/^https?:\/\//, "")}`,
+    `${status.toUpperCase()} ${url.replace(/^https?:\/\//, "").split(/[?#]/)[0].split("/").slice(0, 3).join("/")}`,
     { detail },
     status === "ok" ? "info" : "warning"
   );

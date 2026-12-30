@@ -88,7 +88,7 @@ describe("formatErrorForClipboard", () => {
     const err = new Error("kaboom");
     err.stack = "Error: kaboom\n    at foo (file.js:1:1)";
     const out = formatErrorForClipboard(err);
-    expect(out).toContain("Draftboard crash report");
+    expect(out).toContain("Five Shift crash report");
     expect(out).toContain("version:");
     expect(out).toContain("when:");
     expect(out).toContain("error:   kaboom");
@@ -98,7 +98,7 @@ describe("formatErrorForClipboard", () => {
 
   it("includes viewName in header when provided", () => {
     const out = formatErrorForClipboard(new Error("x"), { viewName: "CoachView" });
-    expect(out).toContain("Draftboard crash report — CoachView");
+    expect(out).toContain("Five Shift crash report — CoachView");
   });
 
   it("handles non-Error values defensively", () => {

@@ -55,6 +55,16 @@ describe("useNetworkStatus", () => {
     expect(result.current.lastOkAt).toBe(Date.now());
   });
 
+  it("doesn't probe until it is enabled", async () => {
+    fetchMock.mockImplementation(ok);
+    const { rerender } = renderHook(({ on }) => useNetworkStatus(on), { initialProps: { on: false } });
+    await flush(10 * 60_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    rerender({ on: true });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("starts from navigator.onLine and follows offline/online events", async () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
     fetchMock.mockImplementation(ok);

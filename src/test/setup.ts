@@ -32,19 +32,35 @@ afterEach(() => {
   cleanup();
 });
 
+// Tests run as a player who accepted the legal notice. The ones about the
+// notice itself bring the real guard back with vi.unmock.
+vi.mock("../services/termsConsent", async (orig) => ({
+  ...(await orig<typeof import("../services/termsConsent")>()),
+  requireTerms: () => {},
+  termsAcceptedInMainWindow: () => true,
+}));
+
+// Tests run with no game going on. aiInGame.test.ts and the ones about the
+// notice bring the real gate back or set their own.
+vi.mock("../services/aiGate", async (orig) => ({
+  ...(await orig<typeof import("../services/aiGate")>()),
+  requireAiGate: async () => {},
+  useAiGate: vi.fn(() => "open"),
+  useAiGatePoll: () => {},
+}));
+
 // Mock Tauri APIs so they don't try to call into native land during tests.
 vi.mock("@tauri-apps/plugin-http", () => ({
   fetch: globalThis.fetch,
 }));
 
-vi.mock("@tauri-apps/plugin-sql", () => ({
-  default: {
-    load: vi.fn().mockResolvedValue({
-      select: vi.fn().mockResolvedValue([]),
-      execute: vi.fn().mockResolvedValue({ lastInsertId: 0, rowsAffected: 0 }),
-    }),
-  },
-}));
+vi.mock("@tauri-apps/plugin-sql", () => {
+  const db = {
+    select: vi.fn().mockResolvedValue([]),
+    execute: vi.fn().mockResolvedValue({ lastInsertId: 0, rowsAffected: 0 }),
+  };
+  return { default: { get: vi.fn(() => db), load: vi.fn().mockResolvedValue(db) } };
+});
 
 // In tests we're never in Tauri context; isTauri() returns false.
 Object.defineProperty(globalThis, "__TAURI_INTERNALS__", {

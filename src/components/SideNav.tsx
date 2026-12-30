@@ -73,7 +73,7 @@ export function SideNav({ groups, footer, active, connected, connectedLabel, wai
     setOpenKeys((ks) => (ks.includes(key) ? ks.filter((k) => k !== key) : [...ks, key]));
   return (
     <nav
-      aria-label="Draftboard"
+      aria-label="Five Shift"
       className="fixed inset-y-0 left-0 z-30 flex flex-col px-3 py-4"
       style={{ width: "var(--nav-w)", background: "var(--ink-0)", boxShadow: "inset -1px 0 0 var(--line)" }}
     >

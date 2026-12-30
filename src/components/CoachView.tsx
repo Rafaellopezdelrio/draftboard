@@ -1,5 +1,7 @@
 import { aiReady } from "../services/aiProvider";
-import { useEffect, useMemo, useState } from "react";
+import { useAiGate } from "../services/aiGate";
+import { AiOffNotice } from "./ui/AiOffNotice";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiCoachDialog } from "./coach/AiCoachDialog";
 import { nota } from "./ui/ScoreRing";
@@ -10,16 +12,19 @@ import { deriveTopInsight } from "../engine/topInsight";
 import { getRiotProxyUrl, type MatchFull, type MatchTimeline } from "../services/riotApi";
 import { ranksOf } from "../services/playerRanks";
 import { MATCHES_SYNCED_EVENT } from "../services/personalDataSync";
-import { recentMatches, type MatchRow } from "../services/matchRepo";
+import { gameIdOf, recentMatches, type MatchRow } from "../services/matchRepo";
+import { voiceCoach } from "../services/voiceCoach";
 import { loadMatchInsights } from "../services/matchInsights";
 import { loadSettings } from "../services/settingsRepo";
 import type { ChampionDb } from "../types/champion";
 import { GpiRadar } from "./GpiRadar";
+import { QUEUE_FILTERS, byQueue, type QueueFilter } from "./SimpleHomeView";
 import { usePrefsStore } from "../state/prefsStore";
 import { aiCoachAnalysis } from "../services/aiCoach";
 import { queueLabel } from "../data/queueNames";
 import { isRiftQueue } from "../engine/rankBenchmarks";
-import { lcuRank } from "../services/lcuPersonalData";
+import { fromMyClient } from "../services/clientAccount";
+import { lcuFlexRank, lcuRank } from "../services/lcuPersonalData";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { useRef } from "react";
@@ -38,17 +43,28 @@ const UNRANKED = new Set(["", "NONE", "UNRANKED"]);
 
 const COACH_TITLE_ID = "coach-view-title";
 
+// AI answers already given, while the app is open: going back to a game must
+// not spend the shared Groq quota again. "Retry" in the window still asks.
+const aiAnswers = new Map<string, string>();
+const aiKeyOf = (puuid: string, matchId: string, lang: string) => `${puuid}|${gameIdOf(matchId)}|${lang}`;
+export const __testOnly_resetAiAnswers = () => aiAnswers.clear();
+
 interface Props {
   db: ChampionDb;
+  reviewGameId?: number | null;
+  initialMatch?: MatchRow;
   onClose: () => void;
 }
 
-export function CoachView({ db, onClose }: Props) {
+export function CoachView({ db, onClose, reviewGameId, initialMatch }: Props) {
   const { t } = useTranslation();
   const [aiOpen, setAiOpen] = useState(false);
   // Esc closes the AI window first, not the whole coach.
   useEscape(onClose, !aiOpen);
   const [matchId, setMatchId] = useState<string | null>(null);
+  // Only narrows the strip of games; the review on screen stays.
+  const [queue, setQueue] = useState<QueueFilter>("all");
+  const announced = useRef(false);
   const [matchFull, setMatchFull] = useState<MatchFull | null>(null);
   const [matchTimeline, setMatchTimeline] = useState<MatchTimeline | null>(null);
   const [insights, setInsights] = useState<Insight[]>([]);
@@ -62,6 +78,7 @@ export function CoachView({ db, onClose }: Props) {
   const [ranks, setRanks] = useState<Map<string, HeroRank>>(() => new Map());
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const matchVersion = useRef(0);
   const [matchOptions, setMatchOptions] = useState<
     Array<{
@@ -93,14 +110,21 @@ export function CoachView({ db, onClose }: Props) {
   const aiLang = usePrefsStore((s) => s.prefs.aiCoachLanguage);
   const [aiResponse, setAiResponse] = useState<string>("");
   const [aiLoading, setAiLoading] = useState(false);
+  const gate = useAiGate();
   const [aiErr, setAiErr] = useState<string | null>(null);
 
   useEffect(() => {
     let request = 0;
     async function refresh() {
       const current = ++request;
-      const rows = await recentMatches(20);
+      const recent = await recentMatches(20).catch(() => null);
       if (current !== request) return;
+      setHistoryFailed(!recent);
+      if (!recent && !initialMatch) return;
+      // The home game may be older than the picker, or now have its Riot id.
+      const homeRow = initialMatch && recent?.find((r) => r.matchId === initialMatch.matchId ||
+        (initialMatch.matchId.startsWith("LCU_") && gameIdOf(r.matchId) === gameIdOf(initialMatch.matchId)));
+      const rows = initialMatch && !homeRow ? [...(recent ?? []), initialMatch] : recent ?? [];
       setRows(rows);
       setMatchOptions(
         rows.map((r) => {
@@ -116,7 +140,18 @@ export function CoachView({ db, onClose }: Props) {
           };
         })
       );
-      const first = rows.find((r) => !isRemake(r)) ?? rows[0];
+      if (reviewGameId !== undefined) {
+        const target = rows.find((r) => gameIdOf(r.matchId) === String(reviewGameId));
+        // A manual selection wins even when the sync was already in flight.
+        // Exception: the client copy of the reviewed game was replaced by
+        // Riot's ("LCU_<id>" -> "<PLATFORM>_<id>"), so follow it.
+        setMatchId((id) =>
+          !id ? target?.matchId ?? null
+          : target && !rows.some((r) => r.matchId === id) && gameIdOf(id) === String(reviewGameId) ? target.matchId
+          : id);
+        return;
+      }
+      const first = homeRow ?? initialMatch ?? rows.find((r) => !isRemake(r)) ?? rows[0];
       setMatchId((id) => rows.some((r) => r.matchId === id) ? id : first?.matchId ?? null);
     }
     void refresh();
@@ -125,7 +160,7 @@ export function CoachView({ db, onClose }: Props) {
       request++;
       window.removeEventListener(MATCHES_SYNCED_EVENT, refresh);
     };
-  }, [db]);
+  }, [db, reviewGameId, initialMatch]);
 
   useEffect(() => {
     const version = ++matchVersion.current;
@@ -139,14 +174,20 @@ export function CoachView({ db, onClose }: Props) {
     if (!matchId) return;
     (async () => {
       try {
-        const [{ full, timeline, insights, puuid }, rank] = await Promise.all([
-          loadMatchInsights(matchId, db),
-          lcuRank().catch(() => null),
-        ]);
+        const { full, timeline, insights, puuid } = await loadMatchInsights(matchId, db);
+        // Only the rank of the account whose game this is.
+        const rank = await loadSettings()
+          .then((c) => (c?.puuid === puuid ? fromMyClient(c, full.queueId === 440 ? lcuFlexRank : lcuRank) : null))
+          .catch(() => null);
         if (matchVersion.current !== version) return;
+        if (gameIdOf(full.matchId) !== gameIdOf(matchId) || !full.participants.some((p) => p.puuid === puuid)) {
+          setErr(t("coach.incomplete"));
+          return;
+        }
         setMatchFull(full);
         setMatchTimeline(timeline);
         setMyPuuid(puuid);
+        setAiResponse(aiAnswers.get(aiKeyOf(puuid, matchId, aiLang)) ?? "");
         setInsights(insights);
         trackFeature("postgame-coach");
         setGpi(computeGpi(full, puuid, rank?.tier ?? null, timeline));
@@ -163,7 +204,14 @@ export function CoachView({ db, onClose }: Props) {
       }
     })();
     return () => { matchVersion.current = version + 1; };
-  }, [matchId, db]);
+  }, [matchId, db, t]);
+
+  useEffect(() => {
+    if (announced.current || !reviewGameId || !matchFull || loading || err || gate !== "open") return;
+    if (gameIdOf(matchFull.matchId) !== String(reviewGameId)) return;
+    announced.current = true;
+    voiceCoach.speak(t("voice.postGameReady"));
+  }, [reviewGameId, matchFull, loading, err, gate, t]);
 
   // Players who were on my team in two or more of these games, read only
   // from the games already kept on this PC (no extra calls to Riot).
@@ -204,13 +252,24 @@ export function CoachView({ db, onClose }: Props) {
     };
   }, [tab, matchFull, myPuuid]);
 
-  // LP won or lost in this game, from the LP points the app has recorded.
-  const lpDelta = useMemo(() => {
-    if (!matchFull || !myPuuid || !matchId) return null;
-    const queue = matchFull.queueId === 420 ? "solo" : matchFull.queueId === 440 ? "flex" : null;
-    if (!queue) return null;
-    const games = rows.filter((r) => r.queueId === matchFull.queueId);
-    return lpChanges(loadLpHistory(myPuuid, queue), games).get(matchId) ?? null;
+  // The 20-game picker can hide another ranked game between the same two reads.
+  const [lpResult, setLpResult] = useState<{ id: string; delta: number | null } | null>(null);
+  const lpDelta = lpResult && lpResult.id === matchId ? lpResult.delta : undefined;
+  useEffect(() => {
+    setLpResult(null);
+    if (!matchFull || !myPuuid || !matchId) return;
+    const queueId = matchFull.queueId;
+    if ((queueId !== 420 && queueId !== 440) || isRemake(matchFull)) return;
+    const points = loadLpHistory(myPuuid, queueId === 420 ? "solo" : "flex");
+    const none = () => setLpResult({ id: matchId, delta: null });
+    if (!points.length) return none();
+    let stale = false;
+    void recentMatches(null, { queueId, since: points[0].t }).then(history => {
+      if (stale) return;
+      const games = history.filter(r => r.queueId === queueId);
+      setLpResult({ id: matchId, delta: lpChanges(points, games).get(matchId) ?? null });
+    }).catch(() => { if (!stale) none(); });
+    return () => { stale = true; };
   }, [rows, matchId, matchFull, myPuuid]);
 
   async function runAi() {
@@ -236,7 +295,7 @@ export function CoachView({ db, onClose }: Props) {
       for (const c of Object.values(db.champions)) {
         championNamesById.set(Number(c.key), c.name);
       }
-      const rank = await lcuRank();
+      const rank = await fromMyClient(cfg, matchFull.queueId === 440 ? lcuFlexRank : lcuRank);
       if (matchVersion.current !== version) return;
       const text = await aiCoachAnalysis({
         provider: aiProvider,
@@ -254,6 +313,7 @@ export function CoachView({ db, onClose }: Props) {
           : null,
         language: aiLang,
       });
+      aiAnswers.set(aiKeyOf(cfg.puuid, matchFull.matchId, aiLang), text);
       if (matchVersion.current === version) setAiResponse(text);
     } catch (e) {
       if (matchVersion.current === version) setAiErr(String(e));
@@ -262,7 +322,7 @@ export function CoachView({ db, onClose }: Props) {
     }
   }
 
-  const me = matchFull?.participants.find((p) => p.puuid && true);
+  const selectedRow = rows.find((row) => row.matchId === matchId);
   const mine = matchFull?.participants.find((p) => p.puuid === myPuuid) ?? null;
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, !aiOpen);
@@ -281,9 +341,20 @@ export function CoachView({ db, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={COACH_TITLE_ID} className="text-[20px] font-semibold text-white">Coach</h2>
+        {!!matchOptions?.length && (
+          <div className="iv-seg self-start shrink-0" role="group" aria-label={t("simpleHome.queueFilter")}>
+            {QUEUE_FILTERS.map((q) => (
+              <button key={q} type="button" aria-pressed={queue === q} className="iv-seg-key" onClick={() => setQueue(q)}>
+                {t(`simpleHome.queues.${q}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!!matchOptions?.length && !byQueue(matchOptions, queue).length && (
+          <p role="status" className="text-xs text-white/70">{t("simpleHome.noQueueGames")}</p>
+        )}
         <div className="flex gap-1.5 overflow-x-auto pb-1 shrink-0">
-          {matchOptions?.length === 0 && <p role="status" className="text-sm text-white/70">{t("coach.noMatches")}</p>}
-          {matchOptions?.map((m) => {
+          {matchOptions && byQueue(matchOptions, queue).map((m) => {
             const selected = m.id === matchId;
             const result = resultOf(m);
             return (
@@ -300,7 +371,7 @@ export function CoachView({ db, onClose }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-white">{m.champion}</p>
                   <p className={`truncate ${RESULT_TEXT[result]}`}>
-                    {result === "remake" ? t("coach.remakeShort") : m.win ? "W" : "L"} · {queueLabel(m.queueId)}
+                    {result === "remake" ? t("coach.remakeShort") : t(m.win ? "simpleHome.winShort" : "simpleHome.lossShort")} · {queueLabel(m.queueId)}
                   </p>
                 </div>
               </button>
@@ -308,6 +379,16 @@ export function CoachView({ db, onClose }: Props) {
           })}
         </div>
 
+        {!matchId && (
+          <div className="py-4 text-sm text-white/80">
+            {historyFailed ? <p role="alert">{t("coach.historyFailed")}</p> : (
+              <>
+                <p role="status">{t(reviewGameId !== undefined || !matchOptions ? "coach.waiting" : "coach.noMatches")}</p>
+                {reviewGameId !== undefined && <p>{t(reviewGameId ? "coach.pendingMatch" : "coach.unknownMatch")}</p>}
+              </>
+            )}
+          </div>
+        )}
         {loading && (
           // Layout-stable skeleton mirroring real coach result shape:
           // 2 KPI rows + 3-line summary + bullet list. Less jumpy than
@@ -327,9 +408,21 @@ export function CoachView({ db, onClose }: Props) {
             </div>
           </div>
         )}
-        {err && <p className="text-bad">{err}</p>}
+        {err && (
+          <div role="alert" className="py-4 text-sm text-white/80">
+            {selectedRow && (
+              <p>
+                {db.champions[String(selectedRow.championId)]?.name ?? `#${selectedRow.championId}`} · {queueLabel(selectedRow.queueId)}
+                {" · "}{t(selectedRow.win ? "coach.resultWin" : "coach.resultLoss")}
+                {" · "}{selectedRow.kills}/{selectedRow.deaths}/{selectedRow.assists}
+              </p>
+            )}
+            <p>{t("coach.analysisFailed")}</p>
+            <p className="text-bad">{err}</p>
+          </div>
+        )}
 
-        {!loading && !err && matchFull && me && (
+        {!loading && !err && matchFull && mine && (
           <div className="overflow-y-auto space-y-3 min-h-0">
             <MatchHero
               match={matchFull}
@@ -440,13 +533,14 @@ export function CoachView({ db, onClose }: Props) {
                 <div className="flex items-center justify-between">
                   <h3 className="text-[14px] font-semibold text-white">AI Coach</h3>
                   <button
-                    onClick={runAi}
-                    disabled={aiLoading || !aiUsable}
+                    onClick={() => (aiResponse ? setAiOpen(true) : void runAi())}
+                    disabled={aiLoading || !aiUsable || (gate !== "open" && !aiResponse)}
                     className="iv-primary text-xs font-semibold px-3 py-1.5 disabled:opacity-50"
                   >
                     {aiLoading ? t("coach.aiAnalyzing") : t("coach.aiAnalyze")}
                   </button>
                 </div>
+                <AiOffNotice />
                 {!aiUsable && (
                   <p className="text-xs text-meh">
                     {t("coach.apiKeyHint", { provider: aiProvider })}

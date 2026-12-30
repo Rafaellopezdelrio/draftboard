@@ -65,7 +65,7 @@ describe("prefsStore corruption recovery", () => {
     await expect(usePrefsStore.getState().load()).resolves.toBeUndefined();
     expect(usePrefsStore.getState().loaded).toBe(true);
     // Corrupt blob wiped so the next write starts clean.
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({ autoApplyRunes: false, autoApplySpells: false });
   });
 
   it("load() returns parsed prefs when blob is valid", async () => {
@@ -93,6 +93,24 @@ describe("prefsStore corruption recovery", () => {
     expect(localStorage.getItem(KEY)).toBeNull();
     await expect(usePrefsStore.getState().load()).resolves.toBeUndefined();
     expect(usePrefsStore.getState().loaded).toBe(true);
+  });
+});
+
+describe("runes and spells on their own", () => {
+  const boot = async () => { await usePrefsStore.getState().load(); const { autoApplyRunes, autoApplySpells } = usePrefsStore.getState().prefs; return [autoApplyRunes, autoApplySpells]; };
+
+  it("a new install starts with both off, and stays so after saving other settings", async () => {
+    expect(await boot()).toEqual([false, false]);
+    await usePrefsStore.getState().set("compactMode", true);
+    expect(await boot()).toEqual([false, false]);
+  });
+
+  it("who already had the app keeps them on, or as they left them", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ compactMode: true, autoApplySpells: false }));
+    expect(await boot()).toEqual([true, false]);
+    expect(await boot()).toEqual([true, false]);
+    await usePrefsStore.getState().set("autoApplyRunes", false);
+    expect(await boot()).toEqual([false, false]);
   });
 });
 

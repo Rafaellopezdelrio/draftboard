@@ -23,7 +23,9 @@ function ok(body: unknown) {
   return { ok: true, json: async () => body } as unknown as Response;
 }
 
-const BUILD = { championId: 62, role: "JUNGLE", games: 40 };
+const BUILD = {
+  championId: 62, role: "JUNGLE", games: 40, regions: [], spells: null, skillOrder: "", skillMax: "", starter: null, items: [], boots: null, runePage: null,
+};
 
 describe("fetchLolvvvBuild", () => {
   beforeEach(() => {

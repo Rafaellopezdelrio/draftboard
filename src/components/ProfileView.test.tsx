@@ -2,14 +2,16 @@
 // games by day, champions table and friends from match-v5.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { ProfileView, filterGames } from "./ProfileView";
 import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { getLeagueEntriesByPuuid, getMatchFull, getRecentMatchIds, getSummonerByPuuid, getTopMasteries, type MatchFull } from "../services/riotApi";
 import { loadGameMates } from "../services/friends";
+import { loadSettings } from "../services/settingsRepo";
 import { recordLp } from "../services/lpHistory";
 import { lcuPreviousSeason } from "../services/lcuPersonalData";
+import { getCurrentSummoner } from "../services/lcuService";
 import { __testOnly_resetMatchCache } from "../services/matchCache";
 
 // The test DOM has no localStorage here: a plain in-memory one.
@@ -93,6 +95,7 @@ describe("ProfileView", () => {
     __testOnly_resetMatchCache();
     vi.mocked(getMatchFull).mockReset().mockRejectedValue(new Error("offline"));
     vi.mocked(lcuPreviousSeason).mockReset().mockResolvedValue({ solo: null, flex: null });
+    vi.mocked(getCurrentSummoner).mockReset().mockResolvedValue(null);
     vi.mocked(recentMatches).mockResolvedValue([]);
     vi.mocked(getLeagueEntriesByPuuid).mockResolvedValue([]);
     vi.mocked(loadGameMates).mockResolvedValue([]);
@@ -125,6 +128,53 @@ describe("ProfileView", () => {
     expect(await within(hero).findByText(/Oro II/)).toBeInTheDocument();
   });
 
+  it("a failed read: says so, and dates the remembered rank and masteries", async () => {
+    vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("offline"));
+    render(<ProfileView {...props} rankSavedAt={Date.now() - 5 * 3_600_000} />);
+    expect(await screen.findByTestId("profile-incomplete")).toHaveTextContent("No se han podido leer todos los datos");
+    expect(screen.getByTestId("profile-hero")).toHaveTextContent("Oro II");
+    expect(screen.getByTestId("profile-rank-saved")).toHaveTextContent("Guardado hace 5 h");
+  });
+
+  it("own rank that couldn't be read: says so instead of asking to open the client", async () => {
+    vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("offline"));
+    render(<ProfileView {...props} rank={null} rankMissing="unread" />);
+    expect(await screen.findByTestId("profile-incomplete")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-hero")).toHaveTextContent("No se ha podido leer el rango ahora mismo.");
+    expect(screen.getByTestId("profile-hero")).not.toHaveTextContent("Abre el cliente");
+  });
+
+  it("everything read: no notice and no date", async () => {
+    render(<ProfileView {...props} />);
+    await screen.findByText(/Riot no guarda tu LP de antes/);
+    expect(screen.queryByTestId("profile-incomplete")).toBeNull();
+    expect(screen.queryByTestId("profile-rank-saved")).toBeNull();
+  });
+
+  it("changing account with the server down never keeps the other account's rank", async () => {
+    vi.mocked(getLeagueEntriesByPuuid).mockResolvedValueOnce([
+      { queueType: "RANKED_SOLO_5x5", tier: "DIAMOND", rank: "IV", leaguePoints: 12, wins: 30, losses: 20 },
+    ] as never);
+    const view = render(<ProfileView {...props} rank={null} />);
+    expect(await within(await screen.findByTestId("profile-hero")).findByText(/Diamante IV/)).toBeInTheDocument();
+    vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("offline"));
+    vi.mocked(loadSettings).mockResolvedValue({ apiKey: "", region: "euw1", riotIdName: "Smurf", riotIdTag: "EUW", puuid: "smurf" });
+    act(() => void window.dispatchEvent(new Event("draftboard:account-changed")));
+    await waitFor(() => expect(screen.getByTestId("profile-hero")).toHaveTextContent("Smurf#EUW"));
+    expect(screen.getByTestId("profile-hero")).not.toHaveTextContent("Diamante");
+    view.unmount();
+    vi.mocked(loadSettings).mockResolvedValue({ apiKey: "", region: "euw1", riotIdName: "Rafa", riotIdTag: "EUW", puuid: "me" });
+  });
+
+  it("another player with the server down: unknown, not unranked nor without games", async () => {
+    for (const f of [getLeagueEntriesByPuuid, getTopMasteries, getRecentMatchIds, getSummonerByPuuid]) vi.mocked(f as () => Promise<unknown>).mockRejectedValueOnce(new Error("offline"));
+    render(<ProfileView db={db} player={{ puuid: "other", name: "Otro", tag: "KR1" }} onClose={() => {}} />);
+    expect(await screen.findByTestId("profile-incomplete")).toBeInTheDocument();
+    expect(screen.getByTestId("profile-hero")).toHaveTextContent("No se ha podido leer el rango ahora mismo.");
+    expect(screen.getByTestId("profile-hero")).not.toHaveTextContent("Sin clasificar");
+    expect(screen.getByText("No se han podido leer sus partidas ahora mismo.")).toBeInTheDocument();
+  });
+
   it("explains the empty LP chart, then draws it once there are points", async () => {
     const { unmount } = render(<ProfileView {...props} />);
     expect(await screen.findByText(/Riot no guarda tu LP de antes/)).toBeInTheDocument();
@@ -137,6 +187,26 @@ describe("ProfileView", () => {
     expect(await within(lp).findByText("+25")).toBeVisible();
     expect(lp).toHaveTextContent("1 cambio");
     expect(lp.querySelector("svg path")).not.toBeNull();
+  });
+
+  it("the LP chart stops at the last read whose season is proved, and doesn't call it a new season", async () => {
+    const day = (d: number) => new Date(2026, 9, d).getTime(), rank = { tier: "GOLD", division: "II" };
+    recordLp("me", "solo", { ...rank, lp: 20, wins: 2, losses: 2, seasonId: 11 }, day(1));
+    recordLp("me", "solo", { ...rank, lp: 77, wins: 5, losses: 2 }, day(5));
+    const first = render(<ProfileView {...props} />);
+    expect(await screen.findByText(/Riot no guarda tu LP de antes/)).toBeInTheDocument();
+    expect(screen.getByTestId("lp-history")).not.toHaveTextContent("temporada nueva");
+    first.unmount();
+    localStorage.clear();
+    recordLp("me", "solo", { ...rank, lp: 20, wins: 2, losses: 2, seasonId: 11 }, day(1));
+    recordLp("me", "solo", { ...rank, lp: 45, wins: 3, losses: 2, seasonId: 11 }, day(2));
+    recordLp("me", "solo", { ...rank, lp: 77, wins: 5, losses: 2 }, day(5));
+    render(<ProfileView {...props} />);
+    const lp = await screen.findByTestId("lp-history");
+    expect(await within(lp).findByText("+25")).toBeVisible();
+    expect(lp).toHaveTextContent("1 cambio");
+    // Two points, 20 and 45, drawn from the lower left to the upper right.
+    expect(lp.querySelectorAll("svg path")[1].getAttribute("d")).toMatch(/^M0\.0,(?!6\.0)\S+ L268\.0,\S+$/);
   });
 
   it("groups games by day with the day's record and the lane opponent", async () => {
@@ -206,6 +276,77 @@ describe("ProfileView", () => {
     expect(getMatchFull).toHaveBeenCalledTimes(1);
   });
 
+  it("E4 keeps an older hidden Flex loss in the LP calculation beyond the 300-game profile", async () => {
+    const now = Date.now();
+    const first = now - 7 * 86400000;
+    recordLp("me", "flex", { tier: "SILVER", division: "I", lp: 15 }, first);
+    recordLp("me", "flex", { tier: "SILVER", division: "II", lp: 83 }, now);
+    const loss = match({ queueId: 440, win: false, gameEndTimestampMs: now - 60000 });
+    const older = match({ queueId: 440, win: false, gameEndTimestampMs: first + 60000 });
+    const filler = Array.from({ length: 299 }, (_, i) =>
+      match({ queueId: 450, gameEndTimestampMs: now - (i + 2) * 60000 }));
+    vi.mocked(recentMatches).mockResolvedValueOnce([loss, ...filler]).mockResolvedValue([loss, older]);
+    render(<ProfileView {...props} />);
+    const rows = await screen.findAllByTestId("profile-game");
+    expect(rows[0]).not.toHaveTextContent("−32 LP");
+    expect(recentMatches).toHaveBeenCalledWith(null, { queueId: 440, since: first });
+  });
+
+  it("S11 preserves a cumulative Flex loss across visits without charging it to one game", async () => {
+    const now = Date.now();
+    const day = 86_400_000;
+    recordLp("me", "flex", { tier: "GOLD", division: "IV", lp: 50 }, now - 30 * day);
+    recordLp("me", "flex", { tier: "SILVER", division: "IV", lp: 0 }, now - day);
+    vi.mocked(recentMatches).mockResolvedValue([match({ queueId: 440, win: false, gameEndTimestampMs: now - 2 * day })]);
+    render(<ProfileView {...props} />);
+    const row = await screen.findByTestId("profile-game");
+    expect(row).not.toHaveTextContent("−450 LP");
+    const chart = screen.getByTestId("lp-history");
+    fireEvent.click(within(chart).getByRole("button", { name: /Flex/ }));
+    expect(chart).toHaveTextContent("−450 LP");
+    expect(chart.querySelector("svg path")).not.toBeNull();
+  });
+
+  it("S10 shows zero for the confirmed floor loss, +38 for the win and +38 overall", async () => {
+    const end = Date.now() - 3_600_000;
+    const floor = { tier: "IRON", division: "IV", lp: 0, seasonId: 8 };
+    recordLp("me", "solo", floor, end - 5000);
+    recordLp("me", "solo", floor, end + 1000);
+    recordLp("me", "solo", { ...floor, lp: 38 }, end + 3_000_000);
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ gameEndTimestampMs: end + 2_900_000 }),
+      match({ gameEndTimestampMs: end, win: false }),
+    ]);
+    render(<ProfileView {...props} />);
+    const rows = await screen.findAllByTestId("profile-game");
+    expect(screen.getByTestId("lp-history")).toHaveTextContent("+38 LP");
+    expect(within(rows[0]).getByText("+38 LP")).toBeVisible();
+    expect(within(rows[1]).getByText("0 LP")).toBeVisible();
+  });
+
+  it("starts LP progress at placement and keeps Flex separate", async () => {
+    const end = Date.now() - 3_600_000;
+    recordLp("me", "flex", { tier: "SILVER", division: "I", lp: 15 }, end - 5000);
+    recordLp("me", "flex", { tier: "SILVER", division: "I", lp: 35 }, end - 4000);
+    recordLp("me", "solo", { tier: "GOLD", division: "II", lp: 40 }, end - 3000);
+    recordLp("me", "solo", { tier: "IRON", division: "IV", lp: 0 }, end + 1000);
+    recordLp("me", "solo", { tier: "IRON", division: "IV", lp: 38 }, end + 3_000_000);
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ gameEndTimestampMs: end + 2_900_000 }),
+      match({ gameEndTimestampMs: end, win: false }),
+    ]);
+    render(<ProfileView {...props} />);
+    const rows = await screen.findAllByTestId("profile-game");
+    const chart = screen.getByTestId("lp-history");
+    expect.soft(chart).toHaveTextContent("+38");
+    expect.soft(chart).toHaveTextContent("1 cambio");
+    expect.soft(chart).not.toHaveTextContent("Oro II");
+    expect(rows[0]).toHaveTextContent("+38 LP");
+    expect.soft(rows[1]).not.toHaveTextContent(/[−+]\d+ LP/);
+    fireEvent.click(within(chart).getByRole("button", { name: /Flex/ }));
+    expect(chart).toHaveTextContent("+20");
+  });
+
   it("shows the LP won in a ranked game, from the points kept around it", async () => {
     const end = Date.now() - 20 * 60_000;
     vi.mocked(recentMatches).mockResolvedValue([match({ gameEndTimestampMs: end })]);
@@ -215,6 +356,28 @@ describe("ProfileView", () => {
     // once on the game, once on its day header
     expect(await screen.findAllByText("+21 LP")).toHaveLength(2);
     expect(within(screen.getByTestId("profile-game")).getByText("+21 LP")).toBeInTheDocument();
+  });
+
+  it("keeps the day's Solo/Duo and Flex LP apart, and says why when one is not known", async () => {
+    const end = new Date().setHours(0, 0, 0, 0) - 6 * 3_600_000; // yesterday, 18:00
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ matchId: "s2", gameEndTimestampMs: end }),
+      match({ matchId: "f1", queueId: 440, gameEndTimestampMs: end - 3_600_000 }),
+      match({ matchId: "aram", queueId: 450, gameEndTimestampMs: end - 2 * 3_600_000 }),
+      match({ matchId: "s1", win: false, gameEndTimestampMs: end - 3 * 3_600_000 }),
+    ]);
+    const gold = { tier: "GOLD", division: "II" };
+    recordLp("me", "solo", { ...gold, lp: 40 }, end - 5 * 3_600_000);
+    recordLp("me", "solo", { ...gold, lp: 43 }, end + 60_000);
+    const { unmount } = render(<ProfileView {...props} />);
+    expect(await screen.findByTestId("day-lp-solo")).toHaveTextContent("Solo/Dúo +3 LP");
+    expect(within(screen.getByTestId("day-lp-flex")).getByTestId("lp-none")).toBeInTheDocument();
+    // The +3 is the day's, not of either game.
+    const rows = screen.getAllByTestId("profile-game");
+    expect(within(rows[0]).getByTestId("lp-none")).toHaveAccessibleName(/Riot no lo da por partida/);
+    expect(within(rows[2]).queryByTestId("lp-none")).toBeNull(); // ARAM has no LP to miss
+    expect(rows[2]).not.toHaveTextContent("LP");
+    unmount();
   });
 
   it("lists the accounts used on this PC and switches between them", async () => {
@@ -228,7 +391,20 @@ describe("ProfileView", () => {
     expect(within(pick).getByText("Rafa#EUW")).toBeInTheDocument();
   });
 
+  it("another account in the client: neither its name, its level nor its last season", async () => {
+    vi.mocked(getCurrentSummoner).mockResolvedValue({ puuid: "x", gameName: "Otra", tagLine: "EUW", summonerLevel: 777 });
+    vi.mocked(getSummonerByPuuid).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(lcuPreviousSeason).mockResolvedValue({ solo: { tier: "SILVER", division: "III", peakTier: "GOLD", peakDivision: "IV" }, flex: null });
+    render(<ProfileView {...props} />);
+    const hero = await screen.findByTestId("profile-hero");
+    await waitFor(() => expect(hero).toHaveTextContent("Rafa#EUW"));
+    expect(hero).not.toHaveTextContent(/Otra|777/);
+    expect(screen.queryByTestId("lp-last-season")).toBeNull();
+    expect([...store.values()].join()).not.toContain("Otra");
+  });
+
   it("last season's rank from the client, with its peak", async () => {
+    vi.mocked(getCurrentSummoner).mockResolvedValue({ puuid: "x", gameName: "Rafa", tagLine: "EUW" });
     vi.mocked(lcuPreviousSeason).mockResolvedValue({
       solo: { tier: "SILVER", division: "III", peakTier: "GOLD", peakDivision: "IV" },
       flex: null,

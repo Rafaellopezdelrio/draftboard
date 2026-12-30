@@ -3,6 +3,7 @@
 // post-game). The newest MAX games stay; older ones are dropped.
 
 import { getMatchFull, type MatchFull, type RiotConfig } from "./riotApi";
+import { isKeptMatch } from "./riotAnswers";
 
 const MAX = 80;
 const INDEX = "draftboard:match-index";
@@ -57,7 +58,7 @@ export function cachedMatch(cfg: Pick<RiotConfig, "region">, matchId: string): M
     const raw = localStorage.getItem(key(id));
     if (!raw) return null;
     const m = JSON.parse(raw) as MatchFull;
-    if (!m || !Array.isArray(m.participants)) return null;
+    if (!isKeptMatch(m)) return null; // damaged: asked to Riot again
     memo.set(id, m);
     return m;
   } catch {

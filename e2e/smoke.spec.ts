@@ -15,7 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 // Browser runs have no SQLite preferences, so each navigation starts fresh.
 async function acceptTerms(page: Page) {
   const accept = page.getByRole("button", { name: /^(Acepto y empezar|Accept & start)$/ });
-  const ready = page.getByRole("navigation", { name: "Draftboard" });
+  const ready = page.getByRole("navigation", { name: "Five Shift" });
   await expect(accept.or(ready).first()).toBeVisible({ timeout: 30_000 });
   if (await ready.isVisible()) return;
   await page.getByRole("checkbox", { name: /He leído y acepto|I have read and accept/ }).check();
@@ -52,7 +52,7 @@ test("cold start waits for consent while patch data is delayed", async ({ page }
     const share = page.getByRole("checkbox", { name: /Opcional: enviar|Optional: send/i });
     await expect(share).toBeVisible();
     await expect(share).not.toBeChecked();
-    await expect(page.getByRole("navigation", { name: "Draftboard" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Five Shift" })).toHaveCount(0);
     await acceptTerms(page);
   } finally {
     release();
@@ -100,7 +100,7 @@ test.describe("Draftboard smoke", () => {
 
   test("offline home opens a manual draft and returns to home", async ({ page }) => {
     const home = page.getByTestId("simple-home");
-    const nav = page.getByRole("navigation", { name: "Draftboard" }).getByRole("button", { name: /^(Inicio|Home)$/ });
+    const nav = page.getByRole("navigation", { name: "Five Shift" }).getByRole("button", { name: /^(Inicio|Home)$/ });
     await expect(home).toBeVisible();
     await expect(nav).toHaveAttribute("aria-current", "page");
     await home.getByRole("button", { name: /Draft manual|Manual draft/i }).click();
@@ -134,7 +134,7 @@ test.describe("Draftboard smoke", () => {
   test("Tier List opens from the sidebar and closes with Escape", async ({ page }) => {
     await page.getByText(/(?:Patch|Parche)\s+\d+\.\d+/i).waitFor({ timeout: 30_000 });
 
-    const nav = page.getByRole("navigation", { name: "Draftboard" });
+    const nav = page.getByRole("navigation", { name: "Five Shift" });
     await nav.getByRole("button", { name: "Tier List" }).click();
     const dialog = page.getByRole("dialog", { name: /^Tier List/i });
     await expect(dialog).toBeVisible();

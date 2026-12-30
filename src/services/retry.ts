@@ -161,9 +161,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+export class TimeoutError extends Error {}
+
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`Timeout after ${ms}ms`)), ms);
+    const t = setTimeout(() => reject(new TimeoutError(`Timeout after ${ms}ms`)), ms);
     p.then(
       (v) => {
         clearTimeout(t);

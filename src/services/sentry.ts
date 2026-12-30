@@ -7,6 +7,7 @@
 import * as Sentry from "@sentry/react";
 import type { Event } from "@sentry/react";
 import { sendReport } from "./reports";
+import { redactSecrets } from "./redact";
 
 /** The SDK needs a DSN to start. It is never contacted: the transport below
  * replaces the network call. */
@@ -14,6 +15,19 @@ const LOCAL_DSN = "https://draftboard@localhost/0";
 /** Per session: the same error is sent once, at most this many in total. */
 const MAX_ERROR_REPORTS = 10;
 const sentFingerprints = new Set<string>();
+
+/** Trails we write ourselves without players or champions in them. The rest
+ * (clicked buttons, toasts, console) quote what was on screen: never sent. */
+const SAFE_CRUMBS = new Set(["navigation", "fetch", "config", "draft.pick"]);
+
+/** The app promises reports without names or chat: a URL keeps only its site,
+ * a Windows path loses the user, and what an AI answered is left out. */
+function withoutNames(s: string): string {
+  return s
+    .replace(/(https?:\/\/[^/\s"'?#]+)[^\s"']*/g, "$1")
+    .replace(/([\\/]Users[\\/])[^\\/]+/gi, "$1***")
+    .replace(/((?:Groq|Anthropic|Gemini|AI Coach) \(?\d{3}\)?):[^]*/, "$1");
+}
 
 /** Short, scrubbed summary of an error event for our /report route. */
 function summarizeEvent(event: Event): { message: string; details: string } | null {
@@ -25,10 +39,11 @@ function summarizeEvent(event: Event): { message: string; details: string } | nu
     .reverse()
     .map((f) => `${(f.filename ?? "?").split(/[\\/]/).pop()}:${f.lineno ?? "?"} ${f.function ?? ""}`.trim());
   const crumbs = (event.breadcrumbs ?? [])
+    .filter((c) => c.message && SAFE_CRUMBS.has(c.category ?? ""))
     .slice(-15)
     .map((c) => `${c.category ?? ""} ${c.message ?? ""}`.trim());
   const details = JSON.stringify({ tags: event.tags ?? {}, frames, crumbs });
-  return { message: redactSecrets(message), details: redactSecrets(details) };
+  return { message: redactSecrets(withoutNames(message)), details: redactSecrets(details) };
 }
 
 function forwardEvent(event: Event): void {
@@ -69,22 +84,6 @@ interface InitOptions {
   /** When false, Sentry isn't initialised at all (legal opt-out / GDPR).
    * Default: true. Wire this from `prefs.telemetryEnabled` at call site. */
   enabled?: boolean;
-}
-
-/**
- * Redact every secret that must never reach Sentry from an arbitrary string
- * (URLs, breadcrumb messages). Covers the Riot key plus ALL AI provider keys
- * — including the Gemini key, which Google's API requires as a `?key=` URL
- * query param, so it would otherwise leak through auto-captured fetch
- * breadcrumbs. The generic `key=`/`token=` catch-all backstops future params.
- */
-function redactSecrets(s: string): string {
-  return s
-    .replace(/RGAPI-[\w-]+/g, "RGAPI-***")
-    .replace(/sk-ant-[\w-]+/g, "sk-ant-***")
-    .replace(/gsk_[A-Za-z0-9]+/g, "gsk_***")
-    .replace(/AIza[\w-]+/g, "AIza-***")
-    .replace(/([?&](?:key|token|api[_-]?key)=)[^&\s"']+/gi, "$1***");
 }
 
 export function initSentry(opts: InitOptions = {}): void {

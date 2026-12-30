@@ -69,6 +69,16 @@ describe("checkForUpdate", () => {
     });
   });
 
+  it("a stable app ignores a test version offered by mistake; a test version may take it", async () => {
+    plugins.check.mockResolvedValue({ ...fakeUpdate(), version: "0.5.0-beta.1" });
+    expect(await checkForUpdate()).toEqual({ available: false });
+    expect(await installUpdate()).toBe(false);
+    plugins.check.mockResolvedValue({ ...fakeUpdate(), version: "0.5.0-beta.2", currentVersion: "0.5.0-beta.1" });
+    expect((await checkForUpdate()).version).toBe("0.5.0-beta.2");
+    plugins.check.mockResolvedValue({ ...fakeUpdate(), currentVersion: "0.5.0-beta.1" });
+    expect((await checkForUpdate()).version).toBe("0.5.0");
+  });
+
   it("drops a null release body to undefined", async () => {
     plugins.check.mockResolvedValue({ ...fakeUpdate(), body: null });
     expect((await checkForUpdate()).releaseNotes).toBeUndefined();

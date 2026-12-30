@@ -46,6 +46,8 @@ export type DownloadProgress = (pct: number) => void;
 let session: { id: string; ready: Promise<Session> } | null = null;
 let loadedId: string | null = null;
 let playing: HTMLAudioElement | null = null;
+/** Goes up when the lines asked for so far must not be heard any more. */
+let cancelled = 0;
 const listeners = new Set<DownloadProgress>();
 
 /** Download progress (0-100) of the model being loaded. */
@@ -105,14 +107,29 @@ export function stopNeural() {
   playing = null;
 }
 
+/** Silence, also for the lines still being prepared. */
+export function cancelNeural() {
+  cancelled++;
+  stopNeural();
+}
+
 /** WAV audio of `text` said by a neural voice. */
 export async function synthesize(id: string, text: string): Promise<Blob> {
   return (await load(id)).predict(text);
 }
 
-/** Says `text` with a neural voice. Rejects if the voice can't load. */
+/** Says `text` with a neural voice. Rejects if the voice can't load (unless
+ * the line was cancelled meanwhile: then nobody has to say it). */
 export async function speakNeural(id: string, text: string, volume: number): Promise<void> {
-  const wav = await synthesize(id, text);
+  const asked = cancelled;
+  let wav: Blob;
+  try {
+    wav = await synthesize(id, text);
+  } catch (e) {
+    if (asked !== cancelled) return;
+    throw e;
+  }
+  if (asked !== cancelled) return;
   stopNeural();
   const url = URL.createObjectURL(wav);
   const audio = new Audio(url);

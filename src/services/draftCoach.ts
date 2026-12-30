@@ -79,21 +79,23 @@ export function buildDraftCoachPrompts(input: DraftCoachInput): {
   const system = en
     ? `You are a pro-level League of Legends draft coach. I give you a pick, the ` +
       `full draft and real matchup data. Explain in 3-4 sentences, concise and ` +
-      `actionable: (1) why the pick fits this comp (or its risk), (2) YOUR lane ` +
+      `specific: (1) why the pick fits this comp (or its risk), (2) YOUR lane ` +
       `matchup and how to play it (early aggressive / safe-scaling / all-in at ` +
       `level X / respect their power spike), (3) your win condition with this comp. ` +
       `Cite the matchup WR if I give it. If I give you my champion mastery, adapt ` +
       `to my comfort (new champ → simple focus; main → I can flex). If I give you ` +
       `what my comp lacks, say it in the win condition. NEVER fabricate numbers. ` +
+      `State facts and give alternatives ('you can A or B'): never give orders or a single mandatory play. ` +
       `Prose, no lists, no filler. Language: ${lang}.`
     : `Eres un coach de draft de League of Legends de nivel pro. Te paso un pick, ` +
       `el draft completo y datos de matchup reales. Explica en 3-4 frases, conciso ` +
-      `y accionable: (1) por qué el pick encaja en esta comp (o su riesgo), (2) el ` +
+      `y concreto: (1) por qué el pick encaja en esta comp (o su riesgo), (2) el ` +
       `matchup de TU carril y cómo jugarlo (early agresivo / safe-scaling / all-in ` +
       `nivel X / respeta su power spike), (3) tu win condition con esta comp. Cita ` +
       `el WR del matchup si lo tengo. Si te paso mi dominio del campeón, adapta a mi ` +
       `comodidad (nuevo → foco simple; main → puedo flexar). Si te paso lo que le ` +
-      `falta a mi comp, dilo en la win condition. NUNCA inventes números. Prosa, sin ` +
+      `falta a mi comp, dilo en la win condition. NUNCA inventes números. ` +
+      `Describe hechos y da alternativas ('puedes A o B'): nunca des órdenes ni una única jugada obligatoria. Prosa, sin ` +
       `listas, sin relleno. Idioma: ${lang}.`;
 
   // Label set — keeps the prompt fully ES or fully EN (the LLM parses either,
@@ -127,7 +129,7 @@ export function buildDraftCoachPrompts(input: DraftCoachInput): {
     lines.push(
       `${L.mains}: ` +
         input.enemyMains
-          .map((m) => `${m.championName}${m.summonerName ? ` (${m.summonerName})` : ""}`)
+          .map((m) => m.championName)
           .join(", ") +
         `. ${L.mainsTail}.`
     );

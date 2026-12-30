@@ -52,7 +52,7 @@ export function AppFooter({ onShowChangelog, onShowDiagnostics }: Props) {
           className="font-mono tabular-nums hover:text-white/70 transition px-1.5 py-0.5 rounded"
           title={t("footer.versionTitle")}
         >
-          Draftboard v{version}
+          Five Shift v{version}
           {/* Tells the dev build apart from the installed app next to it. */}
           {import.meta.env.DEV && <span className="ml-1 text-meh font-bold">DEV</span>}
         </button>

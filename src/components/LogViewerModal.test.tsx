@@ -176,8 +176,15 @@ describe("LogViewerModal — actions", () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("shows the log location footer", async () => {
+  it("shows the DEV log directory in the footer and reads from that directory", async () => {
+    h.appLogDir.mockResolvedValue("C:\\Users\\rafa\\AppData\\Local\\com.draftboard.app\\logs");
     await renderModal();
-    expect(screen.getByText(/Los logs viven en %APPDATA%\\com\.draftboard\.app\\logs\\/)).toBeInTheDocument();
+    expect(h.readTextFile).toHaveBeenCalledWith(
+      "C:/Users/rafa/AppData/Local/com.draftboard.app/logs/draftboard.log"
+    );
+    expect(screen.getByText(
+      "Los logs viven en %LOCALAPPDATA%\\com.draftboard.app\\logs\\. Rotación 5MB, retención 7 días.",
+      { selector: "footer" }
+    )).toBeVisible();
   });
 });

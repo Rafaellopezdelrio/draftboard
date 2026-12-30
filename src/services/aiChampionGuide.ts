@@ -19,9 +19,10 @@ export interface AiChampionGuide {
  * Exported for unit tests.
  */
 export function guideCacheKey(patch: string, role?: string, language?: "es" | "en"): string {
-  // "items" marks guides written from the live item list: older ones could
+  // The last part marks guides written from the live item list: older ones could
   // name removed items (Crown of the Shattered Queen) and are regenerated.
-  return role ? `${patch}|${role}|${language ?? "es"}|items` : patch;
+  // "options": also asked for facts and options, never orders.
+  return role ? `${patch}|${role}|${language ?? "es"}|options` : patch;
 }
 
 export async function getCachedGuide(
@@ -94,7 +95,7 @@ export async function generateChampionGuide(
     if (cached) return cached.guideText;
   }
 
-  const systemPrompt = `Eres un coach pro de League of Legends. Generas guías de campeón actualizadas al meta. Estructura: 1) Win condition (1 frase), 2) Power spikes (lvl 2/6/11 + items), 3) Trading pattern, 4) Wave management, 5) Teamfight role. Max 400 palabras.
+  const systemPrompt = `Eres un coach pro de League of Legends. Generas guías de campeón actualizadas al meta. Estructura: 1) Win condition (1 frase), 2) Power spikes (lvl 2/6/11 + items), 3) Trading pattern, 4) Wave management, 5) Teamfight role. Max 400 palabras. Describe hechos y da alternativas ("puedes A o B"): nunca des órdenes ni una única jugada obligatoria.
 
 FORMATO OBLIGATORIO (markdown plano):
 - Headers con ## (ej: "## Power spikes")

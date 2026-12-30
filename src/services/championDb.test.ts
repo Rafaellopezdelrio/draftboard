@@ -24,7 +24,7 @@ import { loadChampionDb, readChampionDbCacheUnsafe, RANK_LIST_WAIT_MS } from "./
 import { DATA_UPDATED_EVENT } from "../state/dataSyncStore";
 import { fetchChampions, fetchLatestPatch } from "./dataDragon";
 import { loadAggregatedCounters, loadAggregatedMeta } from "./aggregateRepo";
-import { fetchOpggMetaAllRoles, fetchOpggMetaForRank } from "./opggMeta";
+import { fetchOpggMetaAllRoles, fetchOpggMetaForRank, opggSavedListAt } from "./opggMeta";
 import { fetchDpmMeta } from "./dpmTierlist";
 import { usePrefsStore } from "../state/prefsStore";
 
@@ -35,6 +35,7 @@ const mAggCounters = vi.mocked(loadAggregatedCounters);
 const mOpgg = vi.mocked(fetchOpggMetaAllRoles);
 const mOpggRank = vi.mocked(fetchOpggMetaForRank);
 const mDpm = vi.mocked(fetchDpmMeta);
+const mSavedAt = vi.mocked(opggSavedListAt);
 
 const CACHE_KEY = "lol-draft-advisor:championDb:v16";
 const PATCH = "15.20.1";
@@ -437,7 +438,7 @@ describe("loadChampionDb — localStorage cache", () => {
   });
 
   it("readChampionDbCacheUnsafe returns stale data regardless of age", async () => {
-    const stale = { patch: "14.1.1", champions: {}, counters: [], meta: [], fetchedAt: NOW - 7 * 86_400_000 };
+    const stale = { patch: "14.1.1", champions: { "1": { id: "Annie", key: "1", name: "Annie", tags: [], roles: [] } }, counters: [], meta: [], fetchedAt: NOW - 7 * 86_400_000 };
     storage.setItem(CACHE_KEY, JSON.stringify(stale));
     expect(readChampionDbCacheUnsafe()).toEqual(stale);
   });
@@ -459,5 +460,118 @@ describe("loadChampionDb — localStorage cache", () => {
     const db = await loadChampionDb();
     expect(db.patch).toBe(PATCH);
     expect(readChampionDbCacheUnsafe()).toBeNull();
+  });
+});
+
+describe("loadChampionDb — a poorer list never replaces a better saved one", () => {
+  const RANK = [{ ...tier("222", "BOTTOM", "S"), games: 334206 }];
+  const GENERAL = [tier("266", "TOP", "A")];
+  const HOUR = 60 * 60_000;
+  function pick(dpmTier: "gold" | "emerald_plus", metaSource: "dpm" | "opgg" = "dpm") {
+    usePrefsStore.setState({
+      loaded: true,
+      prefs: { ...usePrefsStore.getState().prefs, metaSource, dpmTier },
+    });
+  }
+  const stored = () => JSON.parse(storage.getItem(CACHE_KEY)!);
+
+  beforeEach(() => {
+    mSavedAt.mockReturnValue(null);
+    pick("emerald_plus");
+  });
+
+  it("op.gg down on reload: the saved rank list stays, and so it does after reopening", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const before = storage.getItem(CACHE_KEY);
+
+    sources({ opgg: [] });
+    await loadChampionDb(true, { waitForRankList: true });
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+
+    // Reopened within the hour, and then the next day with op.gg still down.
+    expect((await loadChampionDb()).meta).toEqual(RANK);
+    vi.setSystemTime(NOW + 20 * HOUR);
+    const next = await loadChampionDb();
+    expect(next.meta).toEqual(RANK);
+    expect(next.metaSourceUsed).toBe("opggRank");
+    expect(next.metaSavedAt).toBe(NOW); // the screen says how old it is
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+
+    // op.gg back: the live list takes over.
+    sources({ opgg: GENERAL, opggRank: [{ ...RANK[0], winRate: 0.51 }] });
+    const live = await loadChampionDb();
+    expect(live.meta[0].winRate).toBe(0.51);
+    expect(live.metaSavedAt).toBeUndefined();
+    expect(stored().fetchedAt).toBe(NOW + 20 * HOUR);
+  });
+
+  it("op.gg down with its last general list saved: the rank list still wins", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const before = storage.getItem(CACHE_KEY);
+    mSavedAt.mockReturnValue(NOW - HOUR);
+    sources({ opgg: GENERAL });
+    expect((await loadChampionDb(true)).metaSourceUsed).toBe("opggRank");
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+  });
+
+  it("only the rank list fails: today's general list is shown but not saved over it", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const before = storage.getItem(CACHE_KEY);
+    sources({ opgg: GENERAL });
+    expect((await loadChampionDb(true)).metaSourceUsed).toBe("opgg");
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+  });
+
+  it("another rank picked while op.gg is down: the first one is not lost nor passed off as the new one", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const before = storage.getItem(CACHE_KEY);
+
+    pick("gold");
+    sources({ opgg: [] });
+    expect((await loadChampionDb(true)).metaSourceUsed).toBe("static");
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+    expect((await loadChampionDb()).metaSourceUsed).toBe("static"); // reopened, still Gold
+
+    pick("emerald_plus");
+    expect((await loadChampionDb(true)).meta).toEqual(RANK);
+  });
+
+  it("general source: the built-in list is neither saved over op.gg's nor kept for an hour", async () => {
+    pick("emerald_plus", "opgg");
+    sources({ opgg: [] });
+    expect((await loadChampionDb()).metaSourceUsed).toBe("static");
+    sources({ opgg: GENERAL });
+    expect((await loadChampionDb()).metaSourceUsed).toBe("opgg"); // reopened a moment later
+    const before = storage.getItem(CACHE_KEY);
+    sources({ opgg: [] });
+    expect((await loadChampionDb(true)).meta).toEqual(GENERAL);
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+  });
+
+  it("a cache written by an older version (no rank noted) is protected too", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const { metaFilters: _none, ...old } = stored();
+    storage.setItem(CACHE_KEY, JSON.stringify(old));
+    sources({ opgg: [] });
+    expect((await loadChampionDb(true)).meta).toEqual(RANK);
+    expect(stored()).toEqual(old);
+  });
+
+  it("a list from another patch is not shown as current, and one over 21 days old gives way", async () => {
+    sources({ opgg: GENERAL, opggRank: RANK });
+    await loadChampionDb();
+    const before = storage.getItem(CACHE_KEY);
+    sources({ opgg: [] });
+    mPatch.mockResolvedValue("15.21.1");
+    expect((await loadChampionDb(true)).metaSourceUsed).toBe("static");
+    expect(storage.getItem(CACHE_KEY)).toBe(before);
+    vi.setSystemTime(NOW + 22 * 24 * HOUR);
+    await loadChampionDb(true);
+    expect(stored().metaSourceUsed).toBe("static");
   });
 });

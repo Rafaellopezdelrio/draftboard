@@ -40,7 +40,7 @@ afterEach(() => {
   usePrefsStore.setState(initialState, true);
 });
 
-const dialog = () => screen.queryByRole("dialog", { name: "Novedades de Draftboard" });
+const dialog = () => screen.queryByRole("dialog", { name: "Novedades de Five Shift" });
 
 describe("ChangelogModal — auto mode", () => {
   it("renders nothing and writes nothing before prefs load", () => {
@@ -107,7 +107,7 @@ describe("ChangelogModal — auto mode", () => {
   it("clicks inside the card do not dismiss", () => {
     setPrefs("0.0.1");
     render(<ChangelogModal />);
-    fireEvent.click(screen.getByRole("heading", { name: "Novedades de Draftboard" }));
+    fireEvent.click(screen.getByRole("heading", { name: "Novedades de Five Shift" }));
     expect(dialog()).toBeInTheDocument();
     expect(setPref).not.toHaveBeenCalled();
   });

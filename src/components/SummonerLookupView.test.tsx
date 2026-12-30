@@ -2,7 +2,8 @@
 //   - Search is gated on a Riot key OR a configured proxy; settings fall back
 //     to an euw1 default when none are stored.
 //   - Secondary endpoints (summoner, masteries, match ids, league entries,
-//     individual matches) degrade to "no data" instead of failing the lookup.
+//     individual matches) degrade to "could not be read" instead of failing the
+//     lookup, and never to "unranked" or "no data", which would be made up.
 //   - Profile: SOLO queue entry wins over flex, rank in words, the ranked
 //     season in one line, rank emblem only for known tiers, streak from the
 //     newest games, mastery tiles in words, Perfil's game rows with the run
@@ -311,7 +312,7 @@ describe("SummonerLookupView — profile rendering", () => {
     expect(screen.queryByRole("img", { name: "WOOD" })).not.toBeInTheDocument();
   });
 
-  it("degrades every secondary endpoint failure to an unranked, no-data profile", async () => {
+  it("keeps the profile when every secondary endpoint fails, and says data is missing", async () => {
     setup({ leagues: [league({ queueType: "RANKED_FLEX_SR" })] });
     vi.mocked(getSummonerByPuuid).mockRejectedValue(new Error("x"));
     vi.mocked(getTopMasteries).mockRejectedValue(new Error("x"));
@@ -322,19 +323,25 @@ describe("SummonerLookupView — profile rendering", () => {
     // Flex-only entry is not shown as the player's rank.
     expect(screen.getByTestId("lookup-rank")).toHaveTextContent("Sin clasificar");
     expect(screen.getByTestId("lookup-rank")).not.toHaveTextContent("nivel");
-    expect(screen.getByText("Sin datos públicos disponibles para este jugador.")).toBeInTheDocument();
+    expect(screen.getByTestId("lookup-incomplete")).toHaveTextContent("No se han podido leer todos los datos");
+    expect(screen.queryByText("Sin datos públicos disponibles para este jugador.")).not.toBeInTheDocument();
     expect(screen.queryByTestId("lookup-season")).not.toBeInTheDocument();
     expect(screen.queryByText("Campeones con más maestría")).not.toBeInTheDocument();
     expect(screen.queryByText("Últimas partidas")).not.toBeInTheDocument();
     expect(getMatchFull).not.toHaveBeenCalled();
   });
 
-  it("treats a failing league endpoint as unranked", async () => {
+  it("a failing league endpoint is not \"unranked\"; the next search recovers", async () => {
     setup();
     vi.mocked(getLeagueEntriesByPuuid).mockRejectedValue(new Error("403"));
     renderView();
     await search();
-    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("Sin clasificar");
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("No se ha podido leer el rango ahora mismo.");
+    expect(screen.getByTestId("lookup-rank")).not.toHaveTextContent("Sin clasificar");
+    vi.mocked(getLeagueEntriesByPuuid).mockResolvedValue([league()]);
+    await search();
+    expect(screen.getByTestId("lookup-rank")).toHaveTextContent("Oro II");
+    expect(screen.queryByTestId("lookup-incomplete")).toBeNull();
   });
 
   it("shows mastery tiles in words and uses the top champion's splash", async () => {

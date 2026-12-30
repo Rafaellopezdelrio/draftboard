@@ -3,6 +3,7 @@ import { withRetry } from "./retry";
 import { trackFetch } from "./breadcrumbs";
 import { CHAMPION_ARCHETYPES } from "../data/championArchetypes";
 import { i18n } from "../i18n";
+import { BadAnswerError, all, isFilled, isRecord, isText, listOf, readJson, shape } from "./answer";
 
 const VERSIONS_URL = "https://ddragon.leagueoflegends.com/api/versions.json";
 
@@ -28,14 +29,19 @@ interface DDragonChampionListResponse {
   data: Record<string, DDragonChampionEntry>;
 }
 
+const isChampion = shape({ ...all(isFilled, "id", "key", "name"), tags: listOf(isText), image: shape({ full: isFilled }) });
+/** No champions is a broken file: saved, it would replace the good one. */
+const isChampionList = shape({ data: (d) => isRecord(d) && listOf(isChampion, 1)(Object.values(d)) });
+
 export async function fetchLatestPatch(): Promise<string> {
   return withRetry(
     async () => {
       const res = await fetch(VERSIONS_URL);
       if (!res.ok) throw new Error(`DDragon versions: HTTP ${res.status}`);
-      const versions = (await res.json()) as string[];
+      const versions = await readJson(res);
+      if (!Array.isArray(versions) || !/^\d+\.\d+/.test(String(versions[0]))) throw new BadAnswerError();
       trackFetch(VERSIONS_URL, "ok");
-      return versions[0];
+      return versions[0] as string;
     },
     {
       attempts: 3,
@@ -54,8 +60,10 @@ export async function fetchChampions(
     async () => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`DDragon champions: HTTP ${res.status}`);
+      const body = await readJson(res);
+      if (!isChampionList(body)) throw new BadAnswerError();
       trackFetch(url, "ok");
-      return parseChampionListResponse(await res.json(), patch);
+      return parseChampionListResponse(body, patch);
     },
     {
       attempts: 3,

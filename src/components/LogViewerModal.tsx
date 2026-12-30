@@ -151,7 +151,7 @@ export function LogViewerModal({ onClose }: Props) {
         </div>
 
         <footer className="p-3 border-t border-border-subtle text-[10px] text-white/40">
-          {t("logs.footer", { path: "%APPDATA%\\com.draftboard.app\\logs\\" })}
+          {t("logs.footer", { path: "%LOCALAPPDATA%\\com.draftboard.app\\logs\\" })}
         </footer>
       </div>
     </div>

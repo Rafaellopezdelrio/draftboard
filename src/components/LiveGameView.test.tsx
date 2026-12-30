@@ -196,9 +196,10 @@ describe("LiveGameView — game found", () => {
     expect(within(blue).getByText("#EUW")).toBeInTheDocument();
     expect(within(blue).getByRole("img", { name: "Destello" })).toBeInTheDocument();
     expect(within(blue).getByRole("img", { name: "Teleportar" })).toBeInTheDocument();
-    // Unknown champion -> "#id" and PUUID prefix when no riotId.
+    // Unknown champion -> "#id"; no riotId -> hidden, never a piece of the PUUID.
     expect(within(blue).getByText("#9999")).toBeInTheDocument();
-    expect(within(blue).getByText("bbbbbbbb")).toBeInTheDocument();
+    expect(within(blue).getByText("Jugador oculto")).toBeInTheDocument();
+    expect(screen.queryByText(/bbbbbbbb/)).toBeNull();
     // Not my team (my PUUID is not in the game).
     expect(within(blue).queryByText("Tu equipo")).toBeNull();
 
@@ -431,7 +432,7 @@ describe("LiveGameView — refresh", () => {
     vi.mocked(getCurrentGameByPuuid).mockResolvedValue(null);
     const { onClose, container } = await renderView();
 
-    fireEvent.click(screen.getByText("Partida en directo"));
+    fireEvent.click(screen.getByText("Marcador en vivo"));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);

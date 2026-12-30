@@ -1,9 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { clearLobbyScoutCache, RESCOUT_MAX, RESCOUT_MS, useLobbyScout } from "../hooks/useLobbyScout";
 import { HISTORY_RETRY_MS, HISTORY_TRIES } from "../services/lobbyScout";
 import type { ChampionDb } from "../types/champion";
 import { SoloQRoster } from "./SoloQRoster";
+import { useDraftStore } from "../state/draftStore";
 
 const api = vi.hoisted(() => ({
   invoke: vi.fn(), season: vi.fn(), account: vi.fn(), ids: vi.fn(), loadMatches: vi.fn(),
@@ -35,9 +36,63 @@ function Roster({ gameId }: { gameId: number }) {
 
 afterEach(() => {
   clearLobbyScoutCache();
+  useDraftStore.getState().reset();
   vi.clearAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it.each(["success", "empty", "failure"])("shows four histories before the fifth, preserves draft (%s)", async (result) => {
+  const empty = result === "empty";
+  vi.useFakeTimers();
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  let release!: () => void;
+  const slow = new Promise<void>((resolve) => { release = resolve; });
+  api.invoke.mockImplementation(async (_, { path }) => {
+    if (!path.includes("/matches?")) return null;
+    if (path.includes("/p4/")) {
+      await slow;
+      if (result === "failure") throw new Error("offline");
+    }
+    const id = Number(path.match(/\/p(\d)\//)[1]);
+    return { games: { games: empty && id === 2 ? [] : [{
+      gameDuration: 1000, queueId: 420, participants: [{ championId: 100 + id, stats: { win: true } }],
+    }] } };
+  });
+  function Five() {
+    const scout = useLobbyScout({
+      gameId: 450, localPlayerCellId: 0, bans: { myTeamBans: [], theirTeamBans: [] },
+      myTeam: Array.from({ length: 5 }, (_, cellId) => ({
+        cellId, championId: 0, puuid: `p${cellId}`, gameName: `Player${cellId}`,
+      })),
+      theirTeam: [{ cellId: 5, championId: 0, puuid: "private", nameVisibilityType: "HIDDEN" }],
+    }, "p0");
+    return <SoloQRoster db={{ champions: {} } as ChampionDb} scout={scout} />;
+  }
+  useDraftStore.getState().setPick("ally", 0, "14");
+  useDraftStore.getState().setBan("enemy", 0, "1");
+  const draft = useDraftStore.getState();
+  render(<Five />);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  const rows = screen.getAllByRole("button");
+  expect(rows).toHaveLength(5);
+  for (const i of [0, 1, 3]) expect(rows[i]).toHaveTextContent(`#${100 + i}`);
+  expect(rows[2]).toHaveTextContent(empty ? "Sin partidas recientes" : "#102");
+  expect(rows[4]).toHaveTextContent("Cargando…");
+  fireEvent.click(rows[4]);
+  const detail = screen.getByRole("article");
+  expect(detail).toHaveTextContent("Cargando…");
+  release();
+  await act(() => vi.advanceTimersByTimeAsync((HISTORY_TRIES - 1) * HISTORY_RETRY_MS + 1));
+  expect(screen.getAllByRole("button")[4]).toBe(rows[4]);
+  expect(rows[4]).toHaveAttribute("aria-pressed", "true");
+  expect(within(detail).getByRole("heading")).toHaveTextContent(result === "failure" ? "Datos no disponibles" : "#104");
+  for (const i of [0, 1, 3]) expect(rows[i]).toHaveTextContent(`#${100 + i}`);
+  fireEvent.click(rows[2]);
+  expect(detail).toHaveTextContent(empty ? "Sin partidas recientes" : "#102");
+  expect(detail).not.toHaveTextContent("#104");
+  if (empty) expect(detail).not.toHaveTextContent("100%");
+  expect(useDraftStore.getState()).toBe(draft);
 });
 
 it("retries only the missing ally without repeating Riot matches or either side's season", async () => {
@@ -73,9 +128,10 @@ it("retries only the missing ally without repeating Riot matches or either side'
   expect(api.account).toHaveBeenCalledTimes(1);
   expect(api.ids).toHaveBeenCalledTimes(1);
   expect(api.season).toHaveBeenCalledTimes(2);
-  expect(screen.getByText("Ally").closest("li")).toHaveTextContent("#3");
-  expect(screen.getByText("Enemy").closest("li")).toHaveTextContent("SoloQ temporada: 80 p.");
-  expect(screen.getByText("Slow").closest("li")).toHaveTextContent("Datos de SoloQ no disponibles");
+  fireEvent.click(screen.getByRole("button", { name: /Ally/ }));
+  expect(screen.getByRole("article")).toHaveTextContent("#3");
+  expect(screen.getByRole("button", { name: /Enemy/ })).toHaveTextContent(/8 \/ 80\s*Temporada/);
+  expect(screen.getByRole("button", { name: /Slow/ })).toHaveTextContent("Datos no disponibles");
 });
 
 it.each(["failure", "late reply"])("keeps ready seasons in the correct rows during a slow lookup and %s", async (end) => {
@@ -99,20 +155,23 @@ it.each(["failure", "late reply"])("keeps ready seasons in the correct rows duri
     return { soloGames: n, rankedGames: n, champions: [{ championId: n, play: 8, win: 4 }] };
   });
   const { rerender } = render(<Roster gameId={1} />);
-  const row = (name: string) => screen.getByText(name).closest("li");
+  const row = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(row("Enemy")).toHaveTextContent("SoloQ temporada: 80 p.");
-  expect(row("Slow")).toHaveTextContent("Consultando SoloQ");
-  expect(row("Ally")).toHaveTextContent("SoloQ temporada: 120 p.");
+  expect(row("Enemy")).toHaveTextContent(/8 \/ 80\s*Temporada/);
+  expect(row("Slow")).toHaveTextContent("Cargando");
+  expect(row("Ally")).toHaveTextContent(/8 \/ 120\s*Temporada/);
+  fireEvent.click(row("Slow"));
   if (end === "late reply") {
     old = false;
     rerender(<Roster gameId={2} />);
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(row("Slow")).toHaveTextContent("SoloQ temporada: 45 p.");
+    expect(row("Slow")).toHaveTextContent(/8 \/ 45\s*Temporada/);
   }
   release();
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(row("Slow")).toHaveTextContent(end === "failure" ? "Datos de SoloQ no disponibles" : "SoloQ temporada: 45 p.");
+  expect(row("Slow")).toHaveTextContent(end === "failure" ? "Datos no disponibles" : /8 \/ 45\s*Temporada/);
+  expect(screen.getByRole("article")).toHaveTextContent(end === "failure" ? "Datos no disponibles" : "#45");
+  expect(screen.getByTestId("soloq-roster")).not.toHaveTextContent("999");
   expect(row("Ally")).toHaveTextContent("#120");
   expect(row("Enemy")).toHaveTextContent("#80");
   expect(screen.queryByText("Stale")).not.toBeInTheDocument();

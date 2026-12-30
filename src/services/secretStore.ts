@@ -5,19 +5,21 @@
 // player to save again — before 0.6.4 they could stay readable for ever.
 
 import { invoke } from "@tauri-apps/api/core";
+import { i18n } from "../i18n";
+import { redactSecrets } from "./redact";
 
 const DPAPI_PREFIX = "dpapi:";
 
+/** Throws when Windows can't encrypt it: the caller must write nothing. The
+ * error says why without repeating the key. */
 export async function protectSecret(plaintext: string): Promise<string> {
-  try {
-    const blob = await invoke<string>("dpapi_protect", { plaintext });
-    return DPAPI_PREFIX + blob;
-  } catch (e) {
-    // Fail open on encryption: a persisted plaintext key beats a lost key.
+  const blob = await invoke<string>("dpapi_protect", { plaintext }).catch((e: unknown) => {
     // eslint-disable-next-line no-console
-    console.warn("[secrets] dpapi_protect failed — storing plaintext:", e);
-    return plaintext;
-  }
+    console.warn("[secrets] dpapi_protect failed, key not saved:", redactSecrets(String(e), plaintext));
+    return "";
+  });
+  if (!blob) throw new Error(i18n.t("serviceErrors.keyNotProtected"));
+  return DPAPI_PREFIX + blob;
 }
 
 export async function unprotectSecret(stored: string): Promise<string> {

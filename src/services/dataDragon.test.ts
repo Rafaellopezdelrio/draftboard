@@ -137,8 +137,8 @@ describe("fetchChampions", () => {
   });
 
   it("honours a custom locale", async () => {
-    fetchMock.mockResolvedValue(ok({ data: {} }));
-    await expect(fetchChampions("15.20.1", "es_ES")).resolves.toEqual({});
+    fetchMock.mockResolvedValue(ok(LIST));
+    await fetchChampions("15.20.1", "es_ES");
     expect(fetchMock).toHaveBeenCalledWith(
       "https://ddragon.leagueoflegends.com/cdn/15.20.1/data/es_ES/champion.json"
     );

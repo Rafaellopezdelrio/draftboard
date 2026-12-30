@@ -7,7 +7,7 @@ import { lookupPerkId } from "../data/runePerkIds";
 import type { OpggRunes } from "./opggBuilds";
 import type { RunePageInput } from "./lcuService";
 
-export const RUNE_PAGE_PREFIX = "Draftboard";
+export const RUNE_PAGE_PREFIX = "Five Shift";
 
 /** Build the client page name for a Draftboard rune page. */
 export function runePageName(label: string): string {

@@ -1,0 +1,63 @@
+.solo-nav .head {gap:14px}
+.solo-nav nav {gap:clamp(16px,1.8vw,32px)}
+.solo-nav .tab {gap:7px;color:#c3d2ee;font-size:clamp(13px,1.05vw,16px)}
+.solo-nav .tab.on,.solo-nav .tab:hover,.solo-nav .open-pop>.tab {color:var(--cream)}
+.solo-nav .pop-anchor {height:100%;position:relative}
+.solo-nav .split-profile {display:flex;align-items:center;gap:4px}
+.solo-nav .split-profile [data-key=profile-menu] {width:28px;height:30px;justify-content:center;border-radius:5px;color:#c1d5ff;background:#162b4c}
+.solo-nav .split-profile [data-key=profile-menu]:is(:hover,[aria-expanded=true],.on) {color:var(--cream);background:#29497f}
+.solo-nav .split-profile [data-key=profile-menu].on:after {display:none}
+.solo-nav .tab .chev {width:16px}
+.solo-nav .open-pop .chev {transform:rotate(180deg)}
+.solo-nav .tools {display:flex;align-items:center;gap:18px;height:100%}
+.solo-nav [data-key=search] {height:auto;padding:9px 14px;border:1px solid #385181;border-radius:7px;background:#102346;font-size:14px}
+.solo-nav [data-key=search]:hover,.solo-nav [data-key=search].on {background:#223c6b;border-color:#7893de}
+.solo-nav [data-key=search].on:after {display:none}
+.solo-nav .gear svg {width:21px;height:21px}
+.solo-nav .solo-list {position:absolute;top:calc(100% - 7px);left:-16px;min-width:228px;white-space:nowrap;box-shadow:0 18px 55px #02061c99,0 4px 12px #02061c55;background:linear-gradient(130deg,#142c53,#0b1936 75%);border:1px solid #395585;border-radius:10px;padding:7px}
+.solo-nav .gear .solo-list {right:-12px;left:auto}
+.solo-nav .solo-list button {display:flex;align-items:center;gap:13px;width:100%;padding:12px 14px;border-radius:5px;font-weight:700;color:#e3ebff;font-size:14px}
+.solo-nav .solo-list button:hover,.solo-nav .solo-list button[aria-current] {background:#264373;color:var(--cream)}
+.solo-nav .solo-list svg {width:18px;height:18px;color:#a8c0ff}
+.solo-nav .solo-list [data-route=feedback] {margin-top:5px;border-top:1px solid #31486e;border-radius:0 0 5px 5px}
+.solo-nav .game-strip {background:linear-gradient(110deg,#102751,#0a1935 66%);border-bottom:1px solid #314773}
+.solo-nav .game-strip .shell {display:flex;align-items:center;height:54px;gap:6px}
+.solo-nav .game-strip .eyebrow {margin:0 24px 0 0}
+.solo-nav .game-strip button {display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;color:#bfd0f3;border:1px solid transparent;padding:7px 20px;border-radius:6px}
+.solo-nav .game-strip button:hover {background:#203662}
+.solo-nav .game-strip button[aria-pressed=true] {background:#29497f;color:var(--print);border-color:#4866a2}
+.solo-nav .game-strip svg {width:17px;height:17px}
+.solo-nav .game-strip .match-link {margin-left:auto;padding-inline:12px}
+.solo-nav .game-strip .match-link[data-live=true] {color:#81ecd3;background:#0d313e;border-color:#215456}
+.solo-nav .match-link span {width:8px;height:8px;background:currentColor;border-radius:50%}
+.solo-nav .match-link[data-live=true] span {box-shadow:0 0 9px #67ffcc88}
+.solo-nav .game-strip .match-hint {margin-left:auto;font-size:12px;color:#8ea4cc}
+.solo-nav .game-strip .match-hint+.match-link {margin-left:10px}
+.solo-nav .game-strip .match-link:disabled {opacity:.55;cursor:not-allowed;background:none}
+.shift-window:has(.solo-nav .game-strip) {--bar:calc(clamp(68px,5.5vw,88px) + 55px)}
+.shift-window:has(.solo-nav .game-strip) [data-testid=moment-bar]>ol {display:none}
+@media(max-width:1300px){
+  .solo-nav {--pad:2.5vw}
+  .solo-nav nav {gap:15px}
+  .solo-nav .tools {gap:12px}
+  .solo-nav .head {gap:10px}
+  .solo-nav .modes button {padding:6px 9px;font-size:13px}
+  .solo-nav .brand {font-size:23px}
+  .solo-nav [data-key=search] {font-size:13px;padding:7px 10px}
+}
+@media(max-width:1120px){
+  .solo-nav nav .tab:not([data-key=ai]) svg:not(.chev){display:none}
+  .solo-nav .brand {font-size:21px;gap:6px}
+  .solo-nav .tools {gap:10px}
+  .solo-nav .lang {gap:1px}
+  .solo-nav nav {gap:14px}
+  .solo-nav .tab {gap:5px}
+  .solo-nav .tab .chev {margin:0}
+}
+@media(max-width:900px){
+  .solo-nav .head {flex-wrap:wrap;height:auto;padding-top:10px;gap:0}
+  .solo-nav nav {order:4;justify-content:center;gap:4vw;width:100%;height:44px}
+  .solo-nav .game-strip button {padding:6px 9px}
+  .solo-nav .game-strip .eyebrow {display:none}
+}
+.solo-nav nav .tab .chev,.solo-nav nav [data-key=ai] svg {display:block}.solo-nav nav{overflow:visible}

@@ -1,10 +1,10 @@
-// The simple in-game screen: what to do right now, what to buy next and which
-// enemies to watch — one glance each. The full live panel stays behind "more
+// The simple in-game screen: what stands out right now, your gold and which
+// enemies are ahead — one glance each. The full live panel stays behind "more
 // details". Everything comes from Riot's official Live Client snapshot.
 
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChampionDb, Role } from "../types/champion";
+import type { ChampionDb } from "../types/champion";
 import { useLiveGame, useLiveGameTime } from "../hooks/useLiveGame";
 import {
   attributeObjectives,
@@ -12,24 +12,15 @@ import {
   liveChampionKey,
   type LiveGamePlayer,
 } from "../services/liveClient";
-import { deriveTimers, formatTime, isSwiftplay, SUMMONERS_RIFT_MAP } from "../services/liveTimers";
-import { localItemName } from "../services/itemMeta";
+import { deriveTimers, formatTime, isSwiftplay } from "../services/liveTimers";
 import { coachLiveGame, type LiveCoachSeverity } from "../engine/liveCoachEngine";
-import { suggestInGameAdaptations } from "../engine/inGameAdapter";
-import { suggestBuildAdaptations } from "../engine/adaptiveBuildEngine";
-import { getPowerSpikes } from "../data/powerSpikes";
 import { setOverlayVisible } from "../services/overlay";
 import { usePrefsStore } from "../state/prefsStore";
 import { LiveVoice } from "./LiveGamePanel";
-import { MatchupBuildCard } from "./build/MatchupBuildCard";
-import { ItemIcon } from "./build/icons";
 import { MomentBar, MoreDetails } from "./SimpleLayout";
 
 interface Props {
   db: ChampionDb;
-  buildChampionKey: string | null;
-  buildRole: Role | null;
-  enemyKeys: string[];
   noLaneMode: boolean;
   onShowDetails: () => void;
 }
@@ -45,8 +36,6 @@ const OBJECTIVE_DOT = {
   baron: "bg-red-400",
 } as const;
 const SEVERITY_ORDER: LiveCoachSeverity[] = ["critical", "warn", "good", "info"];
-/** Unspent gold worth a trip to the shop. */
-const GOLD_TO_SHOP = 1000;
 /** Kills minus deaths at which an enemy counts as fed (or, negated, as weak). */
 const SNOWBALL_GAP = 3;
 
@@ -100,7 +89,7 @@ const TONE_CLASS: Record<RivalTone, string> = {
   weak: "bg-good/15 text-good",
 };
 
-export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noLaneMode, onShowDetails }: Props) {
+export function SimpleLiveView({ db, noLaneMode, onShowDetails }: Props) {
   const { t } = useTranslation();
   const liveState = useLiveGame(true);
   const { inGame, snapshot } = liveState;
@@ -129,12 +118,6 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
     [snapshot, control]
   );
 
-  const buildChamp = buildChampionKey ? db.champions[buildChampionKey] : undefined;
-  const adaptations = useMemo(
-    () => (buildChamp ? suggestBuildAdaptations({ db, champion: buildChamp, enemyKeys }) : []),
-    [db, buildChamp, enemyKeys]
-  );
-
   if (!inGame || !snapshot) {
     return (
       <div className="space-y-4" data-testid="simple-live">
@@ -151,12 +134,11 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
 
   const me = snapshot.activePlayer;
   const myRecord = findMyPlayer(me, snapshot.allPlayers);
-  const myTeam = myRecord?.team ?? "ORDER";
-  const enemies = snapshot.allPlayers.filter((p) => p.team !== myTeam);
+  // Not found (watching, or a name that doesn't match): no side is mine.
+  const myTeam = myRecord?.team ?? null;
+  const enemies = myTeam ? snapshot.allPlayers.filter((p) => p.team !== myTeam) : [];
   const laneOpponent =
     enemies.find((p) => myRecord?.position && p.position === myRecord.position) ?? null;
-  const myChampKey = myRecord ? liveChampionKey(db, myRecord) : null;
-  const myChamp = myChampKey ? db.champions[myChampKey] : null;
   const gold = Math.floor(me?.currentGold ?? 0);
 
   const insights = coachLiveGame({
@@ -165,7 +147,6 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
     gameTime,
     nextDragonAt: timers?.nextDragonAt ?? null,
     nextBaronAt: timers?.nextBaronAt ?? null,
-    currentGold: gold,
     myTeam,
     dragonsByTeam: control?.dragonsByTeam ?? null,
     lastBaronTeam: control?.lastBaronTeam ?? null,
@@ -174,8 +155,6 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       me?.championStats && me.championStats.maxHealth > 0
         ? me.championStats.currentHealth / me.championStats.maxHealth
         : null,
-    spikeProfile: myChamp ? getPowerSpikes(myChamp.id) : null,
-    isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
     swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
   const ranked = [...insights].sort(
@@ -189,16 +168,6 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       defaultValue: t(i.textKey, i.params),
     });
 
-  const counters = myChamp
-    ? suggestInGameAdaptations({
-        champion: myChamp,
-        enemyPlayers: enemies,
-        gameTime,
-        myItems: myRecord?.items ?? [],
-      }).slice(0, 2)
-    : [];
-
-  const laneOpponentKey = laneOpponent ? liveChampionKey(db, laneOpponent) : null;
   const rivals = pickRivals(enemies);
   const leads = laneLeads(
     snapshot.allPlayers.filter((p) => p.team === myTeam),
@@ -263,31 +232,11 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       </div>
 
       <div className={`grid grid-cols-1 gap-4 ${leads.length > 0 && !noLaneMode ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        <section className={CARD} aria-label={t("simpleLive.buyTitle")}>
-          <p className={LABEL}>{t("simpleLive.buyTitle")}</p>
-          {counters.map((s) => (
-            <div
-              key={s.key}
-              className="flex items-center gap-3 p-2.5 rounded-xl border bg-bg/60 border-border-subtle"
-            >
-              <ItemIcon patch={db.patch} id={s.itemId} />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-white leading-tight">{localItemName(s.itemId, s.itemName)}</p>
-                <p className="text-xs text-white/60 leading-snug">
-                  {t((s.reasonKey ?? "").replace("inGameAdapt.", "simpleLive.buy."), { ...s.reasonParams, defaultValue: s.reason })}
-                </p>
-              </div>
-            </div>
-          ))}
-          {counters.length === 0 && (
-            <p className="text-sm text-white/80 leading-snug">{t("simpleLive.buyNone")}</p>
-          )}
-          <p className={`text-xs text-white/60 ${counters.length > 0 ? "mt-auto" : ""}`}>
-            {gold >= GOLD_TO_SHOP
-              ? t("simpleLive.goldShop", { gold })
-              : t("simpleLive.gold", { gold })}
-          </p>
-        </section>
+        {/* Spectating there is no gold of mine to show. */}
+        {me && <section className={CARD} aria-label={t("simpleLive.goldTitle")}>
+          <p className={LABEL}>{t("simpleLive.goldTitle")}</p>
+          <p className="text-sm text-white/80 leading-snug">{t("simpleLive.gold", { gold })}</p>
+        </section>}
 
         <section className={CARD} aria-label={t("simpleLive.rivalsTitle")}>
           <p className={LABEL}>{t("simpleLive.rivalsTitle")}</p>
@@ -355,27 +304,7 @@ export function SimpleLiveView({ db, buildChampionKey, buildRole, enemyKeys, noL
       </div>
 
       <MoreDetails
-        sections={
-          buildChamp && buildRole && !noLaneMode
-            ? [
-                {
-                  id: "build",
-                  title: t("simpleLive.more.build"),
-                  hint: laneOpponentKey ? db.champions[laneOpponentKey]?.name : undefined,
-                  content: (
-                    <MatchupBuildCard
-                      db={db}
-                      championDdId={buildChamp.id}
-                      role={buildRole}
-                      enemyKeys={enemyKeys}
-                      adaptations={adaptations}
-                      knownOpponentKey={laneOpponentKey}
-                    />
-                  ),
-                },
-              ]
-            : []
-        }
+        sections={[]}
         onShowAll={onShowDetails}
         footer={<span className="text-xs text-white/50">{t("simpleLive.voiceNote")}</span>}
       />

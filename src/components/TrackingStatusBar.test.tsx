@@ -12,6 +12,9 @@ import { render, screen, act } from "@testing-library/react";
 import { TrackingStatusBar } from "./TrackingStatusBar";
 import { useDraftStore } from "../state/draftStore";
 import type { LiveGameState } from "../hooks/useLiveGame";
+import type { GamePhase } from "../state/inGameDetection";
+import es from "../i18n/locales/es.json";
+import en from "../i18n/locales/en.json";
 
 const live = vi.hoisted(() => ({ state: { inGame: false, snapshot: null } as unknown }));
 vi.mock("../hooks/useLiveGame", () => ({
@@ -43,7 +46,7 @@ describe("TrackingStatusBar", () => {
   it("shows LCU OFF, empty draft, no phase and idle live when nothing is connected", () => {
     render(<TrackingStatusBar lcuStatus={{ connected: false }} gamePhase={null} />);
 
-    const lcu = screen.getByTitle(/Draftboard no ve el cliente/);
+    const lcu = screen.getByTitle(/Five Shift no ve el cliente/);
     expect(lcu).toHaveTextContent("Cliente cerrado");
     expect(lcu).toHaveClass("text-bad");
 
@@ -67,7 +70,7 @@ describe("TrackingStatusBar", () => {
     expect(screen.getByTitle("lockfile missing")).toHaveTextContent("Cliente cerrado");
 
     rerender(<TrackingStatusBar lcuStatus={{ connected: true }} gamePhase="Lobby" />);
-    const lcu = screen.getByTitle("Draftboard ve el cliente de LoL");
+    const lcu = screen.getByTitle("Five Shift ve el cliente de LoL");
     expect(lcu).toHaveTextContent("Cliente abierto");
     expect(lcu).toHaveClass("text-good");
     const phase = screen.getByTitle("Dónde estás ahora en el cliente de LoL");
@@ -87,6 +90,27 @@ describe("TrackingStatusBar", () => {
     expect(draft).toHaveTextContent("Bloqueos: 1 · Elegidos: 3");
     expect(screen.getByTitle("Dónde estás ahora en el cliente de LoL")).toHaveTextContent("Selección de campeones");
     expect(draft).toHaveClass("text-good");
+  });
+
+  it("counts two locked bans and no picks despite ten slots and a hovered pick", () => {
+    const s = useDraftStore.getState();
+    for (let i = 0; i < 5; i++) {
+      s.setBan("ally", i, null);
+      s.setBan("enemy", i, null);
+    }
+    s.setPick("ally", 0, "14");
+    const ban = { type: "ban", id: 1, actorCellId: 0, championId: 90, completed: true, isAllyAction: true };
+    const actions = [[ban, { ...ban, id: 2, actorCellId: 1, championId: 17 },
+      { ...ban, id: 3, actorCellId: 2, completed: false },
+      { ...ban, id: 4, type: "pick", championId: 14, completed: false }]];
+    render(<TrackingStatusBar lcuStatus={{ connected: true }} gamePhase="ChampSelect" actions={actions} />);
+    expect(screen.getByText("Bloqueos: 2 · Elegidos: 0")).toBeInTheDocument();
+  });
+
+  it("ignores empty ban slots when actions are unavailable", () => {
+    useDraftStore.getState().setBan("enemy", 4, null);
+    render(<TrackingStatusBar lcuStatus={{ connected: true }} gamePhase="Lobby" />);
+    expect(screen.getByText("Sin selección")).toBeInTheDocument();
   });
 
   it("treats bans alone (enemy side) as draft data", () => {
@@ -125,6 +149,17 @@ describe("TrackingStatusBar", () => {
     const liveEl = screen.getByTitle(/Estás en partida pero no llegan datos/);
     expect(liveEl).toHaveTextContent("No llegan datos");
     expect(liveEl).toHaveClass("text-bad");
+  });
+
+  it("names every phase the client can report, reconnecting included", () => {
+    render(<TrackingStatusBar lcuStatus={{ connected: true }} gamePhase={"Reconnect" as GamePhase} />);
+    expect(screen.getByTitle("Dónde estás ahora en el cliente de LoL")).toHaveTextContent("Reconectando");
+
+    const phases = ["None", "Lobby", "Matchmaking", "CheckedIntoTournament", "ReadyCheck", "ChampSelect", "GameStart",
+      "FailedToLaunch", "InProgress", "Reconnect", "WaitingForStats", "PreEndOfGame", "EndOfGame", "TerminatedInError"];
+    for (const names of [es.tracking.phase, en.tracking.phase] as Record<string, string>[]) {
+      expect(phases.filter((p) => !names[p])).toEqual([]);
+    }
   });
 
   it("clears its tick interval on unmount", () => {

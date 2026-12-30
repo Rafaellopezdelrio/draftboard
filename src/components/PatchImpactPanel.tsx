@@ -4,7 +4,8 @@ import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ChampionDb } from "../types/champion";
 import type { ChampionMasteryDto } from "../services/riotApi";
-import { getLatestPatchSummary, type PatchChange } from "../services/patchNotes";
+import { getLatestPatchSummary, PATCH_NOTES_FRESH_MS, type PatchChange } from "../services/patchNotes";
+import { savedNote } from "./ui/savedNote";
 import { Panel } from "./ui/Panel";
 import { displayPatch } from "../data/patchDisplay";
 import { TrendingUp, TrendingDown, RefreshCw, ArrowRightLeft, FileText } from "lucide-react";
@@ -26,6 +27,7 @@ interface Affected {
 function PatchImpactPanelInner({ db, masteries }: Props) {
   const { t } = useTranslation();
   const [affected, setAffected] = useState<Affected[]>([]);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -63,6 +65,7 @@ function PatchImpactPanelInner({ db, masteries }: Props) {
         });
       }
       setAffected(results);
+      setSavedAt(Date.now() - summary.fetchedAt > PATCH_NOTES_FRESH_MS ? summary.fetchedAt : null);
       setLoading(false);
     })();
   }, [db, masteries]);
@@ -81,6 +84,7 @@ function PatchImpactPanelInner({ db, masteries }: Props) {
       summary={displayPatch(db.patch)}
     >
       <div className="space-y-1.5">
+        {savedAt !== null && <p className="text-[11px] text-white/50">{savedNote(t, savedAt)}</p>}
         {affected.map((a) => (
           <ImpactCard key={a.championId} affected={a} />
         ))}

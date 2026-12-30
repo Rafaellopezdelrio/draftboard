@@ -99,8 +99,8 @@ export function formatErrorForClipboard(
   const message = error instanceof Error ? error.message : String(error);
   const stack = error instanceof Error && error.stack ? error.stack : "(no stack)";
   const header = context.viewName
-    ? `Draftboard crash report — ${context.viewName}`
-    : "Draftboard crash report";
+    ? `Five Shift crash report — ${context.viewName}`
+    : "Five Shift crash report";
   // Cap the stack so a runaway trace doesn't blow past clipboard
   // limits or PR-issue body limits. ~3KB leaves room for the header
   // metadata and the message itself.

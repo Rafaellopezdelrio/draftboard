@@ -1,10 +1,10 @@
 // System-level toasts that exist outside the normal request/response
-// flow: service-layer fetch failures, mid-session patch updates, and
-// post-quarantine DB corruption recovery. Each was its own useEffect
-// in App.tsx — collected here so the shell only mounts a single hook
-// for "system events the user must see."
+// flow: service-layer fetch failures and mid-session patch updates.
+// Each was its own useEffect in App.tsx — collected here so the shell
+// only mounts a single hook for "system events the user must see."
+// Damaged data has its own notice (RecoveryNotice), which doesn't expire.
 //
-// All three are pushToast-driven, share the same lifecycle (mount once
+// Both are pushToast-driven, share the same lifecycle (mount once
 // per dependency change), and have no other consumers — so combining
 // them costs nothing.
 
@@ -12,11 +12,6 @@ import { useEffect } from "react";
 import type { Toast } from "../components/ui/ToastContainer";
 import { subscribeFetchFailure } from "../services/fetchNotify";
 import { PATCH_UPDATED_EVENT } from "../state/scheduledJobs";
-import {
-  didRecoverFromCorruption,
-  consumeCorruptionRecovery,
-} from "../db/client";
-import { BOOT_TIMEOUTS_MS } from "../config";
 import { i18n } from "../i18n";
 
 /** One "couldn't refresh" toast per outage, not one per data source. */
@@ -25,7 +20,7 @@ let lastFetchToastAt = 0;
 
 type PushToast = (toast: Omit<Toast, "id">) => number;
 
-/** Mounts all three system-toast effects. `pushToast` should be stable
+/** Mounts both system-toast effects. `pushToast` should be stable
  * across renders (it is — ToastContainer's push is referentially stable). */
 export function useSystemToasts(pushToast: PushToast): void {
   // ── 1. Fetch-failure bridge ──
@@ -67,23 +62,5 @@ export function useSystemToasts(pushToast: PushToast): void {
     }
     window.addEventListener(PATCH_UPDATED_EVENT, onPatchUpdate);
     return () => window.removeEventListener(PATCH_UPDATED_EVENT, onPatchUpdate);
-  }, [pushToast]);
-
-  // ── 3. DB corruption recovery ──
-  // Polled once shortly after mount — by then any first getDb() call
-  // (from prefs load) has set the flag if quarantine + recovery happened.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (didRecoverFromCorruption()) {
-        pushToast({
-          type: "warn",
-          title: i18n.t("systemToast.recoveredTitle"),
-          detail: i18n.t("systemToast.recoveredDetail"),
-          durationMs: 12000,
-        });
-        consumeCorruptionRecovery();
-      }
-    }, BOOT_TIMEOUTS_MS.recoveryProbeDelay);
-    return () => clearTimeout(t);
   }, [pushToast]);
 }

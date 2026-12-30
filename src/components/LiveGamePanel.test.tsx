@@ -227,11 +227,9 @@ describe("LiveGamePanel", () => {
     const { rerender, unmount } = render(<LiveGamePanel />);
 
     expect(screen.getByText("Coach en vivo")).toBeInTheDocument();
-    const critical = screen.getByText(
-      "Mueres demasiado (1/8/2). Prioriza NO morir sobre conseguir kills."
-    );
-    const warn = screen.getByText("HP al 10%: retírate o recall, evita trades.");
-    const good = screen.getByText("Vas +30 CS vs Darius. Transfiere la ventaja: roam u objetivo.");
+    const critical = screen.getByText("Llevas 1/8/2.");
+    const warn = screen.getByText("Vida al 10%.");
+    const good = screen.getByText("Vas +30 CS vs Darius.");
     expect(critical).toHaveClass("text-bad");
     expect(warn).toHaveClass("text-meh");
     expect(good).toHaveClass("text-good");
@@ -240,10 +238,7 @@ describe("LiveGamePanel", () => {
     expect(warn.compareDocumentPosition(good) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     expect(speak).toHaveBeenCalledTimes(1);
-    expect(speak).toHaveBeenCalledWith(
-      "Mueres demasiado (1/8/2). Prioriza NO morir sobre conseguir kills.",
-      "live-deaths-critical"
-    );
+    expect(speak).toHaveBeenCalledWith("Llevas 1/8/2.", "live-deaths-critical");
 
     // Same criticals on the next poll -> not re-spoken.
     rerender(<LiveGamePanel />);
@@ -254,29 +249,16 @@ describe("LiveGamePanel", () => {
     expect(resetSession).toHaveBeenCalledTimes(1);
   });
 
-  it("renders info-level prompts with the neutral style", () => {
-    setGame({
-      gameTime: 900,
-      active: mkActive({ currentGold: 2500 }),
-      players: [mkPlayer({ summonerName: "Me#EUW", position: "UTILITY" })],
-    });
-    render(<LiveGamePanel />);
-    const row = screen.getByText("Tienes 2500 de oro sin gastar. Recall en la próxima ventana de oleada.");
-    expect(row).toHaveClass("text-white/80");
-    expect(speak).not.toHaveBeenCalled();
-  });
-
-  it("says the trinket swap out loud once the support item places wards, though it is not critical", () => {
+  it("says nothing about unspent gold or a trinket to swap, on screen or out loud", () => {
     const stealthWard = { itemID: 3340, count: 1, slot: 6, price: 0, canUse: true, displayName: "Guardián invisible", consumable: false };
     setGame({
       gameTime: 900,
-      active: mkActive(),
+      active: mkActive({ currentGold: 2500 }),
       players: [mkPlayer({ summonerName: "Me#EUW", position: "UTILITY", items: [{ ...stealthWard, itemID: 3866, slot: 0, displayName: "Brújula rúnica" }, stealthWard] })],
     });
     render(<LiveGamePanel />);
-    const line = "Tu objeto de support ya pone wards: cambia el trinket a la Lente del oráculo en tu próxima vuelta a base. Es gratis.";
-    expect(screen.getByText(line)).toHaveClass("text-meh");
-    expect(speak).toHaveBeenCalledWith(line, "live-trinket-swap");
+    expect(screen.queryByText("Coach en vivo")).toBeNull();
+    expect(speak).not.toHaveBeenCalled();
   });
 
   it("suggests item counters for the champion actually being played", () => {
@@ -315,11 +297,6 @@ describe("LiveGamePanel", () => {
     );
     fireEvent.error(img);
     expect(img.style.display).toBe("none");
-
-    // Jinx at level 12 (two items) is on a power spike.
-    expect(
-      screen.getByText("Pico de poder (9/10): fuerza peleas y objetivos ahora.")
-    ).toBeInTheDocument();
   });
 
   it("marks fallback counters as situational and skips them without a champion db", () => {

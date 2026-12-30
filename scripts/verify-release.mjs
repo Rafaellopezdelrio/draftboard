@@ -12,7 +12,7 @@ assert.equal(JSON.parse(readFileSync("package.json", "utf8")).version, version);
 
 const base = `${productName}_${version}_x64`;
 const exe = `nsis/${base}-setup.exe`;
-const files = [exe, exe + ".sig", `msi/${base}_es-ES.msi`, `msi/${base}_en-US.msi`];
+const files = [exe, exe + ".sig"];
 const data = files.map((file) => {
   const bytes = readFileSync(join(root, file));
   assert(bytes.length > 0, "Empty artifact: " + file);

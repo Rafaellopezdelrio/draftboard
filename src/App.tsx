@@ -15,8 +15,8 @@ import { Toaster } from "./components/Toaster";
 import { ViewBoundary } from "./components/ViewBoundary";
 import { PanelBoundary } from "./components/PanelBoundary";
 import {
-  Sparkles,
-  GraduationCap,
+  MessageCircle,
+  History,
   TrendingUp,
   Swords,
   Cog,
@@ -149,10 +149,13 @@ import { PatchImpactPanel } from "./components/PatchImpactPanel";
 import { PlaystylePanel } from "./components/PlaystylePanel";
 import { CommandPalette } from "./components/CommandPalette";
 import { buildAppCommands } from "./components/appCommands";
-import { SideNav } from "./components/SideNav";
+import { TopNav } from "./components/shift/TopNav";
+import { Vestuario } from "./components/shift/Vestuario";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useScheduledJobs } from "./state/scheduledJobs";
 import { useGamePhase } from "./state/inGameDetection";
+import { useAiGate, useAiGatePoll } from "./services/aiGate";
+import { AiOffNotice } from "./components/ui/AiOffNotice";
 import { useTeamMode } from "./hooks/useTeamMode";
 import { liveStyle, orderForTeam } from "./engine/teamStyle";
 import { TeamStyleCard } from "./components/TeamStyleCard";
@@ -162,15 +165,17 @@ import { SelectionTab } from "./components/detail/SelectionTab";
 import { BuildTab } from "./components/detail/BuildTab";
 import { LiveTab } from "./components/detail/LiveTab";
 import { draftCalls } from "./engine/teamDraftCalls";
-import { useLiveGame } from "./hooks/useLiveGame";
+import { clearLiveGameAfterMatch, useLiveGame } from "./hooks/useLiveGame";
 import { findMyPlayer, liveChampionKey, liveRosterKeys } from "./services/liveClient";
 import { lcuPositionToRole } from "./services/lcuService";
+import { ACCOUNT_CHANGED_EVENT } from "./services/accountResolve";
 import { personalStatsByChampion } from "./services/matchRepo";
 import { setRiotProxyUrl } from "./services/riotApi";
+import { shareTermsAnswer, termsAccepted } from "./services/termsConsent";
 import { validateProxyUrl } from "./services/inputValidation";
-import type { ChampionPersonalStat } from "./services/matchRepo";
+import type { ChampionPersonalStat, MatchRow } from "./services/matchRepo";
 import { usePrefsStore } from "./state/prefsStore";
-import { probeRustRecoveryMarker } from "./db/client";
+import { RecoveryNotice } from "./components/RecoveryNotice";
 import { setUiLocale, i18n } from "./i18n";
 import { useTranslation } from "react-i18next";
 import { useAutoActions } from "./state/autoActions";
@@ -230,10 +235,13 @@ function App() {
       reset: s.reset,
     }))
   );
+  // Until the current legal notice is accepted nothing goes out: no names, no
+  // account, no downloads. Everything below that uses the internet waits for it.
+  const termsOk = usePrefsStore((s) => s.loaded && termsAccepted(s.prefs));
   const { status: lcuStatus, session: lcuSession, myPuuid } = useLcuSync();
   const myCellId = useDraftStore((s) => s.myCellId);
   // Both teams' players (rank, solo queue mains), shared with the lobby board.
-  const lobbyScout = useLobbyScout(lcuSession, myPuuid);
+  const lobbyScout = useLobbyScout(termsOk ? lcuSession : null, myPuuid);
   const prefs = usePrefsStore((s) => s.prefs);
   const loadPrefs = usePrefsStore((s) => s.load);
   const prefsLoaded = usePrefsStore((s) => s.loaded);
@@ -243,15 +251,27 @@ function App() {
   // force-refresh after a meta-source change. Declared early so other
   // hooks (useAutoActions, useChampionLockToast) can consume `db`.
   const { db, error, usingStaleCache, retry: retryDbBoot, setDb } =
-    useChampionDbBoot(prefsLoaded, pushToast);
+    useChampionDbBoot(termsOk, pushToast);
   const [showSettings, setShowSettings] = useState(false);
-  const [showCoach, setShowCoach] = useState(false);
+  // The coach's pages start afresh when the account changes, or they would
+  // keep showing (and using) the other account's games, chat and plans.
+  const [accountSwitches, setAccountSwitches] = useState(0);
+  useEffect(() => {
+    const onSwitch = () => setAccountSwitches((n) => n + 1);
+    window.addEventListener(ACCOUNT_CHANGED_EVENT, onSwitch);
+    return () => window.removeEventListener(ACCOUNT_CHANGED_EVENT, onSwitch);
+  }, []);
+  // Menu opens use true. Home passes the exact game, cleared on close.
+  const [review, setShowCoach] = useState<boolean | MatchRow>(false);
+  const showCoach = !!review;
   const [showTrends, setShowTrends] = useState(false);
   const [showChampions, setShowChampions] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
   const [showDiag, setShowDiag] = useState(false);
-  const [showChat, setShowChat] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [chat, setShowChat] = useState<boolean | MatchRow>(false);
+  const showChat = !!chat;
+  // "recovery" opens it at the copies, where the player can go back to one.
+  const [showPrivacy, setShowPrivacy] = useState<boolean | "recovery">(false);
   const [showPalette, setShowPalette] = useState(false);
   const [showTierList, setShowTierList] = useState(false);
   const [showLookup, setShowLookup] = useState(false);
@@ -266,16 +286,17 @@ function App() {
 
   // Push live health → tray tooltip so the user can hover and see
   // "LCU: ✓ · Backend: ✓ · v0.3.0" without opening the app.
-  const netStatus = useNetworkStatus();
+  const netStatus = useNetworkStatus(termsOk);
   useTrayHealth({
     lcuConnected: lcuStatus.connected,
     workerReachable: netStatus.workerReachable,
     online: netStatus.online,
     version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev",
   });
-  const { guideChampionKey, setGuideChampionKey } = useChampionGuideEvent();
+  const { guideChampionKey, guideRole, setGuideChampionKey } = useChampionGuideEvent();
   const [personalStats, setPersonalStats] = useState<ChampionPersonalStat[]>([]);
   const gamePhase = useGamePhase();
+  const hasLobby = !!lcuSession && lcuSession.myTeam.length + lcuSession.theirTeam.length > 0;
   // Game over → drop the board that was kept for the game. The 5 s poll can
   // skip the end-of-game phases, so "was in game, now in lobby" counts too.
   const prevGamePhase = useRef<string | null>(null);
@@ -286,22 +307,29 @@ function App() {
     const ended = now === "PreEndOfGame" || now === "EndOfGame" || now === "WaitingForStats";
     const backToLobby =
       prev === "InProgress" && (now === "Lobby" || now === "None" || now === "Matchmaking" || now === "ReadyCheck");
-    if (ended || backToLobby) clearBoardAfterGame();
+    if (ended || backToLobby) {
+      clearBoardAfterGame();
+      clearLiveGameAfterMatch();
+    }
   }, [gamePhase.phase]);
   // Personal data from LCU (masteries + rank). Rank feeds the coach
   // engine + suggestion engine — boosts mastery weight for unranked
   // players who lack a rank signal to anchor meta calibration.
-  // Read the rank again around the end of each game so the LP stays current.
-  const { masteries, rankTier, rank } = useLcuPersonalData(
-    lcuStatus.connected,
-    gamePhase.phase === "EndOfGame" || gamePhase.phase === "PreEndOfGame" ? "ended" : null
+  // Read the rank again when a game starts and ends so the LP stays current;
+  // "playing" also covers the poll skipping the end-of-game phases.
+  const { masteries, rankTier, rank, masteriesSavedAt, rankSavedAt, rankMissing } = useLcuPersonalData(
+    termsOk && lcuStatus.connected,
+    gamePhase.phase === "InProgress" ? "playing" : gamePhase.phase === "EndOfGame" || gamePhase.phase === "PreEndOfGame" ? "ended" : null
   );
 
   // Post-game auto-coach + "Partida empezada" voice cue. The full
   // in-match → out-of-match state machine lives in useAutoOpenCoach so
   // App.tsx stays focused on layout instead of phase plumbing.
-  useAutoOpenCoach({
+  const reviewGameId = useAutoOpenCoach({
     phase: gamePhase.phase,
+    gameId: gamePhase.gameId,
+    account: accountSwitches,
+    draftActive: hasLobby || gamePhase.phase === "ChampSelect",
     coachAfterMatch: prefs.coachAfterMatch,
     showCoach,
     setShowCoach,
@@ -312,19 +340,16 @@ function App() {
   // across monitors. No-op when overlay-follow pref is off or running
   // outside Tauri (tests, browser).
   useOverlayFollowLol(true);
-  useScheduledJobs(lcuStatus.connected);
+  useScheduledJobs(lcuStatus.connected, termsOk);
 
   // Voice coach lifecycle — init + pref sync. Extracted to hook.
-  useVoiceCoach();
+  useVoiceCoach(termsOk);
 
   // Theme accent variant → <html data-accent>. Extracted into a hook
   // so App.tsx stays focused on layout glue.
   useThemeAccent();
-  // The main window has the left navigation; pages offset by its width.
-  useEffect(() => {
-    document.documentElement.classList.add("has-nav");
-    return () => document.documentElement.classList.remove("has-nav");
-  }, []);
+  const [locker, setLocker] = useState(false);
+  const [example, setExample] = useState("");
 
 
   // Global keyboard shortcuts (palette, role hotkeys, reset, esc) — extracted
@@ -413,7 +438,7 @@ function App() {
   useViewBreadcrumb("PreferencesView", showPrefs);
   useViewBreadcrumb("DiagnosticsView", showDiag);
   useViewBreadcrumb("AiChatView", showChat);
-  useViewBreadcrumb("DataPrivacyView", showPrivacy);
+  useViewBreadcrumb("DataPrivacyView", !!showPrivacy);
   useViewBreadcrumb("TierListView", showTierList);
   useViewBreadcrumb("ProPlayersView", showProPlayers);
   useViewBreadcrumb("ProfileView", showProfile);
@@ -433,15 +458,15 @@ function App() {
   });
 
   useEffect(() => {
-    // Probe the Rust pre-boot recovery marker BEFORE loading prefs so
-    // the flag is set by the time the toast effect (further down) runs.
-    // Race-safe: probeRustRecoveryMarker is idempotent and Rust deletes
-    // the marker after the first successful read.
-    probeRustRecoveryMarker().finally(() => loadPrefs());
+    void loadPrefs();
   }, [loadPrefs]);
 
+  useEffect(() => {
+    if (prefsLoaded) shareTermsAnswer(termsOk);
+  }, [prefsLoaded, termsOk]);
+
   // Mirrors the reports opt-in → localStorage, usage counter, error capture.
-  useTelemetryConsent(prefs.telemetryEnabled, prefsLoaded);
+  useTelemetryConsent(prefs.telemetryEnabled, prefsLoaded, termsOk);
 
   // Sync Riot proxy URL into the API client whenever prefs change. Lets the
   // user toggle proxy mode without restarting the app.
@@ -481,8 +506,7 @@ function App() {
   useLcuConnectToasts(lcuStatus);
   useChampionLockToast(db);
 
-  // System-level toasts: fetch failures + patch update + DB corruption
-  // recovery. All three combined into one hook to keep the shell clean.
+  // System-level toasts: fetch failures + patch update.
   useSystemToasts(pushToast);
 
   // Auto-jump to the Build tab the moment the user locks a champion — that's
@@ -658,7 +682,8 @@ function App() {
     suggestedKeys,
     teamMode: teamMode.active,
     teamStyle,
-    inChampSelect: gamePhase.phase === "ChampSelect",
+    phase: gamePhase.phase,
+    gameId: gamePhase.gameId,
   });
 
   // Adopt the live role in-game (authoritative lane). Inert out-of-game
@@ -687,9 +712,12 @@ function App() {
   // Both layouts start at Home. The detailed tabs belong to a game or a draft.
   const hasRosterData = allyKeys.length + enemyKeys.length + bannedKeys.length > 0;
   const liveActive = gamePhase.phase === "InProgress" || liveGame.inGame;
-  const hasLobby = !!lcuSession && lcuSession.myTeam.length + lcuSession.theirTeam.length > 0;
+  useAiGatePoll(accountSwitches, gamePhase.phase, liveGame.inGame);
+  const aiGate = useAiGate();
+  const adviceGate = useAiGate(true);
   const idle = !liveActive && gamePhase.phase !== "ChampSelect" && gamePhase.phase !== "GameStart" && !hasLobby;
   useEffect(() => { setViewOverride(null); }, [idle]);
+  useEffect(() => { if (!idle) { setLocker(false); setExample(""); } }, [idle]);
   const showHome = idle && (viewOverride === "home" || (!hasRosterData && !buildChampionKey));
   const mainView: "full" | "live" | "draft" | "home" =
     viewOverride === "full" ? "full"
@@ -698,6 +726,18 @@ function App() {
     : liveActive ? "live" : "draft";
   const buildRole: Role | null =
     myRole ?? (noLaneMode && buildChampId ? CHAMPION_ROLES[buildChampId]?.[0] ?? null : null);
+
+  // What to pick, ban or build is not shown in a game, nor while nobody can
+  // tell: taken off the screen, so nothing old is left behind. The players' own
+  // numbers stay.
+  const adviceOff = db && adviceGate !== "open" && (
+    <section className="rounded-2xl bg-bg-elev/60 border border-border-subtle p-4 flex flex-col gap-3" data-testid="advice-off">
+      <AiOffNotice advice />
+      <PanelBoundary name="SoloQRoster">
+        <SoloQRoster db={db} scout={lobbyScout} />
+      </PanelBoundary>
+    </section>
+  );
 
   // Auto-hide the draft board when there's nothing to draft AND we're connected
   // to the LCU: Riot's anonymized champ select hides every championId, so the
@@ -764,7 +804,7 @@ function App() {
   if (!db) {
     return (
       <TermsGate>
-        <main className="min-h-full p-4 space-y-4">
+        <main className="min-h-full p-4 space-y-4" style={{ paddingLeft: "calc(var(--nav-w) + 16px)" }}>
           {/* Replicate the real layout with skeletons so content lands in
               place when the DB resolves — avoids the page jump from a
               full-screen spinner to a full-screen layout. */}
@@ -787,7 +827,7 @@ function App() {
     );
   }
 
-  // Left navigation: one place open at a time. goTo() closes every page view
+  // Top navigation: one place open at a time. goTo() closes every page view
   // (and the champion guide) before opening the chosen one; no argument = Home.
   const pageSetters = [
     setShowSettings, setShowCoach, setShowTrends, setShowChampions,
@@ -800,6 +840,10 @@ function App() {
     open?.(true);
     // Pages render at the top; a scrolled window would show the new page off-screen.
     window.scrollTo(0, 0);
+  };
+  const openRecovery = () => {
+    goTo();
+    setShowPrivacy("recovery");
   };
   const activeNav = showChat ? "ai"
     : showTierList ? "tier"
@@ -816,45 +860,57 @@ function App() {
     : idle && mainView !== "home" ? null
     : "home";
 
+  const teamPreview = locker && mainView === "home" && activeNav === "home";
   return (
     <TermsGate>
-    <main className="min-h-full p-4 space-y-4" style={{ paddingLeft: "calc(var(--nav-w) + 16px)" }}>
-      <UpdateBanner />
-      <NetworkStatusBanner />
-      <FirstRunHealthBanner
-        lcuConnected={lcuStatus.connected}
-        onShowDiagnostics={() => setShowDiag(true)}
-      />
-      <OverlayCompatBanner />
-      <PatchNewBanner db={db} masteries={masteries} />
-      {/* Tracking diagnostic strip — shown only when there's something to
-        * track (LCU connected OR a live game phase). On the idle launch
-        * screen it was a row of empty "—" pills that read like a dev HUD;
-        * hiding it there keeps the app clean and professional. The header's
-        * own connection chip still shows LCU state when disconnected, and the
-        * full health table lives in Diagnostics. */}
-      {(lcuStatus.connected || !!gamePhase.phase) && (
-        <TrackingStatusBar lcuStatus={lcuStatus} gamePhase={gamePhase.phase} />
-      )}
-      <SideNav
+    <main className="shift-window min-h-full">
+      <TopNav
+        key={idle ? "idle" : "playing"}
         active={activeNav}
-        connected={lcuStatus.connected}
-        connectedLabel={t("nav.connected")}
-        waitingLabel={t("nav.waitingClient")}
-        patchLabel={`${t("nav.patch")} ${displayPatch(db.patch)}`}
+        team={teamPreview}
+        idle={idle}
+        moment={mainView === "home" ? null : mainView === "live" ? "live" : mainView === "draft" ? "picks" : centerTab}
+        onTab={tab => {
+          goTo();
+          setCenterTab(tab);
+          setViewOverride("full");
+        }}
+        demo={setExample}
+        onMode={team => {
+          goTo();
+          setLocker(team);
+          setExample("");
+          setViewOverride(idle ? "home" : null);
+        }}
+        language={<div className="lang" role="group" aria-label={t("nav.uiLanguage")}>
+            {(["es", "en"] as const).map((loc) => (
+              <button
+                key={loc}
+                onClick={() => {
+                  setPref("uiLocale", loc);
+                  // The coach follows the app language (Preferences can still split them).
+                  setPref("aiCoachLanguage", loc);
+                }}
+                aria-pressed={uiLocale === loc}
+                className={uiLocale === loc ? "on" : ""}
+              >
+                {loc}
+              </button>
+            ))}
+          </div>}
         groups={[
           [
             { key: "home", label: t("nav.home"), icon: <Home />, onClick: () => { goTo(); setViewOverride(idle ? "home" : null); } },
             { key: "profile", label: t("nav.profile"), icon: <User />, onClick: () => goTo(setShowProfile) },
-            { key: "live", label: t("nav.liveGame"), icon: <Radio />, onClick: () => goTo(setShowLiveGame), dot: gamePhase.phase === "InProgress" },
-            { key: "ai", label: t("nav.aiCoach"), icon: <Sparkles />, onClick: () => goTo(setShowChat) },
+            { key: "live", label: t("commands.live"), icon: <Radio />, onClick: () => goTo(setShowLiveGame), dot: liveActive },
+            { key: "ai", label: t("commands.chat"), icon: <MessageCircle />, onClick: () => goTo(setShowChat) },
           ],
           [
             { key: "tier", label: t("nav.tierList"), icon: <Trophy />, onClick: () => goTo(setShowTierList) },
-            { key: "search", label: t("nav.search"), icon: <UserSearch />, onClick: () => goTo(setShowLookup) },
+            { key: "search", label: t("shift.findPlayer"), icon: <UserSearch />, onClick: () => goTo(setShowLookup) },
           ],
           [
-            { key: "coach", label: t("nav.postGameCoach"), icon: <GraduationCap />, onClick: () => goTo(setShowCoach) },
+            { key: "coach", label: t("shift.review"), icon: <History />, onClick: () => goTo(setShowCoach) },
             { key: "trends", label: t("nav.trends"), icon: <TrendingUp />, onClick: () => goTo(setShowTrends) },
             { key: "champions", label: t("nav.champions"), icon: <Swords />, onClick: () => goTo(setShowChampions) },
             { key: "lesson", label: t("nav.lessonPlan"), icon: <Calendar />, onClick: () => goTo(setShowLessonPlan) },
@@ -878,7 +934,29 @@ function App() {
           { key: "feedback", label: t("nav.feedback"), icon: <MessageSquare />, onClick: () => setShowFeedback(true) },
         ]}
       />
-      <header className="flex items-center justify-between flex-wrap gap-3">
+      <div className={teamPreview ? "" : "shift-content space-y-4"}>
+      <UpdateBanner />
+      <NetworkStatusBanner />
+      <FirstRunHealthBanner
+        lcuConnected={lcuStatus.connected}
+        onShowDiagnostics={() => setShowDiag(true)}
+      />
+      <OverlayCompatBanner />
+      {!teamPreview && (
+        <PanelBoundary name="PatchNewBanner">
+          <PatchNewBanner db={db} masteries={masteries} />
+        </PanelBoundary>
+      )}
+      {/* Tracking diagnostic strip — shown only when there's something to
+        * track (LCU connected OR a live game phase). On the idle launch
+        * screen it was a row of empty "—" pills that read like a dev HUD;
+        * hiding it there keeps the app clean and professional. The header's
+        * own connection chip still shows LCU state when disconnected, and the
+        * full health table lives in Diagnostics. */}
+      {(lcuStatus.connected || !!gamePhase.phase) && (
+        <TrackingStatusBar lcuStatus={lcuStatus} gamePhase={gamePhase.phase} actions={lcuSession?.actions} />
+      )}
+      {!teamPreview && <header className="flex items-center justify-between flex-wrap gap-3">
         <button
           type="button"
           onClick={() => setShowPalette(true)}
@@ -921,54 +999,47 @@ function App() {
               </option>
             ))}
           </select>
-          {/* UI language toggle — always visible so users never confuse it
-              with the AI-coach language picker buried in Preferences. */}
-          <div className="iv-seg" role="group" aria-label={t("nav.uiLanguage")}>
-            {(["es", "en"] as const).map((loc) => (
-              <button
-                key={loc}
-                onClick={() => {
-                  setPref("uiLocale", loc);
-                  // The coach follows the app language (Preferences can still split them).
-                  setPref("aiCoachLanguage", loc);
-                }}
-                aria-pressed={uiLocale === loc}
-                className="iv-seg-key uppercase"
-              >
-                {loc}
-              </button>
-            ))}
+          <div className="flex items-center gap-3 text-xs text-white/70">
+            <span>{lcuStatus.connected ? t("nav.connected") : t("nav.waitingClient")}</span>
+            <span>{t("nav.patch")} {displayPatch(db.patch)}</span>
           </div>
         </div>
-      </header>
+      </header>}
 
 
       {/* Simple view (default): one plain screen per moment — home, draft
           (ban / pick / buy) and in game. The full panels sit behind details. */}
-      {mainView === "home" ? (
+      {teamPreview ? (
+        <Vestuario demo={setExample} />
+      ) : mainView === "home" ? (
         <>
-        {teamMode.active && (
-          <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} />
+        {teamMode.active && !adviceOff && (
+          <PanelBoundary name="TeamStyleCard">
+            <TeamStyleCard style={teamStyle} suggested={teamMode.suggested} team={teamChamps} />
+          </PanelBoundary>
         )}
+        <PanelBoundary name="SimpleHomeView">
         <SimpleHomeView
           db={db}
           rank={rank}
+          rankSavedAt={rankSavedAt}
+          rankMissing={rankMissing}
           refreshKey={gamePhase.phase}
-          onOpenReview={() => setShowCoach(true)}
-          onOpenChat={() => setShowChat(true)}
+          onOpenReview={setShowCoach}
+          onOpenChat={setShowChat}
           onShowDetails={() => { setCenterTab("picks"); setViewOverride("full"); }}
         />
+        </PanelBoundary>
         </>
       ) : mainView === "live" ? (
+        <PanelBoundary name="SimpleLiveView">
         <SimpleLiveView
           db={db}
-          buildChampionKey={buildChampionKey}
-          buildRole={buildRole}
-          enemyKeys={enemyKeys}
           noLaneMode={noLaneMode}
           onShowDetails={() => setViewOverride("full")}
         />
-      ) : mainView === "draft" ? (
+        </PanelBoundary>
+      ) : mainView === "draft" ? (adviceOff ||
         <>
         {/* The rival scout's voice and toasts ("on a streak", one-trick) also
             in the simple view; its cards stay behind details. */}
@@ -984,6 +1055,7 @@ function App() {
             </PanelBoundary>
           </div>
         )}
+        <PanelBoundary name="SimpleDraftView">
         <SimpleDraftView
           db={db}
           role={myRole}
@@ -1015,6 +1087,7 @@ function App() {
           playersCard={<SoloQRoster db={db} scout={lobbyScout} />}
           onShowDetails={() => setViewOverride("full")}
         />
+        </PanelBoundary>
         </>
       ) : (
         <>
@@ -1028,29 +1101,8 @@ function App() {
         </button>
       )}
 
-      {/* Detailed view: three tabs, one per moment of the game. */}
-      <div className="flex gap-1 p-1 bg-bg-elev rounded-lg border border-border-subtle">
-        {(
-          [
-            ["picks", t("tabs.picks")],
-            ["build", t("tabs.build")],
-            ["live", t("tabs.live")],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setCenterTab(id)}
-            aria-pressed={centerTab === id}
-            className={`flex-1 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-              centerTab === id ? "bg-accent text-white" : "text-white/55 hover:text-white hover:bg-bg-hover"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {centerTab === "picks" && (
+      {centerTab === "picks" && (adviceOff ||
+        <PanelBoundary name="SelectionTab">
         <SelectionTab
           db={db}
           session={idle ? null : lcuSession}
@@ -1075,10 +1127,11 @@ function App() {
           noLaneMode={noLaneMode}
           manualBoard={showDraftBoard ? <DraftBoard db={db} lcuConnected={lcuStatus.connected} /> : null}
         />
+        </PanelBoundary>
       )}
 
       {centerTab === "build" &&
-        (buildChampionKey && buildRole ? (
+        (adviceOff || (buildChampionKey && buildRole ? (
           <PanelBoundary name="BuildTab">
             <BuildTab db={db} championKey={buildChampionKey} role={buildRole} enemyKeys={enemyKeys} counters={liveCounters} />
           </PanelBoundary>
@@ -1086,7 +1139,7 @@ function App() {
           <div className="text-center text-white/40 text-xs py-10 px-4 border border-dashed border-border-subtle rounded-lg">
             {t("tabs.buildEmpty")}
           </div>
-        ))}
+        )))}
 
       {/* In game the tab stays mounted (hidden on the other tabs) so the
           live voice coach keeps talking and doesn't repeat its alerts. */}
@@ -1106,7 +1159,7 @@ function App() {
         </>
       )}
 
-      <AppFooter
+      {!teamPreview && <AppFooter
         onShowChangelog={() => {
           // Click on the version pill → show the changelog for THIS
           // build, regardless of whether the user has dismissed it
@@ -1115,7 +1168,7 @@ function App() {
           setForceChangelogVersion(v);
         }}
         onShowDiagnostics={() => setShowDiag(true)}
-      />
+      />}
       {forceChangelogVersion && (
         <ChangelogModal
           forceVersion={forceChangelogVersion}
@@ -1124,6 +1177,8 @@ function App() {
       )}
 
       <Toaster />
+      {/* That page says the same and more: the notice is back when it closes. */}
+      {!showPrivacy && <RecoveryNotice onOpen={openRecovery} />}
       {/* Each lazy view wrapped in ViewBoundary so a crash inside one
           view doesn't take down the whole app (the root SentryErrorBoundary
           would otherwise blank the screen). ViewBoundary tags Sentry with
@@ -1135,12 +1190,17 @@ function App() {
           </ViewBoundary>
         )}
         {showCoach && (
-          <ViewBoundary viewName="CoachView" onClose={() => setShowCoach(false)}>
-            <CoachView db={db} onClose={() => setShowCoach(false)} />
+          <ViewBoundary key={`coach-${accountSwitches}`} viewName="CoachView" onClose={() => setShowCoach(false)}>
+            <CoachView
+              db={db}
+              reviewGameId={reviewGameId}
+              initialMatch={typeof review === "object" ? review : undefined}
+              onClose={() => setShowCoach(false)}
+            />
           </ViewBoundary>
         )}
         {showTrends && (
-          <ViewBoundary viewName="TrendsView" onClose={() => setShowTrends(false)}>
+          <ViewBoundary key={`trends-${accountSwitches}`} viewName="TrendsView" onClose={() => setShowTrends(false)}>
             <TrendsView db={db} onClose={() => setShowTrends(false)} rankTier={rankTier} />
           </ViewBoundary>
         )}
@@ -1151,7 +1211,7 @@ function App() {
         )}
         {showPrefs && (
           <ViewBoundary viewName="PreferencesView" onClose={() => setShowPrefs(false)}>
-            <PreferencesView onClose={() => setShowPrefs(false)} />
+            <PreferencesView onClose={() => setShowPrefs(false)} onOpenRecovery={openRecovery} />
           </ViewBoundary>
         )}
         {showDiag && (
@@ -1160,13 +1220,20 @@ function App() {
           </ViewBoundary>
         )}
         {showChat && (
-          <ViewBoundary viewName="AiChatView" onClose={() => setShowChat(false)}>
-            <AiChatView db={db} onClose={() => setShowChat(false)} />
+          <ViewBoundary key={`chat-${accountSwitches}`} viewName="AiChatView" onClose={() => setShowChat(false)}>
+            <AiChatView
+              key={typeof chat === "object" ? chat.matchId : "general"}
+              db={db}
+              focusMatch={typeof chat === "object" ? chat : undefined}
+              off={aiGate !== "open"}
+              unsure={aiGate === "unknown"}
+              onClose={() => setShowChat(false)}
+            />
           </ViewBoundary>
         )}
         {showPrivacy && (
           <ViewBoundary viewName="DataPrivacyView" onClose={() => setShowPrivacy(false)}>
-            <DataPrivacyView onClose={() => setShowPrivacy(false)} />
+            <DataPrivacyView atRecovery={showPrivacy === "recovery"} onClose={() => setShowPrivacy(false)} />
           </ViewBoundary>
         )}
         {showTierList && (
@@ -1174,9 +1241,9 @@ function App() {
             <TierListView
               db={db}
               onClose={() => setShowTierList(false)}
-              onSelectChampion={(k) => {
+              onSelectChampion={(k, role) => {
                 setShowTierList(false);
-                setGuideChampionKey(k);
+                setGuideChampionKey(k, role);
               }}
               onDbUpdate={setDb}
             />
@@ -1193,7 +1260,7 @@ function App() {
           </ViewBoundary>
         )}
         {showLessonPlan && (
-          <ViewBoundary viewName="LessonPlanView" onClose={() => setShowLessonPlan(false)}>
+          <ViewBoundary key={`plan-${accountSwitches}`} viewName="LessonPlanView" onClose={() => setShowLessonPlan(false)}>
             <LessonPlanView db={db} onClose={() => setShowLessonPlan(false)} />
           </ViewBoundary>
         )}
@@ -1207,7 +1274,10 @@ function App() {
             <ProfileView
               db={db}
               rank={rank}
+              rankSavedAt={rankSavedAt}
+              rankMissing={rankMissing}
               masteries={masteries}
+              masteriesSavedAt={masteriesSavedAt}
               onClose={() => setShowProfile(false)}
               accountPanels={
                 <>
@@ -1228,6 +1298,7 @@ function App() {
             <ChampionGuideView
               db={db}
               championKey={guideChampionKey}
+              role={guideRole}
               onClose={() => setGuideChampionKey(null)}
             />
           </ViewBoundary>
@@ -1271,6 +1342,14 @@ function App() {
           shown one. Suppressed on first install. No-op when no entry
           exists for the current version. */}
       <ChangelogModal />
+      </div>
+      {teamPreview && example && (
+        <dialog ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setExample("")} className="shift-notice">
+          <h2>{example} · Demo</h2>
+          <p>{t("shift.demoOnly")}</p>
+          <button onClick={() => setExample("")}>{t("shift.close")}</button>
+        </dialog>
+      )}
     </main>
     </TermsGate>
   );

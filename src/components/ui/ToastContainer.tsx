@@ -165,9 +165,9 @@ function ToastCard({
     { ring: string; bg: string; text: string; Icon: typeof Info }
   > = {
     info: { ring: "ring-white/30", bg: "bg-bg-card/95", text: "text-white", Icon: Info },
-    success: { ring: "ring-good/40", bg: "bg-good/10", text: "text-good", Icon: CheckCircle2 },
-    warn: { ring: "ring-meh/40", bg: "bg-meh/10", text: "text-meh", Icon: AlertTriangle },
-    error: { ring: "ring-bad/40", bg: "bg-bad/15", text: "text-bad", Icon: AlertCircle },
+    success: { ring: "ring-good/40", bg: "bg-bg-card/95", text: "text-good", Icon: CheckCircle2 },
+    warn: { ring: "ring-meh/40", bg: "bg-bg-card/95", text: "text-meh", Icon: AlertTriangle },
+    error: { ring: "ring-bad/40", bg: "bg-bg-card/95", text: "text-bad", Icon: AlertCircle },
   };
   const v = variants[toast.type];
   return (

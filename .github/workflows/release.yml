@@ -69,12 +69,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Draftboard ${{ github.ref_name }}
+          name: Five Shift ${{ github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
             src-tauri/target/release/bundle/nsis/${{ steps.verify.outputs.base }}-setup.exe
             src-tauri/target/release/bundle/nsis/${{ steps.verify.outputs.base }}-setup.exe.sig
-            src-tauri/target/release/bundle/msi/${{ steps.verify.outputs.base }}_es-ES.msi
-            src-tauri/target/release/bundle/msi/${{ steps.verify.outputs.base }}_en-US.msi
             src-tauri/target/release/bundle/SHA256SUMS.txt

@@ -5,11 +5,11 @@ import {
   saveMatch,
   existingMatchIds,
   dropLcuTwins,
-  gameIdOf,
+  isStoredGame,
   storedMatchEnds,
-  claimUnownedMatches,
 } from "./matchRepo";
-import { linkDraftToMatch } from "./draftsRepo";
+import { claimConfirmedByRiot } from "./unowned";
+import { linkDrafts } from "./draftsRepo";
 import {
   lcuMasteries,
   lcuRecentMatches,
@@ -28,6 +28,7 @@ import { loadSettings } from "./settingsRepo";
 import { followClientAccount, regionFromClient } from "./accountResolve";
 import { getCurrentSummoner } from "./lcuService";
 import { trackFeature } from "./reports";
+import { requireTerms } from "./termsConsent";
 
 export interface SyncProgress {
   source: "LCU" | "Riot API" | "none";
@@ -72,7 +73,8 @@ export function syncPersonalData(
 ): Promise<SyncResult> {
   if (syncInFlight) return syncInFlight;
   syncInFlight = runSync(onProgress)
-    .then((result) => {
+    .then(async (result) => {
+      await linkDrafts().catch(() => {});
       trackFeature(result.source === "Riot API" ? "sync-riot" : result.source === "LCU" ? "sync-lcu" : "sync-none");
       if (result.matches > 0 && typeof window !== "undefined")
         window.dispatchEvent(new CustomEvent(MATCHES_SYNCED_EVENT, { detail: result }));
@@ -87,20 +89,28 @@ export function syncPersonalData(
 async function runSync(
   onProgress: (p: SyncProgress) => void = () => {}
 ): Promise<SyncResult> {
-  // Games stored before they carried an account belong to the account saved
-  // until now — claimed before a possible switch to another account.
-  const before = await loadSettings();
-  if (before?.puuid) await claimUnownedMatches(before.puuid).catch(() => {});
+  requireTerms();
   // The account logged into the client is the app's account (clean install,
   // or a switch to a smurf): its games are stored and read apart.
-  const cfg = (await followClientAccount().catch(() => null)) ?? before;
-  if (cfg?.puuid) await claimUnownedMatches(cfg.puuid).catch(() => {});
+  const cfg = (await followClientAccount().catch(() => null)) ?? (await loadSettings());
 
   // 1. Prefer Riot API when key OR proxy is available + we know the puuid
   const hasRiotAccess = !!cfg?.apiKey || !!getRiotProxyUrl();
   if (hasRiotAccess && cfg?.puuid) {
     try {
-      return await riotApiSync(cfg, onProgress);
+      const result = await riotApiSync(cfg, onProgress);
+      // A successful Riot listing can still omit games present in the client.
+      // Only supplement it for a verified current account.
+      try {
+        const owner = await lcuGamesAccount(cfg);
+        if (owner) {
+          const recent = await lcuRecentMatches(20, owner.local);
+          if (recent.length) result.matches += await saveClientGames(recent, owner.account, cfg.region, onProgress);
+        }
+      } catch {
+        // Client closed or unavailable: keep the successful Riot sync.
+      }
+      return result;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       onProgress({
@@ -117,7 +127,7 @@ async function runSync(
   }
 
   // 2. Try LCU
-  const lcuResult = await tryLcuSync(onProgress, await lcuGamesAccount(cfg));
+  const lcuResult = await tryLcuSync(onProgress, await lcuGamesAccount(cfg), cfg?.region ?? null);
   if (lcuResult) return lcuResult;
 
   onProgress({ source: "none", done: 0, total: 0, message: "No data source available", messageKey: "sync.noSource" });
@@ -128,26 +138,33 @@ async function runSync(
  * Which account the client's games are stored under: the saved one when the
  * client is logged into it, none when no account is saved yet, and false
  * (don't store them) when the client is on another account the app couldn't
- * switch to — that would mix a smurf's games into the main's.
+ * switch to, or doesn't say which — that would mix a smurf's games into the
+ * main's. `local` is the same player as the client numbers them, to ask it for
+ * that player's games and no one else's.
  */
-async function lcuGamesAccount(cfg: { puuid?: string; riotIdName: string; riotIdTag: string; region: string } | null): Promise<string | null | false> {
+async function lcuGamesAccount(
+  cfg: { puuid?: string; riotIdName: string; riotIdTag: string; region: string } | null
+): Promise<GamesOwner> {
   if (!cfg?.puuid) return null;
   const me = await getCurrentSummoner().catch(() => null);
-  if (!me?.gameName) return cfg.puuid;
+  if (!me?.gameName) return false;
   const same =
     me.gameName.trim().toLowerCase() === cfg.riotIdName.trim().toLowerCase() &&
     (me.tagLine ?? "").trim().toLowerCase() === cfg.riotIdTag.trim().toLowerCase() &&
     (regionFromClient(me.region) ?? cfg.region) === cfg.region;
-  return same ? cfg.puuid : false;
+  return same ? { account: cfg.puuid, local: me.puuid ?? "" } : false;
 }
+
+type GamesOwner = { account: string; local: string } | null | false;
 
 async function tryLcuSync(
   onProgress: (p: SyncProgress) => void,
-  account: string | null | false = null
+  owner: GamesOwner = null,
+  region: string | null = null
 ): Promise<SyncResult | null> {
   onProgress({ source: "LCU", done: 0, total: 1, message: "Conectando al cliente...", messageKey: "sync.connecting" });
   const [matches, masteries, rank] = await Promise.all([
-    lcuRecentMatches(20).catch(() => []),
+    (owner ? lcuRecentMatches(20, owner.local) : lcuRecentMatches(20)).catch(() => []),
     lcuMasteries().catch(() => []),
     lcuRank().catch(() => null),
   ]);
@@ -156,20 +173,20 @@ async function tryLcuSync(
     return null; // LCU didn't respond, fall through
   }
 
-  const known = await existingMatchIds();
-  // Compare by numeric game id: the Riot API stores the same game as
-  // "<PLATFORM>_<id>", so an exact-id check would save it again as "LCU_<id>".
-  const knownGames = new Set(Array.from(known, gameIdOf));
+  const saved = owner === false ? 0 : await saveClientGames(matches, owner?.account ?? null, region, onProgress);
+  return { matches: saved, masteries: masteries.length, rank, source: "LCU" };
+}
+
+async function saveClientGames(
+  matches: Awaited<ReturnType<typeof lcuRecentMatches>>,
+  account: string | null,
+  region: string | null,
+  onProgress: (p: SyncProgress) => void
+): Promise<number> {
   let saved = 0;
   for (let i = 0; i < matches.length; i++) {
-    if (account === false) break;
-    if (knownGames.has(gameIdOf(matches[i].matchId))) continue;
-    await saveMatch(matches[i], account);
-    await linkDraftToMatch(
-      matches[i].matchId,
-      matches[i].championId,
-      matches[i].gameEndTimestampMs
-    ).catch(() => {});
+    if (await isStoredGame(matches[i], account, region)) continue;
+    await saveMatch(matches[i], account, region);
     saved++;
     onProgress({
       source: "LCU",
@@ -180,12 +197,14 @@ async function tryLcuSync(
       messageParams: { done: i + 1, total: matches.length },
     });
   }
-  return {
-    matches: saved,
-    masteries: masteries.length,
-    rank,
-    source: "LCU",
-  };
+  return saved;
+}
+
+/** Account and season whose games were all read since the app opened. */
+let seasonRead = "";
+
+export function __testOnly_resetSeasonRead(): void {
+  seasonRead = "";
 }
 
 async function riotApiSync(
@@ -194,16 +213,13 @@ async function riotApiSync(
 ): Promise<SyncResult> {
   onProgress({ source: "Riot API", done: 0, total: 1, message: "Listando partidas...", messageKey: "sync.listing" });
   const ids = await getRecentMatchIds(cfg, cfg.puuid!, 50);
-  const known = await existingMatchIds();
+  const known = await existingMatchIds(cfg.puuid ?? null);
   const todo = ids.filter((id) => !known.has(id));
   let saved = 0;
   for (let i = 0; i < todo.length; i++) {
     try {
       const m = await getMatch(cfg, cfg.puuid!, todo[i]);
       await saveMatch(m, cfg.puuid ?? null);
-      await linkDraftToMatch(m.matchId, m.championId, m.gameEndTimestampMs).catch(
-        () => {}
-      );
       saved++;
     } catch {
       // skip
@@ -219,11 +235,18 @@ async function riotApiSync(
   }
   // The whole season of ranked and Clash games, so "Mis campeones" and the
   // personal pick/ban data count every game played, not only the last 50.
+  // Once it has all been read, new games show up in the last 50 above: listing
+  // every page again on each 5-minute sync only spends Riot requests.
+  const season = `${cfg.region}:${cfg.puuid}:${seasonStartMs()}`;
   try {
-    saved += await backfillSeason(cfg, onProgress);
+    if (seasonRead !== season || (todo.length > 0 && todo.length === ids.length)) {
+      seasonRead = "";
+      saved += await backfillSeason(cfg, onProgress, Date.now(), () => (seasonRead = season));
+    }
   } catch {
     // keep what was saved; the next sync carries on from there
   }
+  await claimConfirmedByRiot(cfg, cfg.puuid!).catch(() => {});
   // Games saved earlier through the LCU fallback now have a Riot twin: keep
   // only the Riot row so personal stats don't count them twice. Best-effort.
   try {
@@ -261,11 +284,14 @@ export function seasonStartMs(now = Date.now()): number {
 export async function backfillSeason(
   cfg: RiotConfig & { puuid?: string },
   onProgress: (p: SyncProgress) => void,
-  now = Date.now()
+  now = Date.now(),
+  /** Called when nothing was left out: no page or game failed. */
+  onComplete: () => void = () => {}
 ): Promise<number> {
   const since = seasonStartMs(now);
-  const ends = await storedMatchEnds();
+  const ends = await storedMatchEnds(cfg.puuid ?? null);
   let saved = 0;
+  let missing = false;
   for (const queue of SEASON_QUEUES) {
     for (let start = 0; start <= MAX_START; start += PAGE) {
       const ids = await getRecentMatchIds(cfg, cfg.puuid!, PAGE, queue, start);
@@ -274,14 +300,16 @@ export async function backfillSeason(
         let end = ends.get(id);
         if (end === undefined) {
           const m = await getMatch(cfg, cfg.puuid!, id).catch(() => null);
-          if (!m) continue;
+          if (!m) {
+            missing = true;
+            continue;
+          }
           end = m.gameEndTimestampMs;
           if (end < since) {
             reachedOlder = true;
             break;
           }
           await saveMatch(m, cfg.puuid ?? null);
-          await linkDraftToMatch(m.matchId, m.championId, m.gameEndTimestampMs).catch(() => {});
           ends.set(id, end);
           saved++;
           onProgress({
@@ -300,5 +328,6 @@ export async function backfillSeason(
       if (reachedOlder || ids.length < PAGE) break;
     }
   }
+  if (!missing) onComplete();
   return saved;
 }

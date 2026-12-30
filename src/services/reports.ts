@@ -8,6 +8,7 @@
 // deleted when the user says no.
 
 import { WORKER_BASE_URL } from "../config";
+import { termsAcceptedInMainWindow } from "./termsConsent";
 
 export type ReportKind = "suggestion" | "bug" | "error";
 
@@ -34,12 +35,13 @@ export function sendReport(kind: ReportKind, message: string, details?: string):
 export function technicalDetails(): string {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const os = /Windows NT [\d.]+/.exec(ua)?.[0] ?? "unknown OS";
-  return `Draftboard ${APP_VERSION} · ${os}`;
+  return `Five Shift ${APP_VERSION} · ${os}`;
 }
 
 function hasConsent(): boolean {
   try {
-    return localStorage.getItem(CONSENT_KEY) === "true";
+    // An old yes doesn't count while a new legal notice waits for an answer.
+    return termsAcceptedInMainWindow() && localStorage.getItem(CONSENT_KEY) === "true";
   } catch {
     return false;
   }
@@ -88,7 +90,7 @@ export function trackFeature(name: string): void {
 }
 
 /** A new install: sent once, when the player accepts the terms for the
- * first time (updates keep the acceptance, so they never send it). Only the
+ * first time AND ticks the reports box (updates never send it). Only the
  * version; no id. Not sent from the DEV build. Failures are ignored. */
 export function reportInstall(): void {
   if (import.meta.env.DEV) return;

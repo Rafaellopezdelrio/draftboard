@@ -309,6 +309,13 @@ describe("lcuRecentMatches", () => {
     expect(requestedPaths()).toEqual([SUMMONER]);
   });
 
+  it("returns [] without fetching history when it is not the player asked for", async () => {
+    routeLcu({ [SUMMONER]: { puuid: "me" } });
+    expect(await lcuRecentMatches(20, "someone-else")).toEqual([]);
+    expect(await lcuRecentMatches(20, "")).toEqual([]);
+    expect(requestedPaths()).toEqual([SUMMONER, SUMMONER]);
+  });
+
   it("returns [] when neither history endpoint has games", async () => {
     routeLcu({ [SUMMONER]: { puuid: "me" }, [byPuuid(50)]: { games: {} } });
     expect(await lcuRecentMatches()).toEqual([]);
@@ -367,6 +374,15 @@ describe("lcuRank", () => {
     losses: 35,
     hotStreak: true,
     miniSeriesProgress: "",
+  });
+
+  it("reads each queue's current season ID from the same ranked response", async () => {
+    routeLcu({ [RANKED]: {
+      queues: [queue("RANKED_FLEX_SR", "SILVER"), queue("RANKED_SOLO_5x5", "GOLD")],
+      seasons: { RANKED_FLEX_SR: { currentSeasonId: 7 }, RANKED_SOLO_5x5: { currentSeasonId: 8 } },
+    } });
+    expect(await lcuRank()).toMatchObject({ seasonId: 8 });
+    expect(await lcuFlexRank()).toMatchObject({ seasonId: 7 });
   });
 
   it("returns the solo/duo queue entry, ignoring flex", async () => {

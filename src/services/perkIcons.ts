@@ -88,9 +88,9 @@ const MAX_RETRIES = 5;
 const RETRY_MS = 15_000;
 let retries = 0;
 
-// Kick off the load on module import so the JSON is in-flight by the
-// time the first RuneIcon mounts. No-op if already loading.
-loadPerks();
+// The load starts with the first subscriber (a rune on screen), not on module
+// import: the module loads at startup, before the legal notice is accepted.
+let started = false;
 
 /**
  * Return the URL for a perk icon by ID. Returns a fallback rune icon
@@ -148,5 +148,9 @@ export function getPerkName(id: number): string | null {
 export function subscribeToPerkIcons(cb: () => void): () => void {
   if (cache) cb();
   subscribers.add(cb);
+  if (!started) {
+    started = true;
+    void loadPerks();
+  }
   return () => subscribers.delete(cb);
 }

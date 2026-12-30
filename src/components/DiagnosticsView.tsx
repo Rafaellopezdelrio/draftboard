@@ -272,7 +272,7 @@ export function DiagnosticsView({ onClose }: Props) {
       const tail = c.detail ? `  ${c.detail}` : "";
       return `[${icon}] ${c.name}${tail}`;
     });
-    const text = `Draftboard diagnostic report\n${new Date().toISOString()}\n${"-".repeat(40)}\n${lines.join("\n")}`;
+    const text = `Five Shift diagnostic report\n${new Date().toISOString()}\n${"-".repeat(40)}\n${lines.join("\n")}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);

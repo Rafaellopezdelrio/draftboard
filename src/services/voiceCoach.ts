@@ -5,6 +5,7 @@
 import {
   DEFAULT_NEURAL,
   NEURAL_VOICES,
+  cancelNeural,
   neuralReady,
   neuralVoice,
   speakNeural,
@@ -79,7 +80,7 @@ class VoiceCoach {
 
   setEnabled(v: boolean) {
     this.enabled = v;
-    if (!v) this.stop();
+    if (!v) this.silence();
     this.warm();
   }
 
@@ -140,6 +141,12 @@ class VoiceCoach {
     this.say(message, true);
   }
 
+  /** Drops what is being said, queued or prepared: it is out of date. */
+  silence() {
+    cancelNeural();
+    this.stop();
+  }
+
   private stop() {
     stopNeural();
     if (hasSpeech()) speechSynthesis.cancel();
@@ -185,7 +192,7 @@ class VoiceCoach {
 
   resetSession() {
     this.spoken.clear();
-    this.stop();
+    this.silence();
   }
 }
 

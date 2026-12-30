@@ -304,7 +304,7 @@ describe("BuildPanel — rune import", () => {
 
     expect(screen.getByText("Aplicando...")).toBeInTheDocument();
     expect(lcu.applyRunesResult).toHaveBeenCalledWith({
-      name: "Draftboard · Jinx BOTTOM",
+      name: "Five Shift · Jinx BOTTOM",
       primaryStyleId: 8000,
       subStyleId: 8300,
       selectedPerkIds: [...PERKS, ...SHARDS],
@@ -337,7 +337,7 @@ describe("BuildPanel — rune import", () => {
       fireEvent.click(btn);
     });
     expect(screen.getByText("Sin hueco: borra una página tuya")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Draftboard nunca borra las tuyas");
+    expect(screen.getByRole("alert")).toHaveTextContent("Five Shift nunca borra las tuyas");
   });
 
   it("never sends a page the client would reject (illegal runes or missing shards)", async () => {
@@ -425,7 +425,7 @@ describe("BuildPanel — enemy comp & live game", () => {
     await act(async () => {});
     expect(screen.getByText("Runas contra su equipo")).toBeInTheDocument();
     expect(
-      screen.getByText("Mucho daño mágico: las runas ya no dan resistencia mágica; cógela en las botas y en el segundo objeto.")
+      screen.getByText("Mucho daño mágico: las runas ya no dan resistencia mágica; se consigue con las botas y los objetos.")
     ).toBeInTheDocument();
     expect(
       screen.getByText("Mucho daño a distancia: si llevas Valor, Segundo aliento; y fragmento de vida.")
@@ -446,10 +446,10 @@ describe("BuildPanel — enemy comp & live game", () => {
     renderPanel();
     await act(async () => {});
     expect(screen.getByText("Consejo ARAM · Jinx")).toBeInTheDocument();
-    expect(screen.getByText(/Posiciónate detrás del frontline/)).toBeInTheDocument();
-    expect(screen.getByText(/Sin recall: usa Reliquia de Vida/)).toBeInTheDocument();
+    expect(screen.getByText(/rindes más detrás de los tanques/)).toBeInTheDocument();
+    expect(screen.getByText(/Aquí no se vuelve a base/)).toBeInTheDocument();
     expect(
-      screen.getByText("Los items de abajo son de SoloQ — adapta hacia sustain/poke.")
+      screen.getByText("Los objetos de abajo son de SoloQ; en ARAM suelen rendir más los que curan o pegan de lejos.")
     ).toBeInTheDocument();
   });
 

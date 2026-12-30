@@ -74,6 +74,9 @@ function sessions(...queue: unknown[]) {
   });
 }
 
+/** Which side is mine, for the roster given to the board. */
+const allies = () => applyGameflowRoster.mock.calls.map(([r]) => (r as { allyIds: number[] } | null)?.allyIds ?? null);
+
 describe("useGamePhase", () => {
   let log: ReturnType<typeof vi.spyOn>;
   let info: ReturnType<typeof vi.spyOn>;
@@ -345,5 +348,46 @@ describe("useGamePhase", () => {
       expect(scoutTargets.resetEnemyScoutTargets).not.toHaveBeenCalled();
       expect(scoutTargets.refreshEnemyScoutTargets).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("useGamePhase: another account logs in", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockInvoke.mockReset();
+    applyGameflowRoster.mockReset().mockReturnValue(false);
+    scoutTargets.refreshEnemyScoutTargets.mockReset().mockResolvedValue(undefined);
+    getCurrentSummoner.mockReset().mockResolvedValue({ puuid: "me-puuid" });
+    setTauri(true);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    setTauri(false);
+  });
+  const game = (gameId: number) => ({ phase: "GameStart", gameData: { gameId, ...teams } });
+
+  it("out of the game the identity is forgotten, even if nobody says the account changed", async () => {
+    sessions(game(1), { phase: "Lobby" }, game(2));
+    const { unmount } = renderHook(() => useGamePhase());
+    await advance(1);
+    getCurrentSummoner.mockResolvedValue({ puuid: "opp" });
+    await advance(10_000);
+    expect(allies()).toEqual([[222, 64], [122]]);
+    unmount();
+  });
+
+  it("an answer of the old account that lands after the change is not used", async () => {
+    let late!: (v: unknown) => void;
+    getCurrentSummoner.mockReturnValueOnce(new Promise((r) => (late = r))).mockResolvedValue({ puuid: "opp" });
+    sessions(game(1));
+    const { unmount } = renderHook(() => useGamePhase());
+    await advance(1);
+    window.dispatchEvent(new Event("draftboard:account-changed"));
+    late({ puuid: "me-puuid" });
+    await advance(5001);
+    expect(allies()).toEqual([[122]]);
+    unmount();
   });
 });

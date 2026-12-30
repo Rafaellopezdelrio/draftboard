@@ -9,6 +9,7 @@ import { getRiotProxyUrl } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";
 import { emitFetchFailure } from "./fetchNotify";
 import type { Role } from "../types/champion";
+import { all, isNum, isText, listOf, optional, shape } from "./answer";
 
 export interface LolvvvPick {
   pickRate: number;
@@ -34,6 +35,16 @@ export interface LolvvvBuild {
     | null;
 }
 
+const isLolvvvBuild = shape({
+  games: isNum,
+  regions: listOf(shape({ id: isText, games: isNum })),
+  ...all(isText, "skillOrder", "skillMax"),
+  ...all(optional(shape({ ids: listOf(isNum), pickRate: isNum })), "spells", "starter"),
+  items: listOf(shape(all(isNum, "id", "pickRate"))),
+  boots: optional(shape(all(isNum, "id", "pickRate"))),
+  runePage: optional(shape({ ...all(isNum, "primaryStyleId", "subStyleId", "pickRate"), selectedPerkIds: listOf(isNum) })),
+});
+
 const cache = new Map<string, { ts: number; data: LolvvvBuild }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -51,7 +62,7 @@ export async function fetchLolvvvBuild(championId: string): Promise<LolvvvBuild 
 
   const url = `${proxyUrl}/lolvvv/build?champion=${encodeURIComponent(championId)}`;
   try {
-    const data = await fetchProxyJson<LolvvvBuild>(url);
+    const data = await fetchProxyJson<LolvvvBuild>(url, isLolvvvBuild);
     cache.set(championId, { ts: Date.now(), data });
     return data;
   } catch (e) {

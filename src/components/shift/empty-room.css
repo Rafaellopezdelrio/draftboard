@@ -1,0 +1,68 @@
+/* The sample badge belongs only to the populated preview. */
+.shift-window:has(.empty-room) .shift-top .demo { display: none; }
+
+.empty-room .shell { padding-bottom: 32px; }
+.empty-room .title { flex-wrap: wrap; padding-block: clamp(40px, 4vw, 72px); }
+.empty-room h1 { font-size: clamp(38px, 3.8vw, 68px); }
+.empty-room .room-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.empty-room .room-actions button:disabled {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  opacity: 1;
+  background: #162c52;
+  border: 1px solid #405786;
+  border-radius: 8px;
+  color: #d3def6;
+  text-align: left;
+  font-weight: 700;
+  cursor: not-allowed;
+}
+.empty-room .room-actions svg { color: var(--sky); }
+.empty-room .room-actions small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: #b7c8e8;
+  font-weight: 500;
+}
+.empty-room .roster .poster {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 33%, #284c8b, transparent 66%), #10244c;
+  border-color: #37558d;
+}
+.empty-room .poster::after {
+  background: repeating-linear-gradient(45deg, #aac8ff08 0 1px, transparent 1px 5px),
+              linear-gradient(transparent, #07142fbb);
+}
+.empty-room .vacancy {
+  display: grid;
+  justify-items: center;
+  transform: skewX(6deg);
+  gap: 8px;
+  color: #b3c5eb;
+}
+.empty-room .vacancy img {
+  width: clamp(68px, 5.5vw, 100px);
+  padding: 18px;
+  margin-bottom: 16px;
+  border: 1px dashed #829fdb;
+  border-radius: 50%;
+  background: #0e2048a8;
+}
+.empty-room .vacancy .type { font-size: clamp(32px, 2.8vw, 46px); }
+.empty-room .panel { overflow: hidden; padding-block: 36px; }
+.empty-room .panel p { margin-top: 12px; max-width: 76%; }
+.empty-room .panel svg {
+  position: absolute;
+  width: 30%;
+  height: 125%;
+  right: -3%;
+  top: -10%;
+  transform: rotate(-12deg);
+  stroke-width: 1.1;
+  color: #7898e329;
+}

@@ -20,9 +20,11 @@ import type { ChampionDb } from "../types/champion";
 import type { LeakReport, Leak } from "../engine/leakEngine";
 import type { ProgressReport, ProgressMetric } from "../engine/progressEngine";
 import { usePrefsStore, DEFAULT_PREFS } from "../state/prefsStore";
+import { useAiGate } from "../services/aiGate";
 
 vi.mock("../services/matchRepo", () => ({ recentMatches: vi.fn() }));
 vi.mock("../services/leakMemory", () => ({ recordLeak: vi.fn() }));
+vi.mock("../services/currentAccount", () => ({ currentAccount: async () => "acc-1" }));
 vi.mock("../services/aiCoach", () => ({ aiTrendsAnalysis: vi.fn() }));
 vi.mock("../engine/leakEngine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../engine/leakEngine")>();
@@ -223,6 +225,11 @@ describe("TrendsView — empty", () => {
     expect(screen.queryByRole("img", { name: "Victorias de 10 en 10 partidas" })).toBeNull();
     expect(recordLeak).not.toHaveBeenCalled();
   });
+
+  it("opening the page puts keyboard focus on its title", async () => {
+    await renderWith([]);
+    expect(screen.getByRole("heading", { name: "Tendencias" })).toHaveFocus();
+  });
 });
 
 describe("TrendsView — real engines on 6 games", () => {
@@ -412,7 +419,7 @@ describe("TrendsView — leak box", () => {
     // Leak supersedes the weakest-area box.
     expect(screen.queryByText(/Tu mayor problema/)).toBeNull();
     expect(screen.getByText(/Cuanto más larga la barra/)).toBeInTheDocument();
-    expect(recordLeak).toHaveBeenCalledWith(report);
+    expect(recordLeak).toHaveBeenCalledWith(report, "acc-1");
   });
 
   it("surfaces the leak-shift note returned by leak memory", async () => {
@@ -565,6 +572,18 @@ describe("TrendsView — AI coach", () => {
     expect(input.matches).toHaveLength(15);
     expect(input.leakSummary).toContain("Leak principal: Muertes");
     expect(input.progressSummary).toContain("Tendencia general: improving.");
+  });
+
+  it("cannot be asked for during a game, and says why", async () => {
+    setPrefs({ aiCoachEnabled: true, aiProvider: "groq", groqApiKey: "test-key" });
+    vi.mocked(useAiGate).mockReturnValue("game");
+    try {
+      await renderWith(sixTop());
+      expect(screen.getByRole("button", { name: "Analizar últimas 6" })).toBeDisabled();
+      expect(screen.getByText(/La IA está apagada mientras juegas/)).toHaveAttribute("role", "status");
+    } finally {
+      vi.mocked(useAiGate).mockReturnValue("open");
+    }
   });
 
   it("shows a loading label while the request is pending", async () => {

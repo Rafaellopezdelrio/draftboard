@@ -1,6 +1,47 @@
 {
+  "shift": {
+    "emptyRoom": {
+      "emptyTitle": "Todavía no tienes equipo",
+      "create": "Crear equipo",
+      "join": "Unirme a un equipo",
+      "soon": "Próximamente",
+      "vacant": "Sin asignar",
+      "emptyPlan": "Aquí aparecerá el plan de tu equipo.",
+      "emptyMatches": "Aquí verás las partidas que juguéis juntos."
+    },
+    "team": "Equipo",
+    "room": "Vestuario",
+    "myTeam": "Mi equipo  /  5 contra 5",
+    "sampleTeam": "Equipo de ejemplo",
+    "record": "12 victorias · 8 derrotas",
+    "prepare": "Preparar draft",
+    "five": "Quinteto titular",
+    "analyze": "Analizar rival",
+    "games": "{{count}} partidas",
+    "activePlan": "Plan activo",
+    "plan": "Control del río inferior",
+    "call": "Orianna empuja medio. Jarvan IV y Rakan entran juntos al río. Si bot no puede rotar, cedemos.",
+    "board": "Pizarra",
+    "openBoard": "Abrir pizarra",
+    "recent": "Últimas partidas",
+    "review": "Repaso",
+    "profileOptions": "Más opciones de perfil",
+    "myProfile": "Mi perfil",
+    "findPlayer": "Buscar jugador",
+    "game": "Partida",
+    "liveSoon": "Disponible al cargar la partida",
+    "samples": "Datos de ejemplo · Todo el menú de Equipo es una demo.",
+    "about": "Sobre la demo",
+    "more": "Más",
+    "demoOnly": "Vista de ejemplo. Esta función de equipo aún no está disponible.",
+    "close": "Volver al Vestuario",
+    "inGame": "Disponible fuera de selección y partida",
+    "manual": "Abrir draft manual",
+    "automatic": "El draft se abre al detectar la selección.",
+    "sampleSolo": "SoloQ · Datos de ejemplo"
+  },
   "app": {
-    "title": "Draftboard",
+    "title": "Five Shift",
     "subtitle": "Pro-level LoL draft advisor"
   },
   "nav": {
@@ -43,33 +84,33 @@
     "subtitle": "prioridad táctica",
     "phaseTooltip": "Cuándo: {{phase}}",
     "rules": {
-      "enemyPokeSiege": "Te dañan de lejos. Pon guardianes, no te quedes recibiendo golpes en la línea y busca peleas cortas antes de que te bajen la vida.",
-      "enemyEngageFrontBack": "Colócate detrás de tus tanques. Si ellos empiezan la pelea, la ganan: espera a que gasten su habilidad de entrada.",
-      "enemyPickBurst": "Te matan de golpe si vas solo. No pongas guardianes sin compañía y id juntos entre los minutos 14 y 30.",
-      "enemyScalingLate": "Ahora sois más fuertes. Forzad objetivos y peleas antes del minuto 25: si la partida se alarga, ellos ganan.",
-      "enemyEarlySkirmish": "Son muy fuertes del minuto 5 al 15. Juega con cuidado la primera fase y espera a la mitad de la partida.",
-      "enemySplit14": "Uno de ellos empujará solo por una banda. Avisa cuando desaparezca y que tu equipo pelee 4 contra 4 en el centro.",
-      "allyScalingLate": "Tu equipo gana si la partida se alarga. Mejor perder un poco la línea que morir por intentar ganarla. Farmea hasta el minuto 25.",
-      "allyEngageHard": "Tu equipo sabe empezar peleas. Avisa para pelear en los objetivos y no gastéis esa entrada en peleas pequeñas.",
-      "allySplitPush": "Empuja la banda contraria al objetivo. Si mandan a alguien a pararte, tu equipo pelea con ventaja.",
-      "dmgApVsAd": "Casi todo su daño es mágico. Que tu tanque o soporte compre resistencia mágica pronto.",
-      "dmgAdVsAp": "Casi todo su daño es físico. Que tu tanque compre armadura, y tú también si eres frágil.",
-      "trueDmg": "Varios rivales hacen daño verdadero: la vida sola no basta. Mezcla vida, resistencias y formas de escapar.",
-      "myHypercarry": "{{name}} gana la partida al final. Pide a tu equipo que te proteja y quédate atrás en las peleas.",
-      "myLongRangeVsDive": "Se te van a tirar encima: pon guardianes en el río y compra Zhonya o Ángel de la guarda (o Fajín de mercurio). Cuando gasten su entrada, es tu momento.",
-      "defaultMixed": "Equipos parejos. Jugad por objetivos: dragones primero, luego Barón y cerrad con el alma o el Dragón ancestral.",
-      "roleJungleScaling": "Jungla: sigue a su jungla y farmea tranquilo. No fuerces emboscadas que retrasen a tu equipo.",
-      "roleJungleEarly": "Jungla: ellos pelean pronto. Quédate cerca de tus líneas, defiéndelas de sus emboscadas y no les dejes marcar el ritmo.",
-      "roleJungleDefault": "Jungla: tú marcas cuándo se va a cada objetivo. Ve a cada dragón cuando tus líneas tengan la oleada empujada.",
-      "roleSupportPick": "Soporte: tus guardianes evitan sus emboscadas. Ilumina los lados y el río antes de cada objetivo.",
-      "roleSupportEngage": "Soporte: tú puedes empezar peleas. Hazlo en los objetivos, no en una línea vacía.",
-      "roleSupportDefault": "Soporte: ganas el mapa con la visión. Compra un guardián de control cada vez que vuelvas a base y quita los suyos.",
-      "roleMidPoke": "Medio: empuja las oleadas para ganar tiempo y muévete a ayudar cuando te empujen la torre.",
-      "roleMidDefault": "Medio: cuando empujes la oleada, ve a ayudar a otras líneas o a los objetivos. Donde más pesas es en el mapa.",
-      "roleAdcDive": "Tirador: colocarte bien lo es todo, se te van a tirar encima. No te dejes ver por los lados y guarda tu hechizo de defensa para las peleas.",
-      "roleAdcDefault": "Tirador: en cada pelea busca el sitio desde el que puedes pegar sin peligro y pega desde ahí.",
-      "roleTopDive": "Superior: guarda el Teleportar para entrar por el lado en las peleas. Pesas más llegando así que quedándote solo arriba.",
-      "roleTopDefault": "Superior: decide si empujas solo o te unes al equipo según el objetivo. Avisa antes de usar Teleportar en cada dragón o Barón."
+      "enemyPokeSiege": "Su composición daña de lejos. Suelen funcionar los guardianes, las peleas cortas o entrar antes de que bajen vidas.",
+      "enemyEngageFrontBack": "Tienen tanques e iniciación: si empiezan ellos, parten con ventaja. Opciones: jugar tras vuestros tanques o esperar a que gasten la entrada.",
+      "enemyPickBurst": "Matan de golpe a quien va solo, sobre todo entre los minutos 14 y 30. Opciones: poner visión acompañado o moverse en grupo.",
+      "enemyScalingLate": "Sois más fuertes antes del minuto 25; ellos mejoran si la partida se alarga. Opciones: disputar objetivos pronto o buscar peleas con ventaja.",
+      "enemyEarlySkirmish": "Su mejor momento va del minuto 5 al 15. Opciones: llegar a mitad de partida sin ceder mucho o pelear solo con números.",
+      "enemySplit14": "Uno de ellos empuja bien solo por una banda. Opciones: mandar a alguien a frenarlo o jugar el 4 contra 4 en el centro.",
+      "allyScalingLate": "Vuestro equipo mejora si la partida se alarga, sobre todo desde el minuto 25. Ceder algo de línea pronto cuesta menos que morir.",
+      "allyEngageHard": "Vuestro equipo inicia bien las peleas. Donde más rinde es cerca de objetivos; en peleas sueltas, menos.",
+      "allySplitPush": "Podéis empujar una banda mientras el objetivo está al otro lado: si mandan a alguien, el resto pelea con uno más.",
+      "dmgApVsAd": "Casi todo su daño es mágico: la resistencia mágica os rinde más, sobre todo en tanque y soporte.",
+      "dmgAdVsAp": "Casi todo su daño es físico: la armadura os rinde más, sobre todo en el tanque y en los frágiles.",
+      "trueDmg": "Varios rivales hacen daño verdadero: la vida sola no basta. Opciones: mezclar vida, resistencias o movilidad.",
+      "myHypercarry": "{{name}} es más fuerte al final. En las peleas rinde más desde atrás y con aliados cerca que le protejan.",
+      "myLongRangeVsDive": "Tienen formas de tirarse encima de ti. Opciones: visión en el río, Zhonya, Ángel de la guarda, Fajín de mercurio, o esperar a que gasten la entrada.",
+      "defaultMixed": "Equipos parejos. Los objetivos suelen decidir: dragones, Barón, alma o Dragón ancestral.",
+      "roleJungleScaling": "Jungla: tu equipo mejora con el tiempo. Opciones: farmear y seguir a su jungla, o ayudar solo cuando salga barato.",
+      "roleJungleEarly": "Jungla: ellos pelean pronto. Opciones: quedarte cerca de tus líneas, responder a sus emboscadas o cambiar por el otro lado.",
+      "roleJungleDefault": "Jungla: los dragones salen mejor cuando tus líneas tienen la oleada empujada.",
+      "roleSupportPick": "Soporte: contra emboscadas pesa la visión en los lados y el río antes de cada objetivo.",
+      "roleSupportEngage": "Soporte: tu campeón puede empezar peleas. Rinde más cerca de objetivos que en una línea vacía.",
+      "roleSupportDefault": "Soporte: la visión es donde más pesas. Un guardián de control por vuelta a base es lo habitual.",
+      "roleMidPoke": "Medio: empujar la oleada te da tiempo. Opciones: ayudar a otra línea o quedarte a defender la torre.",
+      "roleMidDefault": "Medio: con la oleada empujada puedes ayudar a otras líneas, ir a un objetivo o seguir en la tuya.",
+      "roleAdcDive": "Tirador: tienen formas de tirarse encima de ti. Opciones: jugar lejos de los lados sin visión o guardar tu hechizo defensivo.",
+      "roleAdcDefault": "Tirador: en las peleas, tu daño depende de encontrar un sitio desde el que pegar sin peligro.",
+      "roleTopDive": "Superior: con Teleportar puedes llegar a las peleas por el lado o seguir empujando arriba.",
+      "roleTopDefault": "Superior: puedes empujar solo o unirte al equipo según el objetivo que haya."
     },
     "phase": {
       "early": "Al principio",
@@ -183,30 +224,31 @@
   },
   "liveCoach": {
     "header": "Coach en vivo",
-    "deathsCritical": "Mueres demasiado ({{k}}/{{d}}/{{a}}). Prioriza NO morir sobre conseguir kills.",
-    "deathsWarn": "Mueres más de lo que aportas ({{k}}/{{d}}/{{a}}). Juega seguro y farmea.",
-    "lowHp": "HP al {{hp}}%: retírate o recall, evita trades.",
-    "laneBehind": "Vas {{diff}} CS vs {{champ}}. Farmea seguro bajo torre y recupera oleadas.",
-    "laneAhead": "Vas +{{diff}} CS vs {{champ}}. Transfiere la ventaja: roam u objetivo.",
-    "lvlBehind": "−{{levels}} niveles vs {{champ}}. No cedas XP, quédate en la oleada.",
-    "csPace": "Farm bajo: {{cs}} CS en {{min}}min (~{{expected}} esperado). Recupera oleadas entre jugadas.",
-    "objBaron": "Barón en {{eta}}s: pon visión YA y no facechequees el foso.",
-    "objDragon": "Dragón en {{eta}}s: empuja tu oleada y wardea el río.",
-    "soulDeny": "Enemigo a 1 dragón del ALMA. Niega el próximo dragón a toda costa.",
-    "soulTake": "A 1 dragón del ALMA. Forzad el próximo con visión y prioridad de oleada.",
-    "baronEnemy": "Enemigo con Barón ({{sec}}s). No peleéis en campo abierto; defended bajo torres.",
-    "baronMine": "Tenéis Barón ({{sec}}s). Empujad calles con la oleada y cerrad el mapa.",
-    "spikeStrong": "Pico de poder ({{rating}}/10): fuerza peleas y objetivos ahora.",
-    "spikeWeak": "Débil ahora ({{rating}}/10): {{summary}}. Juega seguro hasta tu pico.",
-    "recall": "Tienes {{gold}} de oro sin gastar. Recall en la próxima ventana de oleada.",
-    "trinketOracle": "Cambia el trinket a la Lente del oráculo en esta vuelta a base. Es gratis.",
-    "trinketFarsight": "Ya eres nivel 9: cambia el trinket al azul, la Visión lejana modificada, en tu próxima vuelta a base. Es gratis.",
-    "trinketSupport": "Tu objeto de support ya pone wards: cambia el trinket a la Lente del oráculo en tu próxima vuelta a base. Es gratis."
+    "deathsCritical": "Llevas {{k}}/{{d}}/{{a}}.",
+    "deathsWarn": "Llevas {{k}}/{{d}}/{{a}}.",
+    "lowHp": "Vida al {{hp}}%.",
+    "laneBehind": "Vas {{diff}} CS vs {{champ}}.",
+    "laneAhead": "Vas +{{diff}} CS vs {{champ}}.",
+    "lvlBehind": "−{{levels}} niveles vs {{champ}}.",
+    "csPace": "{{cs}} CS en {{min}}min.",
+    "objBaron": "Barón en {{eta}}s.",
+    "objDragon": "Dragón en {{eta}}s.",
+    "soulDeny": "El rival está a 1 dragón del alma.",
+    "soulTake": "Estáis a 1 dragón del alma.",
+    "baronEnemy": "El rival tiene Barón ({{sec}}s).",
+    "baronMine": "Tenéis Barón ({{sec}}s)."
   },
   "liveBuild": {
-    "title": "Qué comprar ahora",
-    "ahead": "Vais por delante ({{diff}} muertes más): compra daño para rematar, la defensa puede esperar.",
-    "behind": "Vais por detrás: compra algo para aguantar antes que más daño.",
+    "tank": {
+      "crit": "{{name}} va {{k}}/{{d}}. Este objeto reduce sus críticos. Alternativa: {{alt}}, si predominan los básicos rápidos sin crítico.",
+      "several": "Este objeto reduce los críticos de {{n}} rivales con ventaja. Alternativa: {{alt}}, si predominan los básicos rápidos sin crítico.",
+      "attacks": "Este objeto frena los básicos rápidos de {{name}} ({{k}}/{{d}}). Alternativa: {{alt}}, si los críticos pasan a ser el mayor peligro.",
+      "burst": "Con el escudo cargado aguantas mejor el primer combo de {{name}}. Alternativa: {{alt}}, si la pelea se alarga y sigues recibiendo magia.",
+      "sustained": "En peleas largas, la magia de {{name}} te permite acumular resistencia. Alternativa: {{alt}}, si llegas con escudo y el primer combo decide la pelea."
+    },
+    "title": "Opciones de compra",
+    "ahead": "Vais por delante ({{diff}} muertes más): con ventaja suele rendir el daño; la defensa es la opción prudente.",
+    "behind": "Vais por detrás: un objeto defensivo ayuda a aguantar; el daño es la opción arriesgada.",
     "fed": "{{name}} va {{k}}/{{d}} y hace daño {{type}}.",
     "team": {
       "ap": "Por lo que han comprado, casi todo su daño es mágico.",
@@ -222,11 +264,11 @@
     "buyPiece": "Con tu oro: {{item}} ({{price}}), parte de {{target}}."
   },
   "runeAdvice": {
-    "apHeavy": "Mucho daño mágico: las runas ya no dan resistencia mágica; cógela en las botas y en el segundo objeto.",
-    "adHeavy": "Mucho daño físico: si llevas Valor, la runa contra ráfagas de daño; la armadura va en los objetos.",
+    "apHeavy": "Mucho daño mágico: las runas ya no dan resistencia mágica; se consigue con las botas y los objetos.",
+    "adHeavy": "Mucho daño físico: en Valor hay una runa contra ráfagas de daño; la armadura va en los objetos.",
     "poke": "Mucho daño a distancia: si llevas Valor, Segundo aliento; y fragmento de vida.",
     "ccHeavy": "Mucho control: fragmento de tenacidad y, si llevas Valor, Inquebrantable.",
-    "balanced": "Equipo equilibrado: deja la página de siempre.",
+    "balanced": "Equipo equilibrado: tu página de siempre encaja.",
     "why": {
       "poke": "mucho daño a distancia",
       "ad": "mucho daño físico",
@@ -234,14 +276,14 @@
     }
   },
   "aram": {
-    "poke": "Poke: castiga a distancia y farmea daño antes de pelear; no entres sin tu combo listo.",
-    "marksman": "Posiciónate detrás del frontline. Sin recall, prioriza sustain (Shieldbow/ER) sobre glass-cannon.",
-    "fighter": "Eres frontline: absorbe el poke y busca el all-in cuando el enemigo gaste habilidades.",
-    "tank": "Engage cuando el rival malgaste su poke. Compra resistencias + anti-heal si tienen curación.",
-    "assassin": "Espera flancos; no te expongas al poke constante. Un pick limpio gana la teamfight.",
-    "support": "Maximiza peel/escudos y CC en las teamfights — el valor de wards no existe aquí.",
-    "universalSustain": "Sin recall: usa Reliquia de Vida + poros para sostener. Empuja para presionar la torre.",
-    "universalTenacity": "Compra Tenacidad (Mercuriales/Sterak) vs CC pesado y anti-heal pronto si el enemigo cura."
+    "poke": "Daño a distancia: tu campeón desgasta antes de pelear y entra mejor con el combo listo.",
+    "marksman": "Tirador: rindes más detrás de los tanques. Sin volver a base, los objetos que curan aguantan más; los de solo daño arriesgan más.",
+    "fighter": "Luchador: aguantas en primera línea. El mejor momento para entrar suele ser cuando el rival ha gastado habilidades.",
+    "tank": "Tanque: puedes empezar peleas o proteger a los tuyos. Las resistencias y cortar curaciones rinden según el rival.",
+    "assassin": "Asesino: el daño constante a distancia te castiga. Entrar por un lado o esperar a un rival suelto son tus opciones.",
+    "support": "Apoyo: en este mapa pesan los escudos, las curas y el control; los guardianes no cuentan.",
+    "universalSustain": "Aquí no se vuelve a base: las Reliquias de vida son la forma de recuperarse.",
+    "universalTenacity": "La Tenacidad (Mercuriales, Sterak) rinde contra mucho control, y cortar curaciones contra equipos que se curan."
   },
   "build": {
     "header": "Build",
@@ -275,7 +317,7 @@
     "loadFailedHint": "Verifica que el proxy esté activo en Prefs, o reintenta — puede ser un timeout puntual de op.gg.",
     "retry": "Reintentar",
     "aramTip": "Consejo ARAM",
-    "aramItemsNote": "Los items de abajo son de SoloQ — adapta hacia sustain/poke.",
+    "aramItemsNote": "Los objetos de abajo son de SoloQ; en ARAM suelen rendir más los que curan o pegan de lejos.",
     "loadingOptimal": "Cargando build óptima…",
     "finalItems": "Items finales",
     "abilities": "Habilidades",
@@ -335,28 +377,28 @@
     "perkFallback": "Runa {{id}}",
     "spellFallback": "Hechizo {{id}}",
     "applyPageLimit": "Sin hueco: borra una página tuya",
-    "toastPageLimitDetail": "Todas tus páginas de runas están ocupadas. Borra o renombra una en el cliente; Draftboard nunca borra las tuyas.",
+    "toastPageLimitDetail": "Todas tus páginas de runas están ocupadas. Borra o renombra una en el cliente; Five Shift nunca borra las tuyas.",
     "spellReason": {
-      "jungleSmite": "Jungla → Smite obligatorio",
-      "topSplitpush": "Splitpush en top → TP",
-      "topTank": "Tanque/frontline en top → TP para rotar y tener presencia en el mapa",
-      "topAssassin": "Asesino/burst → Ignite para hacer snowball",
-      "midAssassin": "Mid asesino/burst → Ignite",
-      "midTank": "Mid tanque/engage (Galio, Lissandra...) → TP",
-      "midPokeMage": "Mago de poke/waveclear → TP",
-      "midMarksman": "Tirador en mid (Corki, Tristana...) → TP",
-      "botAssassin": "ADC asesino/burst (Lucian, Samira...) → Ignite",
-      "botStandard": "ADC estándar → Heal",
-      "supEngage": "Soporte engage (Leona, Naut, Rakan...) → Ignite",
-      "supPeel": "Soporte peel (Janna, Lulu...) → Exhaust",
-      "supPick": "Soporte pick (Thresh, Bard, Blitz...) → Ignite",
-      "supMage": "Soporte mago → Ignite",
+      "jungleSmite": "Jungla → Aplastar",
+      "topSplitpush": "Splitpush en top → Teleportar",
+      "topTank": "Tanque/frontline en top → Teleportar para rotar y tener presencia en el mapa",
+      "topAssassin": "Asesino/burst → Prender para hacer snowball",
+      "midAssassin": "Mid asesino/burst → Prender",
+      "midTank": "Mid tanque/engage (Galio, Lissandra...) → Teleportar",
+      "midPokeMage": "Mago de poke/waveclear → Teleportar",
+      "midMarksman": "Tirador en mid (Corki, Tristana...) → Teleportar",
+      "botAssassin": "ADC asesino/burst (Lucian, Samira...) → Prender",
+      "botStandard": "ADC estándar → Curar",
+      "supEngage": "Soporte engage (Leona, Naut, Rakan...) → Prender",
+      "supPeel": "Soporte peel (Janna, Lulu...) → Agotar",
+      "supPick": "Soporte pick (Thresh, Bard, Blitz...) → Prender",
+      "supMage": "Soporte mago → Prender",
       "opgg": "Recomendación dominante de op.gg",
       "fallback": "Por defecto según el rol (sin datos)"
     },
     "vsOpponent": "Contra {{name}}",
     "laneEdgeMine": "Tienes ventaja en línea",
-    "laneEdgeTheirs": "{{name}} tiene ventaja en línea: juega seguro",
+    "laneEdgeTheirs": "{{name}} tiene ventaja en línea",
     "matchupRunes": "Runas",
     "matchupFlex": "¿Otro rival en tu línea?",
     "matchupTeamNote": "La partida se gana en equipo: el inicio y el primer objeto son por tu línea; las botas y lo demás, por los cinco rivales.",
@@ -404,58 +446,50 @@
     "coldStreak": "coldstreak",
     "threatPrefix": "Amenaza:",
     "note": {
-      "smurf": "Posible smurf (lvl {{level}}). Asume que domina el matchup — juega seguro.",
-      "smurfWr": "Posible smurf (lvl {{level}}, {{wr}}% WR). Asume que domina el matchup — juega seguro.",
-      "oneTrick": "OTP de {{champ}} ({{pts}}k). No pelees el 1v1 temprano; pide jungla.",
-      "hotStreak": "En racha ({{wr}}%). Confiado — castiga sus overextends.",
-      "offPool": "Fuera de su pool de campeones. Presiona temprano antes de que se acomode.",
-      "coldStreak": "Bajo de forma. Snowballea tu carril, puede tiltear.",
-      "coldStreakWr": "Bajo de forma ({{wr}}%). Snowballea tu carril, puede tiltear.",
-      "main": "Juega su main ({{champ}}). Respeta sus picks de poder.",
-      "standard": "Oponente estándar. Ejecuta tu plan de carril."
+      "oneTrick": "{{champ}} es su campeón de siempre ({{pts}}k de maestría). Opciones: intercambios cortos, farmear o buscar el 2 contra 1.",
+      "hotStreak": "En racha: {{wr}}% de victorias recientes.",
+      "offPool": "Este campeón no está entre los que suele jugar.",
+      "coldStreak": "Lleva varias derrotas seguidas.",
+      "coldStreakWr": "{{wr}}% de victorias recientes.",
+      "main": "Juega su campeón principal ({{champ}}).",
+      "standard": "Sin nada que destacar en sus datos."
     },
     "summary": {
-      "safe": "Sin amenazas claras — ejecuta tu plan.",
-      "threats_one": "{{count}} amenaza: juega seguro y coordina vs ellos.",
-      "threats_other": "{{count}} amenazas: juega seguro y coordina vs ellos."
+      "safe": "Ningún rival destaca por sus datos.",
+      "threats_one": "{{count}} rival destaca por su forma o por su campeón.",
+      "threats_other": "{{count}} rivales destacan por su forma o por su campeón."
     },
     "jungleNote": {
-      "smurf": "Posible smurf (lvl {{level}}). No vayas a por él sin ventaja clara; juega para otras líneas.",
-      "smurfWr": "Posible smurf (lvl {{level}}, {{wr}}% WR). No vayas a por él sin ventaja clara; juega para otras líneas.",
-      "oneTrick": "OTP de {{champ}} ({{pts}}k). Domina su línea: no vayas a por él pronto sin ayuda; cubre a tu compañero.",
-      "hotStreak": "En racha ({{wr}}%). Se confía y se adelanta: buen objetivo cuando se pase de línea.",
-      "offPool": "Fuera de su pool. Ve a por él pronto, antes de que se acomode.",
-      "coldStreak": "Bajo de forma. Buen objetivo: si muere pronto, puede tiltear.",
-      "coldStreakWr": "Bajo de forma ({{wr}}%). Buen objetivo: si muere pronto, puede tiltear.",
-      "main": "Juega su main ({{champ}}). Fuerte en línea: ve a por él solo con ventaja.",
-      "standard": "Rival normal. Ve a por él según cómo vaya su línea."
+      "oneTrick": "{{champ}} es su campeón de siempre ({{pts}}k de maestría): fuerte en línea. Opciones: ir con ventaja de número o mirar otra línea.",
+      "hotStreak": "En racha: {{wr}}% de victorias recientes.",
+      "offPool": "Este campeón no está entre los que suele jugar.",
+      "coldStreak": "Lleva varias derrotas seguidas.",
+      "coldStreakWr": "{{wr}}% de victorias recientes.",
+      "main": "Juega su campeón principal ({{champ}}): suele ir fuerte en línea.",
+      "standard": "Sin nada que destacar en sus datos."
     },
     "junglerNote": {
-      "smurf": "Jungla rival: posible smurf (lvl {{level}}). Espera invasiones; no pelees en su jungla.",
-      "smurfWr": "Jungla rival: posible smurf (lvl {{level}}, {{wr}}% WR). Espera invasiones; no pelees en su jungla.",
-      "oneTrick": "Jungla rival: OTP de {{champ}} ({{pts}}k). Sigue su ruta y protege tu jungla.",
-      "hotStreak": "Jungla rival en racha ({{wr}}%). Pon guardias en tu jungla: vendrá a invadir.",
-      "offPool": "Jungla rival fuera de su pool. Puedes invadirle pronto.",
-      "coldStreak": "Jungla rival bajo de forma. Disputa sus campamentos y objetivos.",
-      "coldStreakWr": "Jungla rival bajo de forma ({{wr}}%). Disputa sus campamentos y objetivos.",
-      "main": "Jungla rival con su main ({{champ}}). Respeta sus momentos fuertes y sigue su ruta.",
-      "standard": "Jungla rival normal. Sigue su ruta y juega en el lado contrario del mapa."
+      "oneTrick": "Jungla rival: {{champ}} es su campeón de siempre ({{pts}}k de maestría). Opciones: seguir su ruta o cubrir tu jungla.",
+      "hotStreak": "Jungla rival en racha: {{wr}}% de victorias recientes.",
+      "offPool": "Jungla rival con un campeón que no suele jugar.",
+      "coldStreak": "Jungla rival con varias derrotas seguidas.",
+      "coldStreakWr": "Jungla rival: {{wr}}% de victorias recientes.",
+      "main": "Jungla rival con su campeón principal ({{champ}}).",
+      "standard": "Jungla rival sin nada que destacar en sus datos."
     },
     "laneJunglerNote": {
-      "smurf": "Jungla rival posible smurf (lvl {{level}}). Wardea pronto y no te pases de la raya sin saber dónde está.",
-      "smurfWr": "Jungla rival posible smurf (lvl {{level}}, {{wr}}% WR). Wardea pronto y no te pases de la raya sin saber dónde está.",
-      "oneTrick": "Jungla rival OTP de {{champ}} ({{pts}}k). Wardea pronto y no te pases de la raya antes de saber dónde está.",
-      "hotStreak": "Jungla rival en racha ({{wr}}%). Espera ganks agresivos: juega con visión.",
-      "offPool": "Jungla rival fuera de su pool. Sus primeros ganks serán flojos: castiga sus errores.",
-      "coldStreak": "Jungla rival bajo de forma. Juega agresivo, pero sigue vigilando el mapa.",
-      "coldStreakWr": "Jungla rival bajo de forma ({{wr}}%). Juega agresivo, pero sigue vigilando el mapa.",
-      "main": "Jungla rival con su main ({{champ}}). Respeta sus ganks y su control de objetivos.",
-      "standard": "Jungla rival normal. Wardea su ruta y avisa cuando desaparezca."
+      "oneTrick": "Jungla rival: {{champ}} es su campeón de siempre ({{pts}}k de maestría). Opciones: más visión pronto o jugar cerca de tu torre.",
+      "hotStreak": "Jungla rival en racha: {{wr}}% de victorias recientes.",
+      "offPool": "Jungla rival con un campeón que no suele jugar.",
+      "coldStreak": "Jungla rival con varias derrotas seguidas.",
+      "coldStreakWr": "Jungla rival: {{wr}}% de victorias recientes.",
+      "main": "Jungla rival con su campeón principal ({{champ}}).",
+      "standard": "Jungla rival sin nada que destacar en sus datos."
     },
     "toastHot": "🔥 Enemigo en racha ({{rank}})",
     "toastHotWith": "🔥 Enemigo en racha ({{rank}}) con {{champ}}",
-    "voiceHot": "Cuidado, enemigo en racha",
-    "voiceHotWith": "Cuidado, enemigo en racha con {{champ}}",
+    "voiceHot": "Un rival llega en racha",
+    "voiceHotWith": "Un rival llega en racha con {{champ}}",
     "toastOneTrick": "🎯 One-trick: {{champ}} ({{k}}k puntos)"
   },
   "matchupTips": {
@@ -471,6 +505,14 @@
     "beatenBy": "Le ganan:"
   },
   "coach": {
+    "waiting": "Esperando datos",
+    "pendingMatch": "La partida que acabas de jugar todavía no aparece en el historial.",
+    "unknownMatch": "El cliente no identificó la última partida. Elige una del historial.",
+    "historyFailed": "No se pudo leer el historial de partidas.",
+    "analysisFailed": "No se pudo cargar el análisis de esta partida.",
+    "incomplete": "El informe no contiene tus datos de esta partida.",
+    "resultWin": "Victoria",
+    "resultLoss": "Derrota",
     "noMatches": "Aún no hay partidas. Abre LoL para sincronizar tu historial.",
     "trinket": {
       "neverTitle": "No cambiaste el trinket",
@@ -786,6 +828,21 @@
     "soloChamps_one": "SoloQ (1 partida reciente):",
     "soloChamps_other": "SoloQ ({{count}} partidas recientes):",
     "soloTitle": "Lo que juegan en SoloQ",
+    "scout": {
+      "picks": "Picks frecuentes",
+      "player": "Jugador",
+      "champion": "Campeón",
+      "games": "Partidas",
+      "wins": "Victorias",
+      "usualRole": "Posición habitual",
+      "season": "Temporada",
+      "recent": "Recientes",
+      "others": "Otros campeones",
+      "scope": "Partidas con el campeón / total de la muestra. El WR es del campeón.",
+      "pending": "Cargando…",
+      "empty": "Sin partidas recientes",
+      "unavailable": "Datos no disponibles"
+    },
     "slot": "Jugador {{n}}",
     "pending": "Consultando SoloQ…",
     "unavailable": "Datos de SoloQ no disponibles",
@@ -798,18 +855,18 @@
       "lossStreak": "racha {{n}} derrotas"
     },
     "statLine": "{{wr}}% · {{games}}g",
-    "carryReason": "{{stat}} — tu win condition, juega alrededor suyo.",
-    "liabilitySmall": "{{stat}} — muestra pequeña / posible autofill, no dependas de él.",
-    "liabilityForm": "{{stat}} — bajo de forma, no dependas de él.",
-    "topThreatReason": "{{stat}} — mayor amenaza enemiga, respeta su carril.",
-    "balanceAhead": "Outrankeas al enemigo — presiona temprano, fuerza tu ventaja.",
-    "balanceBehind": "El enemigo outrankea — juega seguro, agrupa y juega objetivos.",
-    "balanceEven": "Equipos parejos en rango — el draft y la ejecución deciden.",
+    "carryReason": "{{stat}} — el aliado con mejores datos.",
+    "liabilitySmall": "{{stat}} — muestra pequeña: dice poco de cómo juega.",
+    "liabilityForm": "{{stat}} — menos victorias de lo habitual esta temporada.",
+    "topThreatReason": "{{stat}} — el rival con mejores datos.",
+    "balanceAhead": "Vuestro rango medio es más alto que el suyo.",
+    "balanceBehind": "Su rango medio es más alto que el vuestro.",
+    "balanceEven": "Equipos parejos en rango.",
     "dodgeTiers": "enemigo ~+{{tiers}} tiers",
-    "dodgeThreat": "amenaza fuerte",
-    "dodgeLiability": "aliado flojo",
-    "dodgeText": "Partida cuesta arriba ({{bits}}). Valora dodgear: a veces -LP sale más barato que una derrota probable.",
-    "liabilityFewGames": "{{stat}} — pocas rankeds esta temporada, sin demostrar."
+    "dodgeThreat": "un rival con muy buenos datos",
+    "dodgeLiability": "un aliado con pocos datos o menos victorias",
+    "dodgeText": "Partida cuesta arriba sobre el papel ({{bits}}). Salir de la selección cuesta PL y tiempo de espera; jugarla sigue siendo una opción.",
+    "liabilityFewGames": "{{stat}} — pocas clasificatorias esta temporada: hay pocos datos."
   },
   "sel": {
     "winChance": "Probabilidad del draft",
@@ -818,6 +875,9 @@
     "you": "Tú",
     "hidden": "Jugador oculto",
     "picking": "eligiendo",
+    "locked": "Confirmado",
+    "hover": "Preselección",
+    "bans": "Baneos",
     "soloq": "SoloQ:",
     "soloqSeason": "SoloQ temporada: {{n}} p.",
     "soloqRecent": "SoloQ últimas {{n}}:",
@@ -836,7 +896,7 @@
     "beats": "le gana a {{list}}",
     "vsLane": "{{wr}} % contra {{name}}",
     "and": " y ",
-    "ban": "Banear:",
+    "ban": "Baneos posibles:",
     "coach": "Coach de 5",
     "plan": "Composición y plan",
     "us": "Vosotros",
@@ -849,7 +909,6 @@
     "missing": "Falta:",
     "covers": "lo cubre {{who}} con {{champ}}",
     "complete": "No os falta nada",
-    "smurf": "¿smurf?",
     "waiting": "Aparece cuando haya campeones elegidos."
   },
   "bt": {
@@ -867,8 +926,8 @@
     "vsRival": "Contra tu rival:",
     "beatsYou": "Te gana a ti:",
     "spikes": "Momentos fuertes",
-    "theyScale": "{{name}} escala más: cierra antes del 30",
-    "youScale": "escalas más que {{name}}: alarga la partida",
+    "theyScale": "{{name}} escala más: tu ventaja suele estar antes del 30",
+    "youScale": "escalas más que {{name}}: el tiempo juega a tu favor",
     "spike": {
       "early": "niveles 1-3",
       "mid": "nivel 6",
@@ -881,10 +940,6 @@
   "lt": {
     "now": "Ahora:",
     "gold": "Tu oro: {{gold}}",
-    "buy": "Compra",
-    "towards": "para {{item}}",
-    "toGo": "Te faltan {{gold}} para {{item}}: guarda oro.",
-    "vsThem": "Contra ellos:",
     "lanes": "Marcador por línea",
     "even": "igual",
     "cs": "{{n}} súbditos",
@@ -893,9 +948,8 @@
     "tone": {
       "danger": "va por delante",
       "weak": "va por detrás",
-      "watch": "atento"
-    },
-    "canBuy": "(te llega)"
+      "watch": "jungla"
+    }
   },
   "comp": {
     "title": "Composición",
@@ -923,7 +977,7 @@
     "noData": "Sin datos suficientes en {{role}} aún.",
     "tipPersonal": "Personal: {{reason}}. Banearlo elimina tu peor matchup directo.",
     "tipGlobal": "Meta: {{reason}}. Threat alto que ningún jugador quiere enfrentar.",
-    "tipScout": "Scout: {{reason}}. Niega el pick cómodo del rival.",
+    "tipScout": "Scout: {{reason}}. Es un pick cómodo del rival.",
     "tipBlend": "Combinado: {{reason}}. Threat global + dolor personal.",
     "severity": "Severidad: {{severity}}",
     "srcYou": "tú",
@@ -977,27 +1031,24 @@
     "subtitleUpdated": "Hemos cambiado partes del aviso. Lee y vuelve a aceptar para continuar.",
     "dataTitle": "Datos que guardamos",
     "dataAccountLabel": "Tu cuenta de LoL",
-    "dataAccountDetail": "tu nombre de jugador, tu identificador de cuenta de Riot y tu región. Se leen del cliente de LoL en tu PC. Para consultar tu rango y tus partidas se envían al servidor de Draftboard, que pregunta a Riot por ti.",
+    "dataAccountDetail": "tu nombre de jugador, tu identificador de Riot y tu región. Se leen del cliente de LoL en tu PC.",
     "dataMatchesLabel": "Historial de partidas",
-    "dataMatchesDetail": "KDA, CS, builds y objetos. Se guarda solo en tu PC.",
+    "dataMatchesDetail": "KDA, CS, builds y objetos, y el detalle de las últimas 80 con los nombres de sus 10 jugadores. Se guarda en tu PC.",
+    "dataChatsLabel": "Chats con el Coach",
+    "dataChatsDetail": "tus conversaciones, las notas del Coach y tus planes de mejora. Se guardan en tu PC.",
     "dataPrefsLabel": "Preferencias",
     "dataPrefsDetail": "roles, ajustes de la app y, si las añades, tus claves propias. Todo se guarda en tu PC.",
-    "dataInstallLabel": "Instalación nueva",
-    "dataInstallDetail": "al aceptar por primera vez, la app avisa una sola vez al servidor de Draftboard de que hay una instalación nueva. Solo la versión y el día: sin nombre, sin cuenta y sin guardar tu IP. Las actualizaciones no avisan.",
-    "dataTelemetryLabel": "Avisos de errores y uso (solo si marcas la casilla de abajo)",
-    "dataTelemetryDetail": "los fallos de la app, qué pantallas usas cada día y qué funciones se usaron o fallaron (por ejemplo si hubo selección de campeones, si la voz natural cargó o si la IA respondió), con un número al azar que no está unido a tu cuenta. Sin nombres, sin chat, sin campeones y sin partidas. Llegan solo al servidor de Draftboard. Se puede apagar en Preferencias.",
-    "dataGdpr": "Puedes exportar o borrar todo desde «Mis datos / privacidad» (búscalo con Ctrl+K). Cumple con el RGPD (derechos de acceso, portabilidad y supresión).",
+    "dataControl": "Desde «Mis datos / privacidad» (búscalo con Ctrl+K) puedes guardar una copia de todo, borrar las partidas de la cuenta abierta y restablecer las preferencias. Cada chat se borra desde su historial.",
     "sourcesTitle": "Fuentes de datos externas",
-    "sourcesPrefix": "Draftboard consulta datos públicos de:",
-    "sourcesSuffix": "y la IA de Groq a través del servidor de Draftboard (sin clave), o Anthropic/Gemini si añades tu propia clave.",
+    "sourcesPrefix": "Five Shift consulta datos públicos de:",
     "notEndorsedTitle": "Riot Games — no endorsado",
-    "notEndorsedBody": "Draftboard no está endorsado por Riot Games y no refleja las opiniones de Riot Games ni de nadie oficialmente involucrado en producir o gestionar League of Legends. League of Legends y Riot Games son marcas registradas de Riot Games, Inc.",
+    "notEndorsedBody": "Five Shift no está endorsado por Riot Games y no refleja las opiniones de Riot Games ni de nadie oficialmente involucrado en producir o gestionar League of Legends. League of Legends y Riot Games son marcas registradas de Riot Games, Inc.",
     "notEndorsedSafe": "Solo usamos las vías oficiales de Riot. No leemos la memoria del juego, no jugamos por ti y nada de lo que hace la app puede causar un baneo.",
     "licensePrefix": "Licencia MIT. Código fuente y términos completos en",
     "licenseSuffix": "dentro del paquete.",
     "agreeLabel": "He leído y acepto el aviso de privacidad, el uso de datos y el disclaimer de Riot Games.",
-    "shareLabel": "Opcional: enviar avisos de errores y qué pantallas y funciones uso, de forma anónima, para mejorar Draftboard.",
-    "autostartLabel": "Abrir Draftboard al encender el PC. Se queda escondida junto al reloj y sale sola en la selección de campeones.",
+    "shareLabel": "Opcional: enviar la telemetría de arriba (errores, uso y aviso de instalación), sin tu nombre ni tu cuenta. Si no la marcas, no se envía.",
+    "autostartLabel": "Abrir Five Shift al encender el PC. Se queda escondida junto al reloj y sale sola en la selección de campeones.",
     "acceptNew": "Acepto y empezar",
     "acceptUpdated": "Acepto los cambios"
   },
@@ -1009,11 +1060,11 @@
     "ok": "OK",
     "okDetail": "Conexión y servidor bien. Datos al día.",
     "degraded": "A medias",
-    "degradedDetail": "Algún dato no se pudo actualizar hace un momento. Mientras, se usan los guardados.",
+    "degradedDetail": "Algún dato no se pudo actualizar hace un momento. Mientras, se usan los guardados, si los hay.",
     "offline": "Sin conexión",
     "offlineDetail": "Tu PC ha perdido la conexión a internet. La app sigue usando datos en caché.",
     "backendDown": "Servidor sin respuesta",
-    "backendDownDetail": "El servidor de Draftboard no responde. Algunas cosas no funcionarán hasta que vuelva."
+    "backendDownDetail": "El servidor de Five Shift no responde. Algunas cosas no funcionarán hasta que vuelva."
   },
   "dataSync": {
     "running": "Actualizando datos",
@@ -1021,7 +1072,7 @@
     "failed": "No se pudieron actualizar los datos"
   },
   "onboarding": {
-    "welcomeTitle": "Bienvenido a Draftboard",
+    "welcomeTitle": "Bienvenido a Five Shift",
     "helpYou": "Te ayudo a:",
     "help1": "🎯 Elegir el mejor campeón en cada selección",
     "help2": "🚫 Banear lo que más daño te hace en tu línea",
@@ -1187,7 +1238,7 @@
     "footer": "Los logs viven en {{path}}. Rotación 5MB, retención 7 días."
   },
   "liveView": {
-    "title": "Partida en directo",
+    "title": "Marcador en vivo",
     "refresh": "Refrescar",
     "refreshShort": "refrescar",
     "updated": "actualizado {{s}}s",
@@ -1226,8 +1277,8 @@
       "veteran": "Veterano"
     },
     "tagHelp": {
-      "main": "Es su campeón principal: lo conoce de memoria, no esperes errores de mecánica.",
-      "newOnChamp": "Casi no ha jugado este campeón: castiga sus errores pronto.",
+      "main": "Es su campeón principal: es con el que más juega.",
+      "newOnChamp": "Casi no ha jugado este campeón.",
       "streak": "Lleva varias victorias seguidas en clasificatoria.",
       "winning": "Gana más del 58 % de sus clasificatorias esta temporada.",
       "veteran": "Lleva mucho tiempo en esta liga."
@@ -1288,10 +1339,10 @@
     "tier": "Tier List",
     "lookup": "Buscar jugador (Riot ID)",
     "pro": "Pro Players (LCK / LEC / LCS)",
-    "coach": "Abrir Coach (post-game)",
+    "coach": "Repaso postpartida",
     "lesson": "Plan de mejora 7 días",
-    "live": "Partida en directo (live)",
-    "chat": "Hablar con AI Coach",
+    "live": "Marcador en vivo",
+    "chat": "Coach · Chat",
     "trends": "Ver tendencias",
     "profile": "Perfil y partidas",
     "champions": "Mis campeones",
@@ -1304,6 +1355,19 @@
     "about": "Acerca de / Versión / Buscar updates",
     "shortcuts": "Atajos de teclado (Ctrl+/)",
     "centerWindow": "Centrar ventana principal"
+  },
+  "coachData": {
+    "archive": "Archivo sin cuenta",
+    "archiveHint": "Son de antes de que la app guardara de qué cuenta es cada cosa. Aquí no se pierden, pero no salen en tu historial ni en la búsqueda, y la IA no los lee.",
+    "read": "Leer",
+    "hide": "Ocultar",
+    "mine": "Es mío",
+    "you": "Tú",
+    "coach": "Coach",
+    "assignTitle": "¿Pasarlo a tu cuenta?",
+    "assignMsg": "«{{title}}» pasará a {{account}} y saldrá en su historial. Si es de otra cuenta, cancela: no se puede deshacer.",
+    "assignConfirm": "Sí, pasarlo",
+    "needAccount": "Para pasar algo a tu cuenta, conéctala primero en Ajustes."
   },
   "lessonPlan": {
     "title": "Plan de mejora 7 días",
@@ -1361,6 +1425,14 @@
     "sendTip": "Enviar mensaje (Enter)",
     "conversationLabel": "Conversación con el coach AI",
     "emptyTitle": "Pregúntame lo que quieras sobre tu juego",
+    "soloBody": "Usaré los datos de esta SoloQ. Para consultar varias partidas, abre Coach desde el menú.",
+    "soloStrength": "¿Qué hice bien en esta partida?",
+    "soloImprove": "¿Qué puedo mejorar en mi próxima SoloQ?",
+    "offTitle": "El chat está apagado durante la partida",
+    "offBody": "Vuelve solo cuando termina. Tu conversación queda en Historial.",
+    "unsureTitle": "El chat espera: no se sabe si estás en partida",
+    "unsureBody": "Abre el cliente de LoL. Si ya está abierto, dale unos segundos. Tu conversación queda en Historial.",
+    "offClose": "Cerrar",
     "emptyBody": "Tengo acceso a tus últimas 20 partidas, maestrías y rango. Puedo analizar patrones, sugerir picks, plan de mejora.",
     "send": "Enviar"
   },
@@ -1429,7 +1501,7 @@
     "kindLabel": "Tipo de mensaje",
     "kindSuggestion": "Sugerencia",
     "kindBug": "Error",
-    "attachLabel": "Adjuntar datos técnicos (versión de Draftboard y de Windows)",
+    "attachLabel": "Adjuntar datos técnicos (versión de Five Shift y de Windows)",
     "sentTitle": "Enviado",
     "sentDetail": "Ha llegado. Gracias por avisar.",
     "failTitle": "No se ha enviado",
@@ -1492,8 +1564,8 @@
   "tracking": {
     "clientOn": "Cliente abierto",
     "clientOff": "Cliente cerrado",
-    "lcuOn": "Draftboard ve el cliente de LoL",
-    "lcuOff": "Draftboard no ve el cliente de LoL. Ábrelo para que funcione todo.",
+    "lcuOn": "Five Shift ve el cliente de LoL",
+    "lcuOff": "Five Shift no ve el cliente de LoL. Ábrelo para que funcione todo.",
     "draftCount": "Bloqueos: {{bans}} · Elegidos: {{picks}}",
     "draftEmpty": "Sin selección",
     "draftDetected": "Selección leída del cliente de LoL",
@@ -1509,7 +1581,11 @@
       "InProgress": "En partida",
       "PreEndOfGame": "Fin de la partida",
       "EndOfGame": "Fin de la partida",
-      "WaitingForStats": "Esperando el resultado"
+      "WaitingForStats": "Esperando el resultado",
+      "Reconnect": "Reconectando",
+      "FailedToLaunch": "La partida no se abrió",
+      "TerminatedInError": "La partida se cortó",
+      "CheckedIntoTournament": "En un torneo"
     },
     "liveOn": "Minuto {{min}}",
     "liveStaleShort": "Datos parados hace {{s}} s",
@@ -1522,8 +1598,8 @@
   },
   "firstRun": {
     "offline": "Sin conexión a internet",
-    "backendDown": "No podemos conectar con el servidor de Draftboard. Algunos datos pueden no actualizarse; vuelve a probar en unos minutos.",
-    "title": "Problemas detectados al arrancar",
+    "backendDown": "No podemos conectar con el servidor de Five Shift. Algunos datos pueden no actualizarse; vuelve a probar en unos minutos.",
+    "title": "Hay algo que no funciona ahora mismo",
     "lcuNote": "(El juego no está abierto; es normal si aún no lo has abierto)",
     "openDiag": "Ver detalles"
   },
@@ -1533,7 +1609,7 @@
     "agoMin": "hace {{n}}min",
     "agoHr": "hace {{n}}h",
     "offline": "Sin conexión a Internet",
-    "backendDown": "Servidor de Draftboard no disponible",
+    "backendDown": "Servidor de Five Shift no disponible",
     "limited": "Conexión limitada",
     "offlineDetail": "Mostrando datos en caché. Reconectamos al volver online.",
     "staleDetail": "Tier list, builds y pro-data pueden estar desactualizados.",
@@ -1561,7 +1637,7 @@
   "settings": {
     "title": "Configuración",
     "language": "Idioma",
-    "languageHint": "Idioma de la interfaz de Draftboard",
+    "languageHint": "Idioma de la interfaz de Five Shift",
     "updateChannel": "Canal de actualizaciones",
     "updateChannelHint": "Solo está disponible el canal estable.",
     "savingConfig": "Guardando configuración...",
@@ -1584,7 +1660,7 @@
     "autoModeTitle": "Cómo funciona",
     "autoModeBody": "Abre el cliente de LoL y la app reconoce tu cuenta y tus partidas sola. No tienes que hacer nada más.",
     "advancedOptions": "⚙️ Opciones avanzadas (no hace falta tocarlas)",
-    "advancedBody": "Solo si quieres usar tu propia clave de Riot en vez de la de Draftboard.",
+    "advancedBody": "Solo si quieres usar tu propia clave de Riot en vez de la de Five Shift.",
     "apiKeyLabel": "Tu clave de Riot (opcional)",
     "apiKeyHint": "Déjalo vacío si no sabes qué es. Las claves de prueba de Riot caducan cada 24 horas.",
     "apiKeyWarningPrefix": "⚠️ Las keys Riot empiezan por",
@@ -1602,11 +1678,11 @@
     "syncProMeta": "🏆 Actualizar datos de profesionales",
     "syncProTooltip": "Descarga las últimas partidas de las ligas profesionales",
     "syncMetaTooltip": "Descarga partidas de jugadores de rango Maestro o más para saber qué campeones funcionan mejor",
-    "needKeyOrProxy": "Hace falta el servidor de Draftboard (Preferencias) o tu propia clave de Riot",
+    "needKeyOrProxy": "Hace falta el servidor de Five Shift (Preferencias) o tu propia clave de Riot",
     "syncMetaSoloq": "Actualizar datos de clasificatorias",
     "multiRegionTooltip": "Los 100 mejores de Corea y los 100 de Europa (Challenger), solo clasificatorias. Tarda ~25 min",
     "multiRegion": "🌍 Actualizar con los mejores jugadores (~25 min)",
-    "needKeyOrProxyShort": "Hace falta el servidor de Draftboard o tu clave de Riot",
+    "needKeyOrProxyShort": "Hace falta el servidor de Five Shift o tu clave de Riot",
     "completeRiotId": "Completa Riot ID + tag arriba",
     "saveSyncTooltip": "Valida tu cuenta y sincroniza tu historial",
     "saveAndSync": "Guardar y sincronizar",
@@ -1618,7 +1694,7 @@
     "resync": "Volver a descargar mis partidas",
     "resyncNoSource": "No se ha borrado nada: ahora mismo no puedo volver a descargar tus partidas. Abre el cliente de LoL o revisa tu Riot ID y reintenta.",
     "resyncNothing": "Partidas borradas, pero no se pudo descargar ninguna. Reintenta en unos minutos.",
-    "proxyActiveBody": "No tienes que poner ninguna clave: Draftboard ya trae acceso.",
+    "proxyActiveBody": "No tienes que poner ninguna clave: Five Shift ya trae acceso.",
     "moreActions": "Más acciones (actualizar datos)"
   },
   "preferences": {
@@ -1634,7 +1710,7 @@
     "confirmResetTitle": "¿Restablecer todas las preferencias?",
     "confirmResetMsg": "Esto borrará tus toggles, claves de API, prefs de meta y tema. Tu historial de partidas y datos personales NO se tocan. La acción no se puede deshacer.",
     "confirmResetLabel": "Restablecer",
-    "subtitle": "Cómo se comporta Draftboard. Los cambios se guardan solos.",
+    "subtitle": "Cómo se comporta Five Shift. Los cambios se guardan solos.",
     "general": "General",
     "sectionsNav": "Apartados"
   },
@@ -1658,16 +1734,16 @@
       "title": "Inicio",
       "toggle": "Iniciar con Windows",
       "applying": "aplicando...",
-      "desc": "Arranca Draftboard al iniciar sesión (minimizado en bandeja del sistema)."
+      "desc": "Arranca Five Shift al iniciar sesión (minimizado en bandeja del sistema)."
     },
     "proxy": {
-      "title": "Servidor de Draftboard",
+      "title": "Servidor de Five Shift",
       "active": "activo",
       "placeholder": "https://draftboard-riot-proxy.tu-cuenta.workers.dev",
-      "descActive": "Has cambiado la dirección del servidor. Si no sabes qué es esto, pulsa «Volver al servidor de Draftboard».",
-      "descInactivePrefix": "Sin una dirección válida la app no puede consultar a Riot. Pulsa «Volver al servidor de Draftboard» para arreglarlo. Guía para montar uno propio: ",
+      "descActive": "Has cambiado la dirección del servidor. Si no sabes qué es esto, pulsa «Volver al servidor de Five Shift».",
+      "descInactivePrefix": "Sin una dirección válida la app no puede consultar a Riot. Pulsa «Volver al servidor de Five Shift» para arreglarlo. Guía para montar uno propio: ",
       "descInactiveSuffix": ".",
-      "restoreDefault": "Volver al servidor de Draftboard"
+      "restoreDefault": "Volver al servidor de Five Shift"
     },
     "theme": {
       "title": "Color de marca",
@@ -1691,7 +1767,7 @@
     "build": "Build",
     "buildEmpty": "Bloquea tu campeón para ver build, runas y consejos.",
     "live": "En partida",
-    "liveEmpty": "Aquí verás tu partida en cuanto empiece: objetivos, oro, qué comprar y cómo van las líneas.",
+    "liveEmpty": "Aquí verás tu partida en cuanto empiece: objetivos, oro y cómo van las líneas.",
     "choose": "Qué elegir",
     "rivals": "Los rivales",
     "plan": "Composición y plan"
@@ -1702,42 +1778,93 @@
     "backupDbTitle": "Guardar copia de seguridad de la base de datos",
     "stored": {
       "title": "¿Qué guardamos?",
-      "detail": "Todo en SQLite local. Tus partidas nunca salen de aquí.",
+      "detail": "Todo se guarda en este PC. Más abajo tienes lo que sale de él.",
       "matches": "partidas (KDA, CS, campeón, queue)",
-      "identity": "Tu PUUID y Riot ID (solo para identificarte ante Riot API)",
+      "chats": "Tus chats con el Coach, sus notas y tus planes de mejora. Cada chat se borra desde su historial",
+      "drafts": "Tus selecciones de campeones: picks, bans y lo que te sugirió la app",
+      "fullMatches": "El detalle de tus últimas 80 partidas, con los nombres de sus 10 jugadores",
+      "identity": "Tus cuentas de LoL: Riot ID, identificador de Riot y región",
       "prefs": "Preferencias de la app (toggles)",
       "aggregations": "Aggregations Master+ (anónimo, datos públicos)",
-      "apiKeys": "API keys que metas (Riot/Anthropic) — nunca se comparten"
+      "apiKeys": "Las claves que añadas (Riot, Groq, Anthropic o Gemini), cifradas para tu usuario de Windows"
     },
     "notStored": {
       "title": "Lo que NO guardamos",
-      "chatLogs": "Logs de chat con AI Coach (ephemerales en memoria)",
-      "otherPlayers": "Información de otros jugadores más allá del scout temporal"
+      "password": "Tu contraseña de Riot. La app nunca la pide"
     },
     "egress": {
       "title": "Qué SÍ sale de tu PC",
-      "detail": "Solo esto, y puedes desactivarlo:",
-      "crashReports": "Reportes de crash anónimos (Sentry), sin datos personales — desactivable en Ajustes",
-      "proxy": "Llamadas a Riot API vía el proxy Cloudflare (solo si activas el modo proxy)",
-      "aiProviders": "Tus mensajes al AI Coach van al proveedor que elijas (Groq/Anthropic/Gemini) cuando lo usas"
+      "detail": "Nada de esto sale hasta que aceptas el aviso legal. Cada servidor ve tu dirección de internet (IP), como en cualquier web.",
+      "needed": {
+        "title": "Necesario para que la app funcione",
+        "detail": "Va solo y no se puede apagar.",
+        "account": "Tu cuenta: tu nombre de jugador (Riot ID), tu identificador de Riot y tu región van al servidor de Five Shift, que pregunta a Riot por tu rango, tus maestrías y tus partidas",
+        "lobby": "Nombres de los jugadores de tu selección de campeones: los que te enseña el cliente de LoL (el tuyo, los de tu equipo y los de los rivales) van solos al servidor de Five Shift, que los busca en Riot y en op.gg. Los que el juego oculta no se buscan",
+        "games": "Jugadores de tus partidas: sus identificadores de Riot van al mismo servidor para ver su rango, sus maestrías y sus últimas partidas",
+        "server": "El servidor de Five Shift funciona en Cloudflare. Recuerda esas respuestas 24 horas como mucho, para no repetir la pregunta, y no las guarda en su base de datos. Si cambias su dirección en Preferencias, todo esto va a la que pongas. Si la dejas vacía, va directo a Riot con tu clave",
+        "gameData": "Builds, tier lists, partidas profesionales, parches y actualizaciones: se piden al mismo servidor. Imágenes y datos del juego: a Riot y CommunityDragon; más datos del competitivo, a Leaguepedia. No llevan ningún nombre tuyo ni de tu sala"
+      },
+      "optional": {
+        "title": "Opcional: solo si lo usas",
+        "detail": "Si no lo usas o lo apagas, no se envía.",
+        "search": "Buscar jugadores: el nombre que escribas, o el del profesional que abras, va al servidor de Five Shift, que lo busca en Riot",
+        "ai": "IA (Coach, chat, guías y planes): lo que escribas, la conversación de ese chat y lo que haga falta de tus partidas: campeones de los dos equipos, resultados, rango, maestrías y notas del Coach. La app no pone nombres de jugadores. Va a la IA que elijas: Groq, por el servidor de Five Shift aunque pongas tu clave; Anthropic y Gemini (Google), directos con tu clave",
+        "aiAuto": "Consejos contra tu rival de línea: se piden solos a esa IA, solo con los dos campeones, el rol y el parche. Se apagan en Preferencias, en «Análisis con IA»",
+        "keys": "Las claves que añadas: cada una se envía solo a su propio servicio, nunca al servidor de Five Shift",
+        "voice": "Voz natural: se descarga sola de jsDelivr y Hugging Face si la voz está encendida. Lo que dice no sale de tu PC",
+        "feedback": "Sugerencias y errores que escribas tú: tu texto y, si lo marcas, la versión de la app y de Windows"
+      },
+      "telemetry": {
+        "title": "Telemetría: apagada si no la activas",
+        "detail": "Si dices que no, no se envía nada de esto y la app funciona igual. Se cambia en Preferencias.",
+        "errors": "Errores: el mensaje del fallo, en qué parte de la app pasó y los últimos pasos (pantallas y descargas), con la versión, el parche, el idioma y si tenías abierto el cliente o una partida. Antes se quitan las claves, las direcciones completas y tu usuario de Windows",
+        "usage": "Uso: qué pantallas y funciones usas cada día, con un número al azar de esta instalación. No está unido a tu cuenta de Riot",
+        "install": "Instalación nueva: un aviso con la versión, una sola vez, si activas la telemetría al aceptar por primera vez",
+        "kept": "Todo va solo al servidor de Five Shift, que no guarda tu IP. Hoy no tiene fecha de borrado. Al apagarla se borra el número al azar de tu PC, pero no lo que ya se envió"
+      }
     },
     "backups": {
       "title": "Backups automáticos",
-      "detail": "Snapshot diario rotatorio (últimos 5 días) creado en cada arranque ANTES de cualquier migración SQL.",
+      "detail": "Copia diaria (últimos 5 días) y copias comprobadas que se hacen antes de cada actualización de tus datos, de restaurar y de empezar de cero. Incluyen tus chats.",
+      "kind": {
+        "update": "antes de actualizar",
+        "restore": "antes de restaurar",
+        "reset": "antes de empezar de cero",
+        "damage": "última antes del daño"
+      },
       "empty": "Aún no hay snapshots. Aparecerán tras el próximo arranque.",
       "restore": "Restaurar"
     },
     "actions": {
       "title": "Acciones",
-      "exportAll": "Exportar todos mis datos (JSON)",
+      "exportAll": "Exportar partidas y preferencias (JSON)",
       "backupDb": "Guardar backup de la base de datos (.db)",
       "restoreDb": "Restaurar desde backup (.db)",
       "exportPrefsRedacted": "Exportar solo preferencias (claves redactadas)",
       "exportPrefsKeys": "Exportar preferencias CON claves (no compartir)",
-      "exportPrefsKeysTitle": "Incluye tus API keys reales — solo para backup personal, NO compartir",
+      "exportPrefsKeysTitle": "Incluye tus claves de verdad, para que las guardes tú. NO lo compartas. Al importar no se cargan: hay que pegarlas a mano",
       "importPrefs": "Importar preferencias desde JSON",
       "clearMatches": "Borrar todas mis partidas guardadas",
       "resetPrefs": "Restablecer todas las preferencias"
+    },
+    "importIgnored": {
+      "unknown": "desconocida",
+      "notImportable": "no importable",
+      "wrongType": "tipo incorrecto"
+    },
+    "importError": {
+      "json": "JSON inválido: {{error}}",
+      "object": "El archivo no contiene un objeto JSON",
+      "app": "El archivo no parece de Five Shift (falta el campo 'app')",
+      "schema": "Versión de esquema no soportada: {{version}}",
+      "prefs": "El archivo no contiene 'prefs'"
+    },
+    "restoreRefused": {
+      "newer": "Esa copia es de una versión más nueva de la app. Ábrela con esa versión. Tus datos siguen como estaban.",
+      "foreign": "Ese archivo no es una copia de esta app. Tus datos siguen como estaban.",
+      "damaged": "Esa copia está dañada o ha cambiado desde que se hizo. Tus datos siguen como estaban.",
+      "wal": "Los últimos cambios de esa copia están en otro archivo a su lado (acaba en «-wal» o «-journal») y no se puede leer entero. Restaurarla los perdería, así que no se ha hecho nada. Cierra la app de la que salió, copia otra vez todos sus archivos juntos e inténtalo de nuevo. Tus datos siguen como estaban.",
+      "keys": "Windows no ha podido cifrar una clave que sigue en la copia de tu restauración anterior, y guardar esa copia con las demás la dejaría a la vista. No se ha restaurado nada y tus datos siguen como estaban. Cierra la app, ábrela otra vez e inténtalo de nuevo."
     },
     "toast": {
       "backupSaved": "Backup guardado",
@@ -1745,8 +1872,8 @@
       "backupError": "Error al hacer backup",
       "pickBackup": "Selecciona una copia de seguridad",
       "error": "Error",
-      "dbRestored": "DB restaurada",
-      "dbRestoredDetail": "{{kb}} KB. Reiniciamos para aplicar.",
+      "dbRestored": "Copia lista para restaurar",
+      "dbRestoredDetail": "{{kb}} KB. Se aplica al reiniciar la app. Hasta entonces no cambia nada.",
       "restartNow": "Reiniciar ahora",
       "restoreError": "No se pudo restaurar",
       "exportPrefsTitle": "Exportar preferencias",
@@ -1757,6 +1884,7 @@
       "invalidFile": "Archivo inválido",
       "imported": "Importadas {{n}} preferencias",
       "ignored": "{{n}} ignoradas: {{list}}",
+      "notImported": "El servidor, la IA, las claves y lo que aceptaste no se importan: siguen como estaban.",
       "importError": "No se pudo importar"
     },
     "confirm": {
@@ -1764,7 +1892,7 @@
       "clearMatchesMsg": "Vas a borrar {{n}} partidas guardadas localmente. Esta acción no se puede deshacer. Tu cuenta de Riot y la del cliente de LoL no se tocan.",
       "clearMatchesConfirm": "Borrar todo",
       "restoreTitle": "¿Restaurar la base de datos?",
-      "restoreMsg": "Vas a sobrescribir tu DB actual con el archivo:\n{{file}}\n\nGuardamos una copia de la DB actual como \".pre-restore\" por si te equivocas. Tendrás que reiniciar la app después.",
+      "restoreMsg": "Vas a sobrescribir tu DB actual con el archivo:\n{{file}}\n\nAntes guardamos una copia de la DB actual, que verás en esta lista. Tendrás que reiniciar la app después.\n\nEl servidor, el aviso legal, la telemetría, la IA y las claves no salen de la copia: sigue lo que tengas en este PC. Si aquí no has elegido IA, vuelve la de la copia. Si te falta una clave, vuelve solo si se guardó en este PC.\n\nSi quieres volver a una versión anterior de la app, no reinicies esta: ciérrala y abre la antigua. Esta volvería a actualizar los datos.",
       "restoreConfirm": "Restaurar",
       "resetPrefsTitle": "¿Restablecer todas las preferencias?",
       "resetPrefsMsg": "Vas a perder TODOS tus ajustes locales (toggles, claves AI, layout). Los datos de partidas en SQLite no se tocan. La app se reiniciará para aplicar.",
@@ -1836,7 +1964,7 @@
       },
       "autoApplyItemSet": {
         "label": "Crear tu lista de compra en la tienda del juego",
-        "detail": "Al confirmar campeón añade una lista 'Draftboard' (inicio, botas, objetos clave y según la partida). Tus otras listas se quedan."
+        "detail": "Al confirmar campeón añade una lista 'Five Shift' (inicio, botas, objetos clave y según la partida). Tus otras listas se quedan."
       },
       "notifyOnEnemyHotStreak": {
         "label": "Avisar si un rival lleva muchas victorias seguidas"
@@ -1852,7 +1980,7 @@
       },
       "showInGameOverlay": {
         "label": "Ventana encima del juego (en pruebas)",
-        "detail": "Una ventana transparente sobre la partida con consejos en vivo (dragón, barón, muertes, vida), marcador, objetivos y tiempos. Solo sale en partidas reales. Aún en pruebas: la posición y los clics se siguen ajustando."
+        "detail": "Una ventana transparente sobre la partida con lo que pasa en vivo (dragón, barón, muertes, vida), marcador, objetivos y tiempos. Solo sale en partidas reales. Aún en pruebas: la posición y los clics se siguen ajustando."
       },
       "compactMode": {
         "label": "Modo compacto: todo más junto"
@@ -1862,8 +1990,8 @@
         "detail": "Solo qué banear, qué coger y qué comprar. Lo demás queda detrás de «Ver más detalles». Apagada, se ven las pestañas Selección, Build y En partida."
       },
       "telemetryEnabled": {
-        "label": "Enviar avisos de errores y uso anónimo",
-        "detail": "Fallos de la app, qué pantallas usas cada día y qué funciones se usaron o fallaron (voz, IA, datos), con un número al azar que no está unido a tu cuenta. Sin nombres, sin chat, sin partidas. Solo al servidor de Draftboard."
+        "label": "Enviar avisos de errores y uso (telemetría)",
+        "detail": "Fallos de la app, qué pantallas usas cada día y qué funciones se usaron o fallaron (voz, IA, datos), con un número al azar que no está unido a tu cuenta de Riot. Sin nombres de jugadores ni chats. Solo al servidor de Five Shift. El detalle está en «Mis datos / privacidad»."
       },
       "voiceCoachEnabled": {
         "label": "Anuncios de voz en la selección",
@@ -1871,7 +1999,7 @@
       },
       "aiCoachEnabled": {
         "label": "Análisis con IA",
-        "detail": "Un resumen escrito de tu partida y de tus tendencias. Ya viene incluido, no tienes que poner nada."
+        "detail": "Un resumen escrito de tu partida y de tus tendencias, y consejos contra tu rival de línea que se piden solos. Ya viene incluido, no tienes que poner nada."
       }
     },
     "presets": {
@@ -1900,9 +2028,11 @@
     "crashed": "El overlay falló",
     "yourTeam": "Tu equipo",
     "enemyTeam": "Equipo enemigo",
+    "blueTeam": "Equipo azul",
+    "redTeam": "Equipo rojo",
     "allies": "Aliados",
     "enemies": "Enemigos",
-    "buyNow": "Comprar ya",
+    "buyNow": "Te llega para",
     "toGo": "faltan {{gold}}",
     "canBuy": "Ya puedes comprarlo",
     "soulRace": "Dragones: tu equipo {{mine}}, rival {{theirs}}"
@@ -1913,7 +2043,7 @@
     "quit": "Salir"
   },
   "changelog": {
-    "title": "Novedades de Draftboard"
+    "title": "Novedades de Five Shift"
   },
   "draftCoach": {
     "tooltip": "La IA explica tu pick + el matchup + cómo jugarlo",
@@ -1940,6 +2070,7 @@
     "dpmPaused": "(en pausa: pendiente de permiso de dpm.lol)"
   },
   "serviceErrors": {
+    "keyNotProtected": "Windows no ha podido cifrar la clave, así que no se ha guardado. Prueba otra vez.",
     "riotIdEmpty": "Riot ID vacío.",
     "riotIdTooLong": "Riot ID demasiado largo (max 32 caracteres).",
     "riotIdInvalidChars": "Riot ID contiene caracteres no válidos.",
@@ -1963,8 +2094,15 @@
     "aiKeyNeeded": "Necesitas una API key de {{provider}}. Configúrala en Prefs.",
     "aiOffline": "No hay conexión con la IA. Revisa tu internet o inténtalo en un rato.",
     "proxyRateLimit": "Demasiadas peticiones, espera 1 min",
-    "proxyRiotDown": "El servidor de Draftboard no puede hablar con Riot ahora mismo. No tienes que hacer nada: prueba otra vez en un rato.",
-    "serverUnreachable": "No hay conexión con el servidor de Draftboard. Revisa tu internet y prueba otra vez."
+    "proxyRiotDown": "El servidor de Five Shift no puede hablar con Riot ahora mismo. No tienes que hacer nada: prueba otra vez en un rato.",
+    "serverUnreachable": "No hay conexión con el servidor de Five Shift. Revisa tu internet y prueba otra vez.",
+    "badAnswer": "El servidor ha respondido con datos que no se pueden leer. Prueba otra vez en un rato.",
+    "aiBadAnswer": "La IA ha respondido con algo que no se puede leer. Prueba otra vez en un rato.",
+    "aiFailed": "La IA no ha podido responder (error {{status}}). Prueba otra vez en un rato.",
+    "aiGame": "La IA está apagada mientras juegas o ves una partida. Vuelve sola cuando termina.",
+    "aiUnknown": "La IA espera: no se sabe si estás en partida. Abre el cliente de LoL. Si ya está abierto, dale unos segundos.",
+    "adviceGame": "Los consejos están apagados mientras juegas o ves una partida. Vuelven solos cuando termina.",
+    "adviceUnknown": "Los consejos esperan: no se sabe si estás en partida. Abre el cliente de LoL. Si ya está abierto, dale unos segundos."
   },
   "engine": {
     "betterMetaTier": "Tienes mejor meta tier",
@@ -1990,7 +2128,7 @@
     "namePlaceholder": "Nombre del invocador",
     "tagTitle": "Tag del Riot ID — cualquier valor que el jugador haya configurado (3-5 caracteres)",
     "search": "Buscar",
-    "needApiKey": "Para buscar otros jugadores hace falta el servidor de Draftboard (Preferencias) o tu propia clave de Riot en ⚙.",
+    "needApiKey": "Para buscar otros jugadores hace falta el servidor de Five Shift (Preferencias) o tu propia clave de Riot en ⚙.",
     "emptyPrompt": "Busca a cualquier jugador por su Riot ID",
     "emptyHint": "Hace falta tu clave de Riot (en ⚙)",
     "unranked": "Sin clasificar",
@@ -2011,7 +2149,7 @@
     "points": "{{n}}k puntos"
   },
   "about": {
-    "title": "Acerca de Draftboard",
+    "title": "Acerca de Five Shift",
     "viewChangelog": "Ver novedades",
     "checkUpdates": "Buscar actualizaciones",
     "openLogs": "Abrir carpeta de logs",
@@ -2048,19 +2186,19 @@
       "liveAvailable": "Datos en vivo disponibles (estás en partida)",
       "liveNoGame": "Se activa sola cuando entras en partida",
       "riotKeyMissing": "No configurada (opcional, solo necesaria para scout y meta global)",
-      "riotKeyProxy": "No hace falta: el servidor de Draftboard la pone por ti",
+      "riotKeyProxy": "No hace falta: el servidor de Five Shift la pone por ti",
       "riotKeyValid": "Válida",
       "riotKeyInvalid": "Inválida o caducada: {{detail}}",
       "aiConfigured": "Configurada ({{provider}})",
       "aiMissing": "No configurada (opcional, {{provider}}). Groq es gratis.",
-      "aiProxy": "No hace falta: Groq gratis a través del servidor de Draftboard",
+      "aiProxy": "No hace falta: Groq gratis a través del servidor de Five Shift",
       "lcuConnected": "Conectado: {{name}}",
       "lcuPuuid": "PUUID: {{puuid}}...",
       "lcuClosed": "Cliente cerrado. Abre LoL para usar todas las features.",
       "lcuNoActive": "Sin LCU activo",
       "versionUnknown": "Desconocida",
       "versionBrowser": "Modo browser (dev)",
-      "riotProxyDown": "El servidor de Draftboard no puede consultar a Riot ahora. No es culpa tuya; suele arreglarse solo."
+      "riotProxyDown": "El servidor de Five Shift no puede consultar a Riot ahora. No es culpa tuya; suele arreglarse solo."
     }
   },
   "errors": {
@@ -2087,6 +2225,7 @@
     "rework": "Rework:",
     "noChange": "Tus mains no han cambiado este parche.",
     "notIndexed": "Las notas oficiales aún no se han indexado. Vuelve en unas horas.",
+    "unread": "No se han podido leer las notas del parche ahora mismo.",
     "viewChanges": "Ver cambios",
     "dismiss": "No mostrar más"
   },
@@ -2124,9 +2263,10 @@
     "days30": "30 días",
     "refreshing": "Actualizando…",
     "noData": "Sin datos del meta aún",
-    "syncPrefix": "Ve a",
-    "syncMiddle": "y pulsa",
-    "syncSuffix": "para descargar agregados de LCK/LEC/LCS/LPL.",
+    "noDataHint": "No ha llegado ninguna lista. Comprueba tu conexión y vuelve a cargarla.",
+    "reload": "Recargar lista",
+    "reloadNoAnswer": "No ha llegado una lista nueva. Vuelve a intentarlo en un rato.",
+    "openGuide": "Ver guía",
     "colChampion": "Campeón",
     "colRole": "Rol",
     "colWinrate": "Winrate",
@@ -2135,10 +2275,15 @@
     "champOne": "campeón",
     "champMany": "campeones",
     "sortHint": "Ordenar: click en cabecera",
-    "allRanksNote": "Lista de todos los rangos juntos (op.gg): la de tu rango no ha llegado. Elige tu rango para volver a intentarlo.",
+    "allRanksNote": "Esta lista es la de Esmeralda o más (op.gg): la de tu rango no ha llegado. Elige tu rango para volver a intentarlo.",
+    "allRegions": "Todas las regiones",
     "staticNote": "Sin conexión con op.gg: lista básica aproximada, los números no son reales. Vuelve a intentarlo en un rato.",
     "savedNoteHours": "Sin conexión con op.gg: es la lista guardada hace {{n}} h.",
     "savedNoteDays": "Sin conexión con op.gg: es la lista guardada hace {{n}} días.",
+    "fullLoading": "Cargando también las líneas secundarias de cada campeón…",
+    "shortNote": "Lista corta: solo la línea principal de cada campeón. La completa no ha llegado; recarga la lista para volver a intentarlo.",
+    "missingNote": "Puede faltar alguna línea de estos campeones, op.gg no ha contestado: {{names}}.",
+    "fullOldNote": "La lista completa nueva no ha llegado: las líneas secundarias son las de antes. Recarga la lista para volver a intentarlo.",
     "fewGames": "pocos datos",
     "fewGamesTip": "Solo {{games}} partidas: su nota puede cambiar mucho.",
     "ranks": {
@@ -2161,6 +2306,14 @@
       "all": "Todos los rangos"
     }
   },
+  "savedData": {
+    "ago": "Guardado {{ago}}: ahora no se puede leer uno nuevo.",
+    "undated": "Guardado, sin fecha: ahora no se puede leer uno nuevo.",
+    "incomplete": "No se han podido leer todos los datos: puede faltar algo o ser de antes. Prueba otra vez en un rato.",
+    "gamesUnread": "No se han podido leer sus partidas ahora mismo.",
+    "rankUnread": "No se ha podido leer el rango ahora mismo.",
+    "panelHint": "El resto de la app sigue funcionando."
+  },
   "viewBoundary": {
     "title": "Algo se rompió en esta vista",
     "subtitle": "{{view}} · el resto de la app sigue funcionando",
@@ -2175,7 +2328,7 @@
     "lastAt": "último a {{time}}",
     "firstSpawn": "1ª spawn: {{min}}min",
     "respawn": "Respawn: {{min}}min",
-    "wardTip": "Wardea río 30s antes del spawn. Empuja waves laterales primero.",
+    "wardTip": "El río suele disputarse unos 30s antes de que aparezca.",
     "names": {
       "drake": "Dragón",
       "elder": "Dragón Ancestral",
@@ -2221,7 +2374,7 @@
     },
     "summary": {
       "Yasuo": "Débil hasta tener dos objetos de crítico; luego es un monstruo",
-      "Yone": "Pico fuerte con su primer objeto de crítico; castígalo antes",
+      "Yone": "Pico fuerte con su primer objeto de crítico; más flojo antes",
       "Zed": "Pico al nivel 6; presión total con el primer objeto",
       "Ahri": "Roamea desde el 6; muy versátil al final",
       "Akali": "Pico con el primer objeto completo; débil antes del 6",
@@ -2274,7 +2427,7 @@
       "Sivir": "Limpia oleadas sin parar; escala bien",
       "Draven": "Tirador de bola de nieve: gana pronto o pierde al final",
       "Aatrox": "Fuerte en línea desde el principio; con ulti gana casi cualquier pelea larga",
-      "Akshan": "Pega mucho pronto; busca roams a partir del nivel 6",
+      "Akshan": "Pega mucho pronto; se mueve bien por el mapa desde el nivel 6",
       "Alistar": "Su combo de empujar y lanzar mata desde el nivel 2",
       "Ambessa": "Muy fuerte entre los niveles 4 y 13; pierde fuelle al final",
       "Amumu": "Flojo en el primer clear; desde el 6 su ulti gana peleas en grupo",
@@ -2292,14 +2445,14 @@
       "Chogath": "Flojo al principio; se hace enorme con las acumulaciones de la ulti",
       "Corki": "Flojo en línea; con dos objetos pega muy fuerte a distancia",
       "DrMundo": "Débil al principio; con objetos de vida es casi imposible de matar",
-      "Ekko": "Fuerte desde el 6; con el primer objeto busca kills por el mapa",
+      "Ekko": "Fuerte desde el 6; con el primer objeto destaca en jugadas por el mapa",
       "Elise": "Muy fuerte al principio; tiene que ganar la partida pronto",
       "Evelynn": "Casi inútil antes del 6; luego caza sin que la vean",
       "Fiddlesticks": "Flojo al principio; desde el 6 su ulti gana peleas por sorpresa",
       "Fizz": "Esquiva y mata desde el 6; pico fuerte con el primer objeto",
       "Galio": "Poco daño al principio; su ulti cambia peleas en todo el mapa",
       "Gangplank": "Flojo en línea; con objetos de crítico sus barriles arrasan",
-      "Gnar": "Juega alrededor de su forma grande; una buena ulti gana peleas",
+      "Gnar": "Depende de su forma grande; una buena ulti gana peleas",
       "Gragas": "Fuerte pronto; su ulti crea jugadas en cualquier momento",
       "Heimerdinger": "Manda en la línea con torretas; pierde fuerza lejos de ellas",
       "Hwei": "Flojo al principio; crece mucho y pega desde muy lejos",
@@ -2322,7 +2475,7 @@
       "KSante": "Aguanta en línea; con dos objetos aguanta golpes y mata",
       "Leblanc": "Muy fuerte en línea y con el primer objeto; floja al final",
       "Lissandra": "Segura en línea; su ulti inicia o salva peleas",
-      "Locke": "Asesino: busca kills desde el 6, su ulti remata",
+      "Locke": "Asesino: destaca desde el 6, su ulti remata",
       "Malphite": "Aguanta en línea; su ulti gana peleas en grupo",
       "Malzahar": "Empuja fácil; desde el 6 su ulti asegura kills",
       "Maokai": "Fuerte en las peleas de río tempranas; útil toda la partida",
@@ -2364,7 +2517,7 @@
       "Swain": "Fuerte en peleas cercanas; con su ulti aguanta a varios",
       "Sylas": "Flojo en los niveles 1-3; desde el 6 roba ultis y gana peleas",
       "TahmKench": "Fuerte en línea; protege a su tirador toda la partida",
-      "Taliyah": "Rápida por el mapa con su ulti; busca roams desde el 6",
+      "Taliyah": "Rápida por el mapa con su ulti desde el 6",
       "Talon": "Roamea mucho desde el 6; flojo al final",
       "Taric": "Poco daño; su ulti gana peleas en grupo",
       "Teemo": "Castiga en línea; sus setas controlan el mapa",
@@ -2415,11 +2568,11 @@
     },
     "tankFrontline": {
       "name": "Tank · Frontline",
-      "desc": "Soaks daño + engage. Hp + resistencias maximizadas. Quédate delante, protege carries."
+      "desc": "Aguanta daño y empieza peleas. Vida y resistencias al máximo. Suele ir delante y proteger a los carries."
     },
     "bruiserDps": {
       "name": "Bruiser · DPS",
-      "desc": "Sustain en peleas + daño sostenido. Brawl prolongado, busca trades 1v1 favorables."
+      "desc": "Se cura en peleas y hace daño sostenido. Rinde en peleas largas y en 1 contra 1 favorables."
     },
     "burstAp": {
       "name": "Burst AP",
@@ -2449,7 +2602,7 @@
   "autoRunes": {
     "title": "Runas automáticas",
     "noPage": "No encontré runas para {{label}}.",
-    "pageLimit": "Todas tus páginas de runas están ocupadas: borra o renombra una en el cliente. Draftboard nunca borra las tuyas.",
+    "pageLimit": "Todas tus páginas de runas están ocupadas: borra o renombra una en el cliente. Five Shift nunca borra las tuyas.",
     "error": "El cliente de LoL no aceptó la página de runas."
   },
   "inGameAdapt": {
@@ -2471,8 +2624,8 @@
     "postGameReady": "Análisis post-partida listo"
   },
   "notify": {
-    "banTurnBody": "Abre Draftboard para ver sugerencias.",
-    "pickTurnBody": "Abre Draftboard para ver el pick óptimo."
+    "banTurnBody": "Tienes varias opciones para comparar en la app.",
+    "pickTurnBody": "Tienes varias opciones para comparar en la app."
   },
   "proPlayers": {
     "loadAll": "Cargar todos",
@@ -2498,8 +2651,8 @@
     "disconnectedDetail": "Reabre el cliente para reanudar el tracking."
   },
   "simple": {
-    "banTitle": "Banea",
-    "pickTitle": "Elige",
+    "banTitle": "Opciones de bloqueo",
+    "pickTitle": "Opciones para elegir",
     "buyTitle": "Compra",
     "needRole": "Elige tu posición arriba para afinar los consejos.",
     "banEmpty": "Sin baneos claros todavía. Juega unas partidas y la app aprende contra quién pierdes.",
@@ -2519,7 +2672,7 @@
       "personal": "Pierdes mucho contra él: {{lost}} de {{games}} partidas.",
       "global": "Muy fuerte ahora mismo: gana el {{wr}}%.",
       "openRole": "Al rival aún le falta {{role}}, y este es de lo más fuerte ahí: gana el {{wr}}%.",
-      "scout": "Un rival lo juega muchísimo. Quítaselo."
+      "scout": "Un rival lo juega muchísimo."
     },
     "why": {
       "perfectPick": "encaja perfecto",
@@ -2554,9 +2707,9 @@
       "peel": "A tu equipo le falta alguien que proteja a los que pegan"
     },
     "gapHint": {
-      "engage": "Si te toca elegir, mejor un campeón que entre primero",
-      "frontline": "Si te toca elegir, mejor un campeón resistente",
-      "peel": "Si te toca elegir, mejor uno que frene a los que se tiran encima"
+      "engage": "Una opción: un campeón que entre primero",
+      "frontline": "Una opción: un campeón resistente",
+      "peel": "Una opción: uno que frene a los que se tiran encima"
     },
     "dmg": {
       "adTitle": "Ellos pegan casi todo con daño físico",
@@ -2594,33 +2747,33 @@
     },
     "planTitle": "Cómo ganáis",
     "plan": {
-      "enemyPokeSiege": "Ellos te van quitando vida desde lejos. Mejor peleas cortas y rápidas antes de que te bajen la vida.",
-      "enemyEngageFrontBack": "Ellos tienen tanques delante. Quédate detrás de los tuyos y no pelees justo después de que entren.",
-      "enemyPickBurst": "Ellos matan rápido a quien va solo. No vayas solo a poner guardianes; id juntos del minuto 14 al 30.",
-      "enemyScalingLate": "Ellos son más fuertes al final. Forzad dragones y peleas antes del minuto 25.",
-      "enemyEarlySkirmish": "Ellos son muy fuertes al principio. Juega tranquilo los primeros minutos y no te arriesgues.",
-      "enemySplit14": "Uno de ellos empuja solo por un lado. Avisa cuando desaparezca y pelead 4 contra 4 en medio.",
-      "allyScalingLate": "Vuestro equipo es más fuerte al final. No pasa nada por ir un poco por detrás: farmea y no mueras.",
-      "allyEngageHard": "Vuestro equipo sabe empezar peleas. Usadlo cerca de dragón o barón, no en peleas sueltas.",
+      "enemyPokeSiege": "Ellos quitan vida desde lejos. Las peleas cortas y rápidas os vienen mejor que las largas.",
+      "enemyEngageFrontBack": "Ellos tienen tanques delante y entran bien. Podéis jugar tras los vuestros o esperar a que gasten la entrada.",
+      "enemyPickBurst": "Ellos matan rápido a quien va solo, sobre todo del minuto 14 al 30. En grupo es más difícil.",
+      "enemyScalingLate": "Ellos son más fuertes al final; vosotros, antes del minuto 25.",
+      "enemyEarlySkirmish": "Ellos son muy fuertes al principio. Vuestro momento llega más tarde.",
+      "enemySplit14": "Uno de ellos empuja bien solo por un lado. Podéis mandar a alguien o jugar 4 contra 4 en medio.",
+      "allyScalingLate": "Vuestro equipo es más fuerte al final. Ir un poco por detrás al principio es normal.",
+      "allyEngageHard": "Vuestro equipo sabe empezar peleas. Rinde más cerca de dragón o Barón que en peleas sueltas.",
       "allySplitPush": "Uno de los vuestros puede empujar solo por un lado mientras el resto aguanta en medio.",
-      "dmgApVsAd": "Ellos pegan sobre todo con daño mágico. El tanque y el apoyo deberían comprar resistencia mágica.",
-      "dmgAdVsAp": "Ellos pegan sobre todo con daño físico. Comprad armadura si os matan rápido.",
-      "trueDmg": "Varios rivales hacen daño que ignora la defensa. Mezcla vida, defensa y formas de escapar.",
-      "myHypercarry": "{{name}} es muy fuerte al final. Pide a tu equipo que te proteja y quédate detrás en las peleas.",
-      "myLongRangeVsDive": "Ellos se tiran encima de los que pegan desde lejos. Pon guardianes en el río y guarda tu escape.",
-      "defaultMixed": "Equipos parejos. Id a por dragones y luego a por el barón para cerrar la partida.",
-      "roleJungleScaling": "Como jungla: vigila dónde está su jungla y farmea tranquilo; tu equipo gana al final.",
-      "roleJungleEarly": "Como jungla: ellos pelean pronto; quédate cerca de tus líneas y ayúdalas.",
-      "roleJungleDefault": "Como jungla: tú marcas cuándo ir a dragón; ve cuando tus líneas puedan ayudarte.",
-      "roleSupportPick": "Como apoyo: pon guardianes en los lados y el río antes de cada dragón o barón.",
-      "roleSupportEngage": "Como apoyo: tú empiezas las peleas; búscalas cerca de dragón o barón.",
-      "roleSupportDefault": "Como apoyo: ganas el mapa con visión; compra un guardián de control en cada vuelta a base.",
-      "roleMidPoke": "En medio: empuja tu línea y ve a ayudar a otras cuando ellos se acerquen a tu torre.",
-      "roleMidDefault": "En medio: después de empujar tu línea, ve a ayudar a las otras o a por objetivos.",
-      "roleAdcDive": "Como tirador: colócate siempre detrás; ellos se tiran encima de ti. Guarda tu hechizo para escapar.",
-      "roleAdcDefault": "Como tirador: en cada pelea busca un sitio seguro desde el que pegar.",
-      "roleTopDive": "En la calle de arriba: guarda el teletransporte para llegar a las peleas por un lado.",
-      "roleTopDefault": "En la calle de arriba: decide si empujar solo o ir con el equipo según el objetivo; avisa antes."
+      "dmgApVsAd": "Ellos pegan sobre todo con daño mágico: la resistencia mágica rinde más, sobre todo en tanque y apoyo.",
+      "dmgAdVsAp": "Ellos pegan sobre todo con daño físico: la armadura rinde más.",
+      "trueDmg": "Varios rivales hacen daño que ignora la defensa. Ayuda mezclar vida, defensa o formas de escapar.",
+      "myHypercarry": "{{name}} es muy fuerte al final. Rinde más desde atrás y con aliados cerca.",
+      "myLongRangeVsDive": "Ellos se tiran encima de los que pegan desde lejos. Ayudan la visión en el río y tener el escape disponible.",
+      "defaultMixed": "Equipos parejos. Dragones y Barón suelen decidir la partida.",
+      "roleJungleScaling": "Como jungla: tu equipo gana fuerza con el tiempo. Puedes farmear o ayudar cuando salga barato.",
+      "roleJungleEarly": "Como jungla: ellos pelean pronto. Puedes quedarte cerca de tus líneas o cambiar por el otro lado.",
+      "roleJungleDefault": "Como jungla: el dragón sale mejor cuando tus líneas pueden ayudarte.",
+      "roleSupportPick": "Como apoyo: la visión en los lados y el río pesa mucho antes de dragón o Barón.",
+      "roleSupportEngage": "Como apoyo: tu campeón puede empezar peleas; rinde más cerca de dragón o Barón.",
+      "roleSupportDefault": "Como apoyo: la visión es donde más pesas; lo habitual es un guardián de control por vuelta a base.",
+      "roleMidPoke": "En medio: con la línea empujada puedes ayudar a otras o quedarte a defender tu torre.",
+      "roleMidDefault": "En medio: con la línea empujada puedes ayudar a otras, ir a un objetivo o seguir en la tuya.",
+      "roleAdcDive": "Como tirador: ellos se tiran encima de ti. Desde atrás y con tu hechizo listo tienes más margen.",
+      "roleAdcDefault": "Como tirador: tu daño depende de encontrar un sitio seguro desde el que pegar.",
+      "roleTopDive": "En la calle de arriba: con teletransporte puedes llegar a las peleas por un lado o seguir empujando.",
+      "roleTopDefault": "En la calle de arriba: puedes empujar solo o ir con el equipo según el objetivo."
     },
     "tour": {
       "title": "Así funciona esta pantalla",
@@ -2657,43 +2810,38 @@
     "nowStep": "Ahora mismo",
     "minute": "minuto {{time}}",
     "loading": "Cargando la partida…",
-    "loadingHint": "En cuanto empiece, aquí sale qué hacer en cada momento.",
-    "calm": "Todo en orden. Sigue sumando oro y mira el mapa.",
+    "loadingHint": "En cuanto empiece, aquí verás cómo va la partida.",
+    "calm": "Todo en orden: nada que destacar ahora mismo.",
     "timerNow": "¡Ya!",
-    "buyTitle": "Lo siguiente",
-    "buyNone": "Nada especial contra ellos todavía: sigue tu build normal.",
+    "goldTitle": "Tu oro",
     "gold": "Tienes {{gold}} de oro.",
-    "goldShop": "Tienes {{gold}} de oro: vuelve a base cuando puedas.",
-    "rivalsTitle": "Ojo con",
+    "rivalsTitle": "Rivales que destacan",
     "rivalsEmpty": "Nadie destaca todavía.",
     "rival": {
-      "danger": "Va {{k}}/{{d}}. No pelees solo contra él.",
-      "watch": "Su jungla ({{k}}/{{d}}). Mira el mapa antes de avanzar.",
-      "weak": "Va {{k}}/{{d}}. Buen objetivo para atacar."
+      "danger": "Va {{k}}/{{d}}.",
+      "watch": "Su jungla va {{k}}/{{d}}.",
+      "weak": "Va {{k}}/{{d}}."
     },
     "tag": {
-      "danger": "Peligro",
-      "watch": "Atento",
-      "weak": "Débil"
+      "danger": "Por delante",
+      "watch": "Jungla",
+      "weak": "Por detrás"
     },
-    "voiceNote": "La voz te avisa de lo importante. Esta pantalla es para un vistazo rápido.",
+    "voiceNote": "La voz te cuenta lo importante. Esta pantalla es para un vistazo rápido.",
     "coach": {
-      "deathsCritical": "Estás muriendo demasiado ({{k}}/{{d}}/{{a}}). Ahora lo primero es no morir.",
-      "deathsWarn": "Mueres más de lo que ayudas ({{k}}/{{d}}/{{a}}). Juega más atrás y suma oro.",
-      "lowHp": "Te queda poca vida ({{hp}}%). Retírate o vuelve a base.",
-      "laneBehind": "{{champ}} te saca {{diff}} súbditos. Quédate cerca de tu torre y no pierdas más.",
-      "laneAhead": "Le sacas {{diff}} súbditos a {{champ}}. Aprovecha: ayuda a otra línea o ve a un objetivo.",
-      "lvlBehind": "{{champ}} te saca {{levels}} niveles. No abandones tu línea ahora.",
-      "csPace": "Llevas pocos súbditos: {{cs}} en {{min}} minutos (lo normal son unos {{expected}}).",
-      "objBaron": "Barón en {{eta}} segundos. Pon visión ya y no entres a ciegas.",
-      "objDragon": "Dragón en {{eta}} segundos. Empuja tu línea y pon visión en el río.",
-      "soulDeny": "Al rival le falta un dragón para el alma. No les dejéis el siguiente.",
-      "soulTake": "Os falta un dragón para el alma. Id todos juntos a por el siguiente.",
-      "baronEnemy": "El rival tiene el Barón ({{sec}} s). No peleéis lejos de vuestras torres.",
-      "baronMine": "Tenéis el Barón ({{sec}} s). Empujad las líneas juntos.",
-      "spikeStrong": "Ahora eres fuerte. Busca peleas y objetivos.",
-      "spikeWeak": "Ahora eres débil. Juega seguro un poco más.",
-      "recall": "Tienes {{gold}} de oro sin gastar. Vuelve a base cuando tu línea esté empujada."
+      "deathsCritical": "Llevas {{k}}/{{d}}/{{a}}.",
+      "deathsWarn": "Llevas {{k}}/{{d}}/{{a}}.",
+      "lowHp": "Te queda poca vida ({{hp}}%).",
+      "laneBehind": "Vas {{diff}} súbditos contra {{champ}}.",
+      "laneAhead": "Le sacas {{diff}} súbditos a {{champ}}.",
+      "lvlBehind": "{{champ}} te saca {{levels}} niveles.",
+      "csPace": "Llevas {{cs}} súbditos en {{min}} minutos.",
+      "objBaron": "Barón en {{eta}} segundos.",
+      "objDragon": "Dragón en {{eta}} segundos.",
+      "soulDeny": "Al rival le falta un dragón para el alma.",
+      "soulTake": "Os falta un dragón para el alma.",
+      "baronEnemy": "El rival tiene el Barón ({{sec}} s).",
+      "baronMine": "Tenéis el Barón ({{sec}} s)."
     },
     "lanesTitle": "Cómo va cada línea",
     "lanesHint": "Calculado con objetos y súbditos, aproximado",
@@ -2707,21 +2855,7 @@
     "laneEven": "Igualados",
     "laneAhead": "+{{k}} mil de oro",
     "laneBehind": "−{{k}} mil de oro",
-    "buy": {
-      "gwAd": "{{healers}} rivales se curan mucho: este objeto les corta la curación.",
-      "gwAp": "{{healers}} rivales se curan mucho: este objeto les corta la curación.",
-      "gwTank": "{{healers}} rivales se curan mucho: este objeto les corta la curación.",
-      "armpenCrit": "Llevan mucha armadura: este objeto la atraviesa.",
-      "armpenBruiser": "Son muy resistentes: este objeto atraviesa su armadura y los frena.",
-      "magpen": "Llevan mucha defensa contra magia: este objeto la atraviesa.",
-      "sorcs": "Botas que hacen que tu magia les duela más.",
-      "antiCrit": "{{crits}} rivales pegan golpes críticos: este objeto reduce ese daño.",
-      "antiShield": "{{shielders}} rivales llevan escudos: este objeto los rompe."
-    },
-    "objectivesTitle": "Objetivos",
-    "more": {
-      "build": "Build contra tu rival"
-    }
+    "objectivesTitle": "Objetivos"
   },
   "championStats": {
     "title": "Mis campeones",
@@ -2762,9 +2896,9 @@
   },
   "simpleHome": {
     "manualDraft": "Draft manual",
-    "lastStep": "Tu última partida",
+    "lastStep": "Tu última SoloQ",
     "loading": "Cargando tus partidas…",
-    "noGames": "Todavía no hay partidas guardadas. Juega una con la app abierta y aquí verás el resumen.",
+    "noGames": "Todavía no hay partidas guardadas de Solo/Dúo.",
     "wonWith": "Victoria con {{name}}",
     "lostWith": "Derrota con {{name}}",
     "minutes": "{{n}} minutos",
@@ -2801,7 +2935,7 @@
     "autoTitle": "Yo me encargo",
     "autoIntro": "La app cambia sola de pantalla:",
     "autoDraft": "Selección → qué banear, elegir y comprar.",
-    "autoGame": "Partida → qué hacer ahora.",
+    "autoGame": "Partida → cómo va, sin consejos.",
     "autoAfter": "Al acabar → qué mejorar.",
     "tiers": {
       "IRON": "Hierro",
@@ -2828,7 +2962,8 @@
     },
     "historyTitle": "Historial de partidas",
     "noQueueGames": "No hay partidas de esta cola entre las últimas guardadas.",
-    "perfTitle": "Rendimiento",
+    "perfTitle": "Rendimiento reciente",
+    "emptyPool": "Aún no hay campeones con partidas válidas en esta cola.",
     "stats": {
       "kda": "KDA",
       "csMin": "Súbditos por minuto",
@@ -2845,6 +2980,8 @@
     "lpDays_one": "en {{count}} día",
     "lpDays_other": "en {{count}} días",
     "lastLp": "LP de las últimas partidas",
+    "lpNone": "Sin dato fiable de LP: Riot no lo da por partida y faltó una lectura justo antes o después de esta.",
+    "lpNoneDay": "Sin dato fiable de LP: faltó una lectura antes o después de las partidas de ese día.",
     "scoreHelp": "Nota de 0 a 10 frente al jugador medio de tu rango y rol (5 = como la media). Cuenta súbditos, visión, muertes y KDA de las partidas de la Grieta con rol.",
     "recordPct": "{{wins}}V {{losses}}D, {{pct}}%",
     "vsRank": "frente a {{rank}}",
@@ -2875,28 +3012,70 @@
   },
   "systemToast": {
     "fetchFailedTitle": "No hemos podido traer datos nuevos",
-    "fetchFailedDetail": "Se usan los guardados. No tienes que hacer nada.",
+    "fetchFailedDetail": "Se usan los guardados, si los hay. No tienes que hacer nada.",
     "staleTitle": "Mostrando datos en caché",
     "staleDetailMin": "No pude refrescar (hace {{n}} min). Reintento en segundo plano.",
     "staleDetailHours": "No pude refrescar (hace {{n}} h). Reintento en segundo plano.",
     "refreshedTitle": "Datos actualizados",
-    "refreshedDetail": "Refresco completado.",
-    "recoveredTitle": "Datos restablecidos",
-    "recoveredDetail": "Tu base de datos estaba dañada y se ha guardado a un lado. La app arranca con datos en blanco para que puedas seguir usándola."
+    "refreshedDetail": "Refresco completado."
+  },
+  "recovery": {
+    "noticeTitle": "Tus datos estaban dañados y la app ha empezado vacía",
+    "found": "Pasó el {{date}}.",
+    "noticeBody": "No se ha borrado nada: el archivo dañado sigue guardado en este PC, y las copias de seguridad que hubiera, también. Tú decides si vuelves a una copia o sigues desde cero.",
+    "open": "Ver qué puedo recuperar",
+    "close": "Cerrar aviso",
+    "cancelledTitle": "No se ha restaurado la copia que elegiste",
+    "cancelledWhy": {
+      "keys": "Windows no ha podido cifrar una clave que sigue en una copia antigua, y moverla la dejaría a la vista. Cierra la app, ábrela otra vez y vuelve a elegir la copia.",
+      "newer": "Es de una versión más nueva de la app. Restáurala desde esa versión.",
+      "foreign": "El archivo preparado no es una copia de esta app.",
+      "damaged": "La copia preparada está dañada. Elige otra.",
+      "other": "La app no ha podido aplicarla de forma segura. Vuelve a elegirla."
+    },
+    "cancelledSafe": "Tus datos siguen como estaban y el archivo que elegiste no se ha tocado.",
+    "chooseAgain": "Elegir otra vez",
+    "doubtfulTitle_one": "Hay {{count}} partida guardada dos veces con datos distintos",
+    "doubtfulTitle_other": "Hay {{count}} partidas guardadas dos veces con datos distintos",
+    "doubtfulBody": "Pasa al cambiar la clave de Riot: el campeón o el resultado no coinciden, y la app no sabe cuál es el bueno. No ha juntado ni borrado nada. En tu historial cuenta la que está en tu cuenta de ahora; la otra sigue guardada aparte. No tienes que hacer nada.",
+    "bareKeysTitle": "Windows no ha podido cifrar una clave guardada",
+    "bareKeysBody": "Es de una versión antigua y sigue sin cifrar en este PC. Las copias de seguridad se hacen sin ella. La app lo intentará otra vez cada vez que se abra. Si este aviso vuelve a salir, borra la clave en Ajustes y guárdala de nuevo.",
+    "noticeLater": "Este aviso se queda hasta que lo cierres. Después lo tienes en Ajustes, Preferencias, «Copias y recuperación».",
+    "sectionTitle": "Copias y recuperación",
+    "sectionDetail": "Vuelve a una copia de seguridad de tus datos: partidas, chats, planes y preferencias. Nada se restaura sin que lo confirmes.",
+    "sectionDamaged": "El {{date}} la app encontró tus datos dañados y empezó vacía. Aquí ves qué se conservó y qué puedes hacer.",
+    "sectionButton": "Abrir copias y recuperación",
+    "whatHappened": "El {{date}} la app encontró tus datos dañados. Los apartó y empezó con una base vacía.",
+    "keptTitle": "Qué se ha conservado",
+    "keptFile": "El archivo dañado del {{date}}, entero y tal como estaba ({{kb}} KB):",
+    "keptFileSealed": "El archivo dañado del {{date}}, entero pero cifrado, porque tenía una clave a la vista ({{kb}} KB). Solo se puede abrir con tu usuario de Windows:",
+    "keptCopies_one": "{{count}} copia de antes del daño, en la lista de abajo. Es del {{date}}.",
+    "keptCopies_other": "{{count}} copias de antes del daño, en la lista de abajo. La más reciente es del {{date}}.",
+    "keptNone": "La app no tiene ninguna copia de antes del daño.",
+    "notKept": "Lo que hicieras después de la última copia solo está en el archivo dañado. La app no puede leerlo ni repararlo.",
+    "notKeptAny": "Lo que tenías solo está en el archivo dañado. La app no puede leerlo ni repararlo.",
+    "optionsTitle": "Qué puedes hacer",
+    "optRestore": "Volver a una copia: pulsa «Restaurar» en la lista. Te pide confirmación, guarda antes lo que tienes ahora y se aplica al reiniciar la app.",
+    "optFile": "Usar una copia que guardaras tú: más abajo, «Restaurar desde backup (.db)».",
+    "optNothing": "Seguir desde cero: no tienes que hacer nada. Ni el archivo dañado ni la copia «última antes del daño» se borran solos. Las demás copias diarias sí, a los 5 días.",
+    "optNothingNoCopy": "Seguir desde cero: no tienes que hacer nada. El archivo dañado no se borra solo.",
+    "after": "posterior al daño",
+    "matches_one": "{{count}} partida",
+    "matches_other": "{{count}} partidas"
   },
   "teamMode": {
     "title": "Modo equipo",
-    "waiting": "Cuando elija el primero de tu equipo, os digo a qué vais.",
+    "waiting": "Cuando elija el primero de tu equipo, aquí sale a qué se parece vuestra composición.",
     "plan": "Por vuestros campeones os va mejor: {{style}}. Si el draft va por otro lado, la app cambia sola.",
-    "going": "Vais a: {{style}}",
+    "going": "Vuestra composición apunta a: {{style}}",
     "changed": "El draft os lleva a {{style}} (por campeones os iba {{planned}}).",
-    "gap": "Os falta {{kinds}}.",
+    "gap": "No tenéis {{kinds}}.",
     "banTag": "Banear",
-    "takeTag": "Cogedlo",
-    "ban": "{{champion}}: {{rival}} lo juega mucho ({{games}} p. · {{wr}} %)",
-    "take": "{{champion}} para {{by}}: encaja en vuestra compo y se lo quitáis a {{rival}} ({{games}} p. · {{wr}} %)",
+    "takeTag": "Opción",
+    "ban": "{{champion}}: {{rival}} lo juega mucho ({{games}} p. · {{wr}} %); banearlo es una opción",
+    "take": "{{champion}} para {{by}}: encaja en vuestra compo y {{rival}} también lo juega ({{games}} p. · {{wr}} %)",
     "who": "{{player}}: {{champion}} ({{kind}})",
-    "todo": "Qué hacer: {{what}}",
+    "todo": "Cómo suele ganar: {{what}}",
     "and": " y ",
     "styles": {
       "engage": {
@@ -2968,6 +3147,7 @@
     "lpSince_other": "LP desde el {{date}} · {{count}} cambios",
     "peak": "Lo más alto",
     "lpEmpty": "Riot no guarda tu LP de antes, así que lo apuntamos nosotros desde hoy. Tras tu próxima partida clasificatoria verás aquí la gráfica.",
+    "lpNewSeason": "Ha empezado una temporada nueva. Tu historial anterior sigue guardado; la gráfica empieza de cero tras tu próxima partida clasificatoria.",
     "perfTitle": "Rendimiento",
     "perfLast_one": "Última partida",
     "perfLast_other": "Últimas {{count}} partidas",

@@ -7,15 +7,11 @@
 // Shares the data-fetching hook (useLiveGame) with the main panel — same
 // numbers, same source.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Activity, GripHorizontal, Sword, X } from "lucide-react";
 import { ObjectivesBar } from "./components/overlay/ObjectivesBar";
-import { BuildPathCard } from "./components/overlay/BuildPathCard";
-import { fetchLatestPatch } from "./services/dataDragon";
-import { setRiotProxyUrl } from "./services/riotApi";
-import { validateProxyUrl } from "./services/inputValidation";
-import { usePrefsStore } from "./state/prefsStore";
+import { termsAcceptedInMainWindow } from "./services/termsConsent";
 import { useLiveGame, useLiveGameTime } from "./hooks/useLiveGame";
 import { useSharedAccent } from "./hooks/useThemeAccent";
 import {
@@ -35,7 +31,6 @@ import {
   type LiveCoachSeverity,
 } from "./engine/liveCoachEngine";
 import { displayGameMode } from "./data/gameModeNames";
-import { getPowerSpikes } from "./data/powerSpikes";
 
 function ovCoachColor(sev: LiveCoachSeverity): string {
   switch (sev) {
@@ -55,7 +50,10 @@ export function OverlayApp() {
   // The brand colour picked in the main window, live.
   useSharedAccent();
   const liveState = useLiveGame(true);
-  const { inGame, snapshot } = liveState;
+  const { snapshot } = liveState;
+  // Same rule as the main window: nothing is shown or downloaded before the
+  // legal notice is accepted.
+  const inGame = liveState.inGame && termsAcceptedInMainWindow();
   // Smooth 1s interpolation of the 2s-poll gameTime — used by the
   // objective countdowns + the header clock so the user sees seconds
   // tick down naturally.
@@ -136,24 +134,6 @@ export function OverlayApp() {
     [snapshot]
   );
 
-  // The overlay is its own window: it needs the proxy (op.gg build) and the
-  // Data Dragon patch (item recipes, icons) for the build path card.
-  const proxyPref = usePrefsStore((s) => s.prefs.riotProxyUrl);
-  useEffect(() => {
-    let url: string | null = null;
-    try {
-      url = validateProxyUrl(proxyPref) || null;
-    } catch {
-      url = null;
-    }
-    setRiotProxyUrl(url);
-  }, [proxyPref]);
-  const [patch, setPatch] = useState<string | null>(null);
-  useEffect(() => {
-    if (!inGame || patch) return;
-    fetchLatestPatch().then(setPatch).catch(() => {});
-  }, [inGame, patch]);
-
   if (!inGame || !snapshot) {
     // No active game → render NOTHING visible. The Tauri window itself
     // is hidden by LiveGamePanel's `setOverlayVisible(false)` effect
@@ -188,8 +168,12 @@ export function OverlayApp() {
   // (gameName, gameName#tag, normalised, etc) so this works even on
   // patches where the two sides spell the name differently.
   const myRecord = findMyPlayer(me, snapshot.allPlayers);
-  const myTeam = myRecord?.team ?? "ORDER";
-  const enemyTeam = myTeam === "ORDER" ? "CHAOS" : "ORDER";
+  //
+  // Nobody found (watching, or a name that doesn't match): blue and red, with
+  // nothing called mine.
+  const myTeam = myRecord?.team ?? null;
+  const leftTeam = myTeam ?? "ORDER";
+  const rightTeam = leftTeam === "ORDER" ? "CHAOS" : "ORDER";
 
   let orderKills = 0;
   let chaosKills = 0;
@@ -197,10 +181,10 @@ export function OverlayApp() {
     if (p.team === "ORDER") orderKills += p.scores.kills;
     else chaosKills += p.scores.kills;
   }
-  const allies = snapshot.allPlayers.filter((p) => p.team === myTeam);
-  const enemies = snapshot.allPlayers.filter((p) => p.team === enemyTeam);
-  const myKills = myTeam === "ORDER" ? orderKills : chaosKills;
-  const theirKills = myTeam === "ORDER" ? chaosKills : orderKills;
+  const left = snapshot.allPlayers.filter((p) => p.team === leftTeam);
+  const right = snapshot.allPlayers.filter((p) => p.team === rightTeam);
+  const leftKills = leftTeam === "ORDER" ? orderKills : chaosKills;
+  const rightKills = leftTeam === "ORDER" ? chaosKills : orderKills;
 
   // Personal stats taken from the same `myRecord` discovered above for
   // team detection — saves a second lookup.
@@ -212,10 +196,10 @@ export function OverlayApp() {
   const ward = myRecord?.scores.wardScore ?? 0;
 
   // Live coaching in the overlay — same engine as the main panel, so the
-  // overlay actually COACHES (soul/baron/deaths/lane/HP) instead of only
-  // mirroring the scoreboard. Derived from the official Live Client snapshot.
+  // overlay also tells what stands out (soul/baron/deaths/lane/HP), not only
+  // the scoreboard. Derived from the official Live Client snapshot.
   const laneOpponent =
-    enemies.find((p) => myRecord?.position && p.position === myRecord.position) ??
+    right.find((p) => myRecord?.position && p.position === myRecord.position) ??
     null;
   const control = attributeObjectives(snapshot.events, snapshot.allPlayers);
   const liveCoach = coachLiveGame({
@@ -224,7 +208,6 @@ export function OverlayApp() {
     gameTime,
     nextDragonAt: timers?.nextDragonAt ?? null,
     nextBaronAt: timers?.nextBaronAt ?? null,
-    currentGold: me?.currentGold ?? 0,
     myTeam,
     dragonsByTeam: control.dragonsByTeam,
     lastBaronTeam: control.lastBaronTeam,
@@ -233,8 +216,6 @@ export function OverlayApp() {
       me?.championStats && me.championStats.maxHealth > 0
         ? me.championStats.currentHealth / me.championStats.maxHealth
         : null,
-    spikeProfile: getPowerSpikes(myRecord?.rawChampionName?.split("_").pop()),
-    isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
     swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
 
@@ -290,23 +271,23 @@ export function OverlayApp() {
             "are WE winning the kill score". */}
         <div className="flex items-center justify-between px-1">
           <span
-            className="text-good iv-fig text-lg leading-none"
-            title={t("overlay.yourTeam")}
+            className={`${myTeam ? "text-good" : "text-white"} iv-fig text-lg leading-none`}
+            title={t(myTeam ? "overlay.yourTeam" : "overlay.blueTeam")}
           >
-            {myKills}
+            {leftKills}
           </span>
           <span className="iv-fig text-white text-[15px] leading-none">
             {formatTime(gameTime)}
           </span>
           <span
-            className="text-bad iv-fig text-lg leading-none"
-            title={t("overlay.enemyTeam")}
+            className={`${myTeam ? "text-bad" : "text-white"} iv-fig text-lg leading-none`}
+            title={t(myTeam ? "overlay.enemyTeam" : "overlay.redTeam")}
           >
-            {theirKills}
+            {rightKills}
           </span>
         </div>
 
-        {/* Live coach — the actionable layer (soul/baron/deaths/lane/HP). */}
+        {/* Live coach — what stands out (soul/baron/deaths/lane/HP). */}
         {liveCoach.length > 0 && (
           <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
             {liveCoach.map((c) => (
@@ -342,42 +323,33 @@ export function OverlayApp() {
           <ObjectivesBar
             timers={timers}
             gameTime={gameTime}
-            dragons={{
-              mine: control.dragonsByTeam[myTeam],
-              theirs: control.dragonsByTeam[enemyTeam],
-            }}
-          />
-        )}
-
-        {/* What to buy next: the build's next item, its parts, what the gold buys. */}
-        {snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP && (
-          <BuildPathCard
-            patch={patch}
-            championDdId={myRecord?.rawChampionName?.split("_").pop() ?? null}
-            position={myRecord?.position}
-            owned={(myRecord?.items ?? []).map((it) => it.itemID)}
-            gold={me?.currentGold ?? 0}
+            dragons={
+              myTeam && {
+                mine: control.dragonsByTeam[leftTeam],
+                theirs: control.dragonsByTeam[rightTeam],
+              }
+            }
           />
         )}
 
         {/* Teams at-a-glance: ally + enemy rows with champ + lvl + KDA */}
-        {allies.length > 0 && (
+        {left.length > 0 && (
           <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
-            <p className="text-[8px] uppercase tracking-widest text-good/85 font-semibold">
-              {t("overlay.allies")}
+            <p className={`text-[8px] uppercase tracking-widest ${myTeam ? "text-good/85" : "text-white/70"} font-semibold`}>
+              {t(myTeam ? "overlay.allies" : "overlay.blueTeam")}
             </p>
-            {allies.map((p) => (
-              <PlayerLine key={p.summonerName} p={p} />
+            {left.map((p) => (
+              <PlayerLine key={p.summonerName} p={p} sword={myTeam ? "text-good" : "text-white/70"} />
             ))}
           </div>
         )}
-        {enemies.length > 0 && (
+        {right.length > 0 && (
           <div className="border-t border-white/[0.06] pt-1.5 space-y-0.5">
-            <p className="text-[8px] uppercase tracking-widest text-bad/85 font-semibold">
-              {t("overlay.enemies")}
+            <p className={`text-[8px] uppercase tracking-widest ${myTeam ? "text-bad/85" : "text-white/70"} font-semibold`}>
+              {t(myTeam ? "overlay.enemies" : "overlay.redTeam")}
             </p>
-            {enemies.map((p) => (
-              <PlayerLine key={p.summonerName} p={p} enemy />
+            {right.map((p) => (
+              <PlayerLine key={p.summonerName} p={p} sword={myTeam ? "text-bad" : "text-white/70"} />
             ))}
           </div>
         )}
@@ -418,10 +390,10 @@ function Stat({
  */
 function PlayerLine({
   p,
-  enemy = false,
+  sword,
 }: {
   p: LiveGamePlayer;
-  enemy?: boolean;
+  sword: string;
 }) {
   const kda = `${p.scores.kills}/${p.scores.deaths}/${p.scores.assists}`;
   const isCarrying = p.scores.kills >= 5;
@@ -429,11 +401,7 @@ function PlayerLine({
     <div className="flex items-center justify-between text-[10px]">
       <div className="flex items-center gap-1 min-w-0">
         {isCarrying && (
-          <Sword
-            className={`w-2 h-2 shrink-0 ${
-              enemy ? "text-bad" : "text-good"
-            }`}
-          />
+          <Sword className={`w-2 h-2 shrink-0 ${sword}`} />
         )}
         <span className="text-white/80 truncate">{p.championName}</span>
         <span className="text-white/35 tabular-nums shrink-0">

@@ -14,39 +14,18 @@ pub async fn restart_app(app: tauri::AppHandle) {
     app.restart();
 }
 
-/// Wipe local user state to first-launch defaults. Triggered by the
-/// `--reset` CLI flag on app launch. Removes:
-///   - `lol-draft-advisor.db` (the SQLite DB — also kept as a safety
-///     copy at `lol-draft-advisor.db.pre-reset` so the user can
-///     recover by hand if they hit `--reset` by mistake)
-///   - `localStorage` is also blown away by the frontend on boot when
-///     the same flag is detected; this fn only handles the OS side.
-///
-/// Backup files (`backups/auto-*.db`) are PRESERVED — they're the
-/// user's actual data and we want them available for restore-from-
-/// backup after a reset.
-pub fn emergency_reset(app: &tauri::AppHandle) -> Result<(), String> {
-    use std::fs;
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("app data dir: {e}"))?;
-    let db = app_data.join("lol-draft-advisor.db");
-    if db.exists() {
-        let safety = app_data.join("lol-draft-advisor.db.pre-reset");
-        let _ = fs::copy(&db, &safety);
-        fs::remove_file(&db).map_err(|e| format!("remove db: {e}"))?;
+/// Second half of `--reset`: the DB is already gone, with a verified copy in
+/// `backups` (see `db_admin::reset_db`). Touches a marker file so the JS side
+/// also clears localStorage on this boot. The marker is consumed (deleted) by
+/// the frontend so subsequent launches don't keep wiping prefs.
+pub fn mark_reset(app: &tauri::AppHandle) {
+    if let Ok(app_data) = app.path().app_data_dir() {
+        let _ = std::fs::write(app_data.join(".reset-pending"), b"1");
     }
-    // Touch a marker file so the JS side knows to also clear localStorage
-    // on this boot. The marker is consumed (deleted) by the frontend so
-    // subsequent launches don't keep wiping prefs.
-    let marker = app_data.join(".reset-pending");
-    fs::write(&marker, b"1").ok();
-    Ok(())
 }
 
 /// Frontend-callable: returns true and CONSUMES the reset marker created
-/// by `emergency_reset`. App.tsx reads this at boot and, when true,
+/// by `mark_reset`. App.tsx reads this at boot and, when true,
 /// also clears localStorage before any pref/Sentry init reads it.
 #[tauri::command]
 pub async fn consume_reset_marker(app: tauri::AppHandle) -> Result<bool, String> {

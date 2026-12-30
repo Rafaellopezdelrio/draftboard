@@ -1,5 +1,6 @@
 import type { ChampionDb, MetaTier } from "../types/champion";
 import { fetchChampions, fetchLatestPatch } from "./dataDragon";
+import { all, isFilled, isNum, isRecord, isText, listOf, shape } from "./answer";
 import { buildMetaList } from "../data/metaTierList";
 import { loadAggregatedCounters, loadAggregatedMeta } from "./aggregateRepo";
 import { fetchOpggMetaAllRoles, fetchOpggMetaForRank, opggSavedListAt } from "./opggMeta";
@@ -13,6 +14,7 @@ import { CHAMPION_ROLES } from "../data/championRoles";
 import { usePrefsStore } from "../state/prefsStore";
 import { DATA_UPDATED_EVENT } from "../state/dataSyncStore";
 import { trackFeature } from "./reports";
+import { listGrade } from "./listGrade";
 
 /** How long a load waits for the per-rank list before going on with the
  * general one. The server builds a rank it has not stored in 5-8 s; the app
@@ -50,6 +52,9 @@ const STORAGE_KEY = "lol-draft-advisor:championDb:v16";
 // Reduced from 12h to 1h. Op.gg data updates daily, so 12h was overkill and
 // caused stale-cache headaches when worker logic changes.
 const STALE_AFTER_MS = 1000 * 60 * 60 * 1;
+// How long a better saved list is kept over a poorer new one. Same limit as
+// the saved op.gg list (opggMeta.ts): the meta moves every patch.
+const KEEP_BETTER_MS = 21 * 24 * 60 * 60 * 1000;
 
 /** `waitForRankList`: the user just picked a rank and is watching "Actualizando…":
  * wait for that rank's list instead of showing the general one meanwhile. */
@@ -66,7 +71,16 @@ export async function loadChampionDb(
       cached.metaSourceUsed !== "dpm" &&
       cached.metaSourceUsed !== "opggRank";
     // Same for the saved op.gg list: try the live one again next load.
-    if (cached && !missedRank && !cached.metaSavedAt && Date.now() - cached.fetchedAt < STALE_AFTER_MS) return cached;
+    // The built-in list is not kept either, nor one saved for another choice.
+    if (
+      cached &&
+      !missedRank &&
+      !cached.metaSavedAt &&
+      cached.metaSourceUsed !== "static" &&
+      isForChoice(cached, readMetaSourcePref()) &&
+      Date.now() - cached.fetchedAt < STALE_AFTER_MS
+    )
+      return cached;
   }
   const patch = await fetchLatestPatch();
   const proPatch = `proplay-${patch}`;
@@ -99,7 +113,8 @@ export async function loadChampionDb(
   }
 
   // Read user pref for source. Default opgg.
-  const { source, dpmTier, dpmPlatform, dpmTimeframe } = readMetaSourcePref();
+  const pref = readMetaSourcePref();
+  const { source, dpmTier, dpmPlatform, dpmTimeframe } = pref;
 
   // dpm.lol is only fetched when actually selected — it's a bracket-specific
   // request that varies per (tier, platform, timeframe) so there's no point
@@ -211,6 +226,8 @@ export async function loadChampionDb(
     meta: filteredMeta,
     metaSourceRequested: source,
     metaSourceUsed,
+    metaFilters:
+      source === "dpm" ? { tier: dpmTier, platform: dpmPlatform, timeframe: dpmTimeframe } : undefined,
     metaSavedAt: metaSourceUsed === "opgg" ? (opggSavedListAt() ?? undefined) : undefined,
     metaSourceCounts: {
       opgg: opggMeta.length,
@@ -220,8 +237,36 @@ export async function loadChampionDb(
     },
     fetchedAt: Date.now(),
   };
-  writeCache(db);
-  return db;
+  // A source that is down leaves a poorer list. It must not replace a better
+  // saved one: that one would be gone the next time the app opens.
+  const saved = readCache();
+  if (!saved || Date.now() - saved.fetchedAt > KEEP_BETTER_MS || listGrade(db) >= listGrade(saved)) {
+    writeCache(db);
+    return db;
+  }
+  const usable = isForChoice(saved, pref) && saved.patch === patch;
+  // op.gg answered, only the chosen list is missing: show today's general one.
+  if (opggMeta.length > 0 && opggSavedListAt() === null) {
+    if (!usable) writeCache(db);
+    return db;
+  }
+  if (!usable) return db;
+  return {
+    ...db,
+    meta: saved.meta,
+    metaSourceUsed: saved.metaSourceUsed,
+    metaSavedAt: saved.metaSavedAt ?? saved.fetchedAt,
+  };
+}
+
+/** Was this db loaded for the source (and rank, region, period) now chosen?
+ * Caches from before `metaFilters` always matched the choice of the moment. */
+function isForChoice(db: ChampionDb, pref: MetaSourcePref): boolean {
+  if (db.metaSourceRequested && db.metaSourceRequested !== pref.source) return false;
+  const f = db.metaFilters;
+  return (
+    !f || (f.tier === pref.dpmTier && f.platform === pref.dpmPlatform && f.timeframe === pref.dpmTimeframe)
+  );
 }
 
 /**
@@ -340,10 +385,20 @@ function readMetaSourcePref(): MetaSourcePref {
   }
 }
 
+/** A damaged copy counts as none: the data is downloaded again. */
+const isChampionDb = shape({
+  patch: isFilled,
+  champions: (c) => isRecord(c) && listOf(shape({ ...all(isText, "id", "key", "name"), ...all(Array.isArray, "tags", "roles") }), 1)(Object.values(c)),
+  meta: listOf(shape({ championKey: isText, role: isText, tier: isText, winRate: isNum })),
+  counters: listOf(isRecord),
+  fetchedAt: isNum,
+});
+
 function readCache(): ChampionDb | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ChampionDb) : null;
+    const db: unknown = raw ? JSON.parse(raw) : null;
+    return isChampionDb(db) ? (db as ChampionDb) : null;
   } catch {
     return null;
   }

@@ -30,20 +30,22 @@ const META_AGG_INTERVAL_MS = 12 * 60 * 60 * 1000; // every 12h
  * restart. Cheap call (one HTTP GET to DDragon versions.json). */
 const PATCH_POLL_INTERVAL_MS = 6 * 60 * 60 * 1000; // every 6h
 
-export function useScheduledJobs(lcuConnected = false) {
+/** `enabled` false: nothing runs yet (the legal notice isn't accepted). */
+export function useScheduledJobs(lcuConnected = false, enabled = true) {
   // The client often opens after the app: sync as soon as it connects, so a
   // clean install picks up the account and the season without waiting for
   // the next 5-minute tick. Concurrent runs share one sync (deduped there).
   // Right after connecting (e.g. logging into a smurf) the client may not know
   // the account yet, so look again a little later.
   useEffect(() => {
-    if (!lcuConnected) return;
+    if (!lcuConnected || !enabled) return;
     syncPersonalData().catch(() => {});
     const again = setTimeout(() => syncPersonalData().catch(() => {}), RECONNECT_RESYNC_MS);
     return () => clearTimeout(again);
-  }, [lcuConnected]);
+  }, [lcuConnected, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     // Re-entrancy guards: these callbacks are async and network-heavy (meta
     // aggregation walks 150 summoners × 10 matches), so a slow run could still
     // be in flight when the next interval tick fires → double aggregation /
@@ -140,5 +142,5 @@ export function useScheduledJobs(lcuConnected = false) {
       clearInterval(metaTimer);
       clearInterval(patchTimer);
     };
-  }, []);
+  }, [enabled]);
 }

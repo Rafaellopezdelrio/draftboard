@@ -2,7 +2,7 @@
 // (runes/spells/skills + apply) and the plain game plan.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { DraftChance, DraftWarnings, maxOrderOf, SimpleGamePlan, SimplePrepare } from "./SimpleDraftExtras";
 import type { Champion, ChampionDb } from "../types/champion";
 import { pickAutoRunePage, pickAutoSpells } from "../state/autoActions";
@@ -52,6 +52,22 @@ describe("maxOrderOf", () => {
   });
   it("still lists all three when the order is short", () => {
     expect(maxOrderOf("QWE")).toHaveLength(3);
+  });
+});
+
+describe("SimplePrepare with the server down when the champion is picked", () => {
+  it("the runes arrive on their own once it is back", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(pickAutoRunePage).mockResolvedValueOnce(null).mockResolvedValue({ name: "x", primaryStyleId: 8100, subStyleId: 8200, selectedPerkIds: [8112] } as never);
+      render(<SimplePrepare db={db} champion={db.champions["103"]} role="MIDDLE" />);
+      await act(async () => {});
+      expect(screen.queryByText("perk-8112")).toBeNull();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+      expect(screen.getByText("perk-8112")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -133,7 +149,7 @@ describe("SimpleGamePlan", () => {
       { key: "winConditions.rules.defaultMixed", phase: "any", priority: 3 },
     ]);
     render(<SimpleGamePlan db={db} myChampionKey="103" myRole="MIDDLE" allyKeys={["103"]} enemyKeys={["238"]} />);
-    expect(screen.getByText("Ellos son más fuertes al final. Forzad dragones y peleas antes del minuto 25.")).toBeInTheDocument();
+    expect(screen.getByText("Ellos son más fuertes al final; vosotros, antes del minuto 25.")).toBeInTheDocument();
     expect(screen.queryByText(/Equipos parejos/)).not.toBeInTheDocument();
   });
 });

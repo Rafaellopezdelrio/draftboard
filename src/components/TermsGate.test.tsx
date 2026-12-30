@@ -6,10 +6,11 @@
 //     writes timestamp then version.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { TermsGate } from "./TermsGate";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 import { TERMS_VERSION } from "../config";
+import { setUiLocale, type UiLocale } from "../i18n";
 
 const reportInstall = vi.fn();
 vi.mock("../services/reports", () => ({ reportInstall: () => reportInstall() }));
@@ -109,12 +110,13 @@ describe("TermsGate", () => {
   it("reports stay off unless the optional box is ticked (opt-in)", () => {
     setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
     renderGate();
-    const share = screen.getByRole("checkbox", { name: /Opcional: enviar avisos/ });
+    const share = screen.getByRole("checkbox", { name: /Opcional: enviar la telemetría/ });
     expect(share).not.toBeChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
     fireEvent.click(share);
     fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
     expect(setPref).toHaveBeenCalledWith("telemetryEnabled", true);
+    expect(reportInstall).toHaveBeenCalledTimes(1);
   });
 
   it("lets the app through once the store records the acceptance", () => {
@@ -129,28 +131,57 @@ describe("TermsGate", () => {
     expect(screen.getByText("contenido-app")).toBeInTheDocument();
   });
 
-  it("counts a new install on the first acceptance only, never on re-acceptance", () => {
+  it("telemetry refused: the new install isn't reported either", () => {
     setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
     renderGate();
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
     fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
-    expect(reportInstall).toHaveBeenCalledTimes(1);
-    cleanup();
-
-    reportInstall.mockClear();
-    setPrefs({ termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1 });
-    renderGate();
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Acepto los cambios" }));
+    expect(setPref).toHaveBeenCalledWith("telemetryEnabled", false);
     expect(reportInstall).not.toHaveBeenCalled();
   });
 
-  // Rafael 30/11: new installs start with Windows unless unticked.
-  it("new install: 'open when the PC starts' comes ticked and is applied; unticked, it is not", () => {
+  it("re-acceptance: an old yes to telemetry isn't pre-ticked, and it is no new install", () => {
+    setPrefs({ termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1, telemetryEnabled: true });
+    renderGate();
+    for (const box of screen.getAllByRole("checkbox")) expect(box).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Acepto los cambios" }));
+    expect(setPref).toHaveBeenCalledWith("telemetryEnabled", false);
+    cleanup();
+
+    setPrefs({ termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1 });
+    renderGate();
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Acepto los cambios" }));
+    expect(setPref).toHaveBeenCalledWith("telemetryEnabled", true);
+    expect(reportInstall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["es", /Nombres de los jugadores de tu selección.*los de tu equipo y los de los rivales.*op\.gg/, /Va solo y no se puede apagar/, /Si dices que no, no se envía nada de esto/],
+    ["en", /Names of the players in your champ select.*your team's and the enemies'.*op\.gg/, /it can't be turned off/, /If you say no, none of this is sent/],
+  ])("tells needed, optional and telemetry apart before accepting (%s)", async (lang, lobby, needed, refuse) => {
+    await act(async () => { await setUiLocale(lang as UiLocale); });
+    try {
+      setPrefs({});
+      renderGate();
+      expect(screen.getByTestId("egress-needed")).toHaveTextContent(lobby);
+      expect(screen.getByTestId("egress-needed")).toHaveTextContent(needed);
+      expect(screen.getByTestId("egress-optional")).toHaveTextContent(/Groq.*Anthropic.*Gemini/);
+      expect(screen.getByTestId("egress-telemetry")).toHaveTextContent(refuse);
+      // No legal claim, no "anonymous", no untranslated key.
+      expect(document.body).not.toHaveTextContent(/RGPD|GDPR|anónim|anonymous|dataPrivacy\.|terms\./i);
+    } finally {
+      await act(async () => { await setUiLocale("es"); });
+    }
+  });
+
+  it("only starts with Windows on explicit opt-in", () => {
     setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
     renderGate();
-    const auto = screen.getByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ });
-    expect(auto).toBeChecked();
+    const auto = screen.getByRole("checkbox", { name: /Abrir Five Shift al encender el PC/ });
+    expect(auto).not.toBeChecked();
+    fireEvent.click(auto);
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
     fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
     expect(enableAutostart).toHaveBeenCalledTimes(1);
@@ -159,7 +190,6 @@ describe("TermsGate", () => {
     enableAutostart.mockClear();
     setPrefs({ termsAcceptedAt: null, termsAcceptedVersion: null });
     renderGate();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído y acepto/ }));
     fireEvent.click(screen.getByRole("button", { name: "Acepto y empezar" }));
     expect(enableAutostart).not.toHaveBeenCalled();
@@ -168,6 +198,6 @@ describe("TermsGate", () => {
   it("re-acceptance after a terms update: no start-with-Windows box (their setting stays)", () => {
     setPrefs({ termsAcceptedAt: 1, termsAcceptedVersion: TERMS_VERSION - 1 });
     renderGate();
-    expect(screen.queryByRole("checkbox", { name: /Abrir Draftboard al encender el PC/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /Abrir Five Shift al encender el PC/ })).toBeNull();
   });
 });

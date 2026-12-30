@@ -2,7 +2,7 @@
 // the one plain tip, the recent record and the empty state.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import {
   SimpleHomeView,
   nextTip,
@@ -17,6 +17,13 @@ import type { ChampionDb } from "../types/champion";
 import { recentMatches, type MatchRow } from "../services/matchRepo";
 import { loadSettings } from "../services/settingsRepo";
 import { lcuFlexRank } from "../services/lcuPersonalData";
+import { getCurrentSummoner } from "../services/lcuService";
+import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
+
+vi.mock("../services/lcuService", async (o) => ({
+  ...(await o<typeof import("../services/lcuService")>()),
+  getCurrentSummoner: vi.fn(async () => null),
+}));
 import { loadLpHistory } from "../services/lpHistory";
 
 vi.mock("../services/matchRepo", () => ({ recentMatches: vi.fn(async () => []) }));
@@ -130,6 +137,16 @@ describe("perfStats / champLines / byQueue", () => {
 });
 
 describe("SimpleHomeView", () => {
+  it("shows only the five most played champions with no filler cards", async () => {
+    const ids = [64, 238, 1, 2, 3, 4, 238];
+    vi.mocked(recentMatches).mockResolvedValue(ids.map(championId => match({ championId })));
+    render(<SimpleHomeView {...base} />);
+    const cards = within(await screen.findByTestId("home-champs")).getAllByRole("listitem");
+    expect(cards).toHaveLength(5);
+    expect(cards[0]).toHaveTextContent("Zed");
+    expect(cards[0]).toHaveTextContent("2 partidas");
+  });
+
   it("history, performance and champions follow the queue filter", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match(), match({ championId: 238, queueId: 450, position: "", win: false })]);
     render(<SimpleHomeView {...base} />);
@@ -141,9 +158,11 @@ describe("SimpleHomeView", () => {
     expect(screen.getByTestId("home-history").querySelectorAll("li")).toHaveLength(1);
     expect(screen.getByTestId("home-history")).toHaveTextContent("Zed");
     expect(screen.getByTestId("home-perf")).toHaveTextContent("0V 1D");
+    expect(within(screen.getByTestId("home-champs")).getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Flex" }));
     expect(screen.getByText(/No hay partidas de esta cola/)).toBeInTheDocument();
     expect(screen.queryByTestId("home-perf")).toBeNull();
+    expect(screen.queryByTestId("home-champs")).toBeNull();
   });
 
   it("history shows three games, 'Ver todas' opens the rest and is remembered", async () => {
@@ -176,11 +195,39 @@ describe("SimpleHomeView", () => {
     expect(card).toHaveTextContent("Oro por min");
   });
 
-  it("no stored games: plain empty state, no review button, still offers the coach", async () => {
+  it.each([450, 440])("keeps the latest played SoloQ and both links after queue %i", async (queueId) => {
+    const solo = match({ matchId: "EUW1_12" });
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ queueId, championId: 238 }), match({ durationSec: 120, championId: 238 }),
+      solo, match({ championId: 238 }),
+    ]);
+    const onOpenReview = vi.fn(), onOpenChat = vi.fn();
+    render(<SimpleHomeView {...base} onOpenReview={onOpenReview} onOpenChat={onOpenChat} />);
+    expect(await screen.findByTestId("home-last-game")).toHaveTextContent("Victoria con Lee Sin");
+    // History already excludes the remake, but keeps both queues.
+    expect(screen.getByTestId("home-history").querySelectorAll("li")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: queueId === 450 ? "ARAM" : "Flex" }));
+    expect(screen.getByTestId("home-history")).toHaveTextContent("Zed");
+    const card = within(screen.getByRole("region", { name: "Tu última SoloQ" }));
+    fireEvent.click(card.getByRole("button", { name: "Ver el repaso completo" }));
+    fireEvent.click(card.getByRole("button", { name: "Preguntar al coach" }));
+    expect(onOpenReview).toHaveBeenCalledWith(solo);
+    expect(onOpenChat).toHaveBeenCalledWith(solo);
+  });
+
+  it("finds SoloQ even beyond the season sample", async () => {
+    vi.mocked(recentMatches).mockResolvedValueOnce(Array.from({ length: 200 }, () => match({ queueId: 440 })))
+      .mockResolvedValueOnce([match({ championId: 238 })]);
+    render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-last-game")).toHaveTextContent("Victoria con Zed");
+    expect(recentMatches).toHaveBeenCalledWith(1, { queueId: 420, excludeRemakes: true });
+  });
+
+  it("no stored games: empty state without match-specific actions", async () => {
     render(<SimpleHomeView {...base} />);
     expect(await screen.findByText(/Todavía no hay partidas guardadas/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ver el repaso completo" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Preguntar al coach" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preguntar al coach" })).toBeNull();
     expect(screen.getByText("Yo me encargo")).toBeInTheDocument();
   });
 
@@ -247,7 +294,9 @@ describe("SimpleHomeView", () => {
   it("no rank and no ranked games: no rank card", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match({ position: "", queueId: 1750 })]);
     render(<SimpleHomeView {...base} rank={null} />);
-    expect(await screen.findByText("Victoria con Lee Sin")).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no hay partidas guardadas de Solo\/Dúo/)).toBeInTheDocument();
+    expect(screen.queryByTestId("home-last-game")).toBeNull();
+    expect(screen.getByTestId("home-history")).toHaveTextContent("Lee Sin");
     expect(screen.queryByTestId("home-rank")).toBeNull();
   });
 
@@ -268,6 +317,15 @@ describe("SimpleHomeView", () => {
     expect(screen.getByText("Última clasificatoria")).toBeInTheDocument();
   });
 
+  it("the rank couldn't be read: says that, not to open a client that is already open", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([match()]);
+    const view = render(<SimpleHomeView {...base} rank={null} rankMissing="unread" />);
+    expect(await screen.findByText("No se ha podido leer el rango ahora mismo.")).toBeInTheDocument();
+    expect(screen.queryByText(/Abre el cliente de LoL una vez/)).toBeNull();
+    view.rerender(<SimpleHomeView {...base} rank={null} rankMissing="reading" />);
+    expect(screen.queryByText(/Abre el cliente de LoL una vez|No se ha podido leer el rango/)).toBeNull();
+  });
+
   it("a loss says so, and the buttons call back", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match({ win: false, championId: 238 })]);
     const onOpenReview = vi.fn();
@@ -277,7 +335,7 @@ describe("SimpleHomeView", () => {
     expect(await screen.findByText("Derrota con Zed")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver el repaso completo" }));
     fireEvent.click(screen.getByRole("button", { name: "Preguntar al coach" }));
-    fireEvent.click(screen.getByRole("button", { name: "Draft manual" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abrir draft manual" }));
     expect(onOpenReview).toHaveBeenCalledTimes(1);
     expect(onOpenChat).toHaveBeenCalledTimes(1);
     expect(onShowDetails).toHaveBeenCalledTimes(1);
@@ -310,6 +368,118 @@ describe("SimpleHomeView", () => {
     const { container } = render(<SimpleHomeView {...base} />);
     expect(await screen.findByTestId("home-flex")).toHaveTextContent("Clasificatoria FlexiblePlata II45 LP12V 10D, 55%");
     expect(container.querySelector("[data-splash]")).toHaveAttribute("data-splash", "Zed");
+  });
+
+  it("X20: Flex of the account in the client only next to its own games", async () => {
+    const saved = (riotIdName: string) => ({ puuid: riotIdName, region: "euw1", apiKey: "", riotIdName, riotIdTag: "QA" }) as Awaited<ReturnType<typeof loadSettings>>;
+    vi.mocked(recentMatches).mockResolvedValue([match()]);
+    vi.mocked(loadSettings).mockResolvedValue(saved("A"));
+    vi.mocked(lcuFlexRank).mockResolvedValue({ tier: "SILVER", division: "II", leaguePoints: 83, wins: 12, losses: 10, hotStreak: false });
+    const inClient = (gameName: string | null) =>
+      vi.mocked(getCurrentSummoner).mockResolvedValue(gameName ? { puuid: "x", gameName, tagLine: "QA" } : null);
+    const again = () => act(async () => void window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT)));
+    inClient("A");
+    const { container } = render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-flex")).toHaveTextContent("83 LP");
+    for (const other of ["B", null]) {
+      inClient(other);
+      await again();
+      expect(screen.queryByTestId("home-flex")).toBeNull();
+      expect(container).not.toHaveTextContent(/83\s*(LP|PL)/);
+    }
+    vi.mocked(loadSettings).mockResolvedValue(saved("B"));
+    inClient("B");
+    await again();
+    expect(await screen.findByTestId("home-flex")).toHaveTextContent("83 LP");
+    vi.mocked(getCurrentSummoner).mockResolvedValue(null);
+  });
+
+  it("uses only the new LP reference for the month, daily balance and recent games", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2027, 0, 15, 15).getTime();
+    vi.setSystemTime(now);
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { t: now - 86_400_000, tier: "GOLD", division: "II", lp: 40 },
+      { t: now - 3_600_000, tier: "IRON", division: "IV", lp: 0 },
+      { t: now - 60_000, tier: "IRON", division: "IV", lp: 38 },
+    ]);
+    vi.mocked(recentMatches).mockResolvedValue([
+      match({ gameEndTimestampMs: now - 120_000 }),
+      match({ gameEndTimestampMs: now - 4_000_000, win: false }),
+    ]);
+    render(<SimpleHomeView {...base} />);
+    const lp = await screen.findByTestId("home-lp");
+    expect.soft(lp).toHaveTextContent("+38 LP");
+    expect.soft(within(lp).getByRole("list").textContent).toBe("+38");
+    // The loss came before the first read of the new season: the day's total is not known.
+    const today = screen.getByTestId("home-today");
+    expect(today).not.toHaveTextContent(/[+−]\d+/);
+    expect(within(today).getByTestId("lp-none")).toHaveAccessibleName(/Sin dato fiable de LP/);
+  });
+
+  it("does not count another day's LP in today's total", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2026, 5, 15, 15).getTime();
+    vi.setSystemTime(now);
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    const gold = { tier: "GOLD", division: "II" };
+    const today = [
+      match({ matchId: "t2", gameEndTimestampMs: now - 1_000_000 }),
+      match({ matchId: "t1", gameEndTimestampMs: now - 5_000_000 }),
+    ];
+    const old = match({ matchId: "old", win: false, gameEndTimestampMs: now - 3 * 86_400_000 });
+    // The loss three days ago was never read on its own: +5 is that loss and both wins.
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { ...gold, t: now - 4 * 86_400_000, lp: 50 },
+      { ...gold, t: now - 900_000, lp: 55 },
+    ]);
+    vi.mocked(recentMatches).mockResolvedValue([...today, old]);
+    const { unmount } = render(<SimpleHomeView {...base} />);
+    expect(within(await screen.findByTestId("home-today")).getByTestId("lp-none")).toBeInTheDocument();
+    unmount();
+    // Read after midnight, but before today's games: now the base is known.
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { ...gold, t: now - 4 * 86_400_000, lp: 50 },
+      { ...gold, t: now - 10 * 3_600_000, lp: 33 },
+      { ...gold, t: now - 900_000, lp: 75 },
+    ]);
+    render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-today")).toHaveTextContent("Hoy2V0D+42LP");
+  });
+
+  it("E5 keeps a multi-week change out of a single-game day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2026, 5, 15, 15).getTime();
+    vi.setSystemTime(now);
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { t: now - 20 * 86_400_000, tier: "GOLD", division: "II", lp: 40, seasonId: 8 },
+      { t: now, tier: "SILVER", division: "I", lp: 3, seasonId: 8 },
+    ]);
+    vi.mocked(recentMatches).mockResolvedValue([match({ win: false, gameEndTimestampMs: now - 3_600_000 })]);
+    render(<SimpleHomeView {...base} />);
+    expect(await screen.findByTestId("home-lp")).toHaveTextContent("−337 LP");
+    expect(screen.getByTestId("home-today")).not.toHaveTextContent("−337");
+  });
+
+  it("E4 gives no LP to a game that may share its change with one beyond the loaded list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = new Date(2026, 5, 15, 15).getTime();
+    vi.setSystemTime(now);
+    vi.mocked(loadSettings).mockResolvedValue({ puuid: "me", region: "euw1" } as Awaited<ReturnType<typeof loadSettings>>);
+    vi.mocked(loadLpHistory).mockReturnValue([
+      { t: now - 5 * 86_400_000, tier: "SILVER", division: "I", lp: 45, seasonId: 8 },
+      { t: now, tier: "SILVER", division: "I", lp: 13, seasonId: 8 },
+    ]);
+    const loss = match({ matchId: "solo", win: false, gameEndTimestampMs: now - 60_000 });
+    const others = Array.from({ length: 199 }, (_, i) => match({ matchId: `aram${i}`, queueId: 450, gameEndTimestampMs: now - (i + 2) * 60_000 }));
+    vi.mocked(recentMatches).mockResolvedValue([loss, ...others]);
+    render(<SimpleHomeView {...base} />);
+    const lp = await screen.findByTestId("home-lp");
+    expect(lp).toHaveTextContent("−32 LP en 5 días");
+    expect(within(lp).queryByRole("list")).toBeNull();
+    expect(screen.getByTestId("home-today")).not.toHaveTextContent("−32");
   });
 
   it("LP over 30 days from the points this PC kept, the last changes and today's total", async () => {

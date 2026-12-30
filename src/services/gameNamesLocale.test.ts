@@ -65,6 +65,7 @@ describe("rune names", () => {
     expect(getPerkName(8010)).toBe("Conquistador");
 
     await i18n.changeLanguage("en");
+    getPerkName(8010);
     await settle();
     expect(getPerkName(8010)).toBe("Conqueror");
   });

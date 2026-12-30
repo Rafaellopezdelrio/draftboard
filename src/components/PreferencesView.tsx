@@ -25,15 +25,18 @@ import { ThemeAccentField } from "./prefs/ThemeAccentField";
 import { AnthropicKeyField } from "./prefs/AnthropicKeyField";
 import { VoicePickerField } from "./prefs/VoicePickerField";
 import { UpdateChannelField } from "./prefs/UpdateChannelField";
+import { RecoveryField } from "./prefs/RecoveryField";
 
 const PREFS_TITLE_ID = "preferences-view-title";
 const GENERAL_ID = "prefs-general";
+const RECOVERY = { label: "recovery.sectionTitle", detail: "recovery.sectionDetail" };
 
 interface Props {
   onClose: () => void;
+  onOpenRecovery: () => void;
 }
 
-export function PreferencesView({ onClose }: Props) {
+export function PreferencesView({ onClose, onOpenRecovery }: Props) {
   const { t } = useTranslation();
   useEscape(onClose);
   const { prefs, set, reset } = usePrefsStore();
@@ -49,6 +52,8 @@ export function PreferencesView({ onClose }: Props) {
       items: sec.items.filter((it) => matchesQuery(it, query, t)),
     })).filter((sec) => sec.items.length > 0);
   }, [query, t]);
+
+  const showRecovery = matchesQuery(RECOVERY, query, t);
 
   // Apply a preset: write each declared key, leave the rest alone. We
   // await each set() so the SQLite-backed persistence finishes before
@@ -161,6 +166,9 @@ export function PreferencesView({ onClose }: Props) {
                   {t(sec.title)}
                 </button>
               ))}
+              <button onClick={() => jump(RECOVERY.label)} className={indexRow}>
+                {t(RECOVERY.label)}
+              </button>
             </nav>
           )}
 
@@ -214,7 +222,14 @@ export function PreferencesView({ onClose }: Props) {
                 )}
               </section>
             ))}
-            {visibleSections.length === 0 && (
+            {showRecovery && (
+              <section id={RECOVERY.label} className="iv-panel p-4 scroll-mt-6">
+                <h3 className="text-[15px] font-semibold text-white">{t(RECOVERY.label)}</h3>
+                <p className="text-[13px] text-white/60 mt-1">{t(RECOVERY.detail)}</p>
+                <RecoveryField onOpen={onOpenRecovery} />
+              </section>
+            )}
+            {visibleSections.length === 0 && !showRecovery && (
               <p className="text-sm text-white/40 italic text-center py-6">
                 {t("preferences.noResults", { query })}
               </p>

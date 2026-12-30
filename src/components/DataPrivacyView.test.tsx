@@ -28,8 +28,10 @@ vi.mock("../services/matchRepo", () => ({
   clearAllMatches: vi.fn(),
 }));
 
-vi.mock("../services/dbBackup", () => ({
+vi.mock("../services/dbBackup", async (orig) => ({
+  recoveryDate: (await orig<typeof import("../services/dbBackup")>()).recoveryDate,
   backupDatabase: vi.fn(),
+  getRecoveryStatus: vi.fn(),
   listAutoBackups: vi.fn(),
   restoreFromPath: vi.fn(),
 }));
@@ -49,12 +51,13 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 import { recentMatches, clearAllMatches } from "../services/matchRepo";
-import { backupDatabase, listAutoBackups, restoreFromPath } from "../services/dbBackup";
+import { backupDatabase, getRecoveryStatus, listAutoBackups, restoreFromPath } from "../services/dbBackup";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
 import { invoke } from "@tauri-apps/api/core";
 import Database from "@tauri-apps/plugin-sql";
 import { isTauri } from "../db/client";
+import { setUiLocale, type UiLocale } from "../i18n";
 
 const MATCHES = [{ matchId: "a" }, { matchId: "b" }, { matchId: "c" }] as unknown as MatchRow[];
 
@@ -89,6 +92,7 @@ beforeEach(() => {
   vi.mocked(recentMatches).mockReset().mockResolvedValue(MATCHES);
   vi.mocked(clearAllMatches).mockReset().mockResolvedValue(undefined);
   vi.mocked(listAutoBackups).mockReset().mockResolvedValue([]);
+  vi.mocked(getRecoveryStatus).mockReset().mockResolvedValue({ pending: false, damaged: [] });
   vi.mocked(backupDatabase).mockReset();
   vi.mocked(restoreFromPath).mockReset();
   vi.mocked(open).mockReset();
@@ -111,6 +115,68 @@ describe("DataPrivacyView — overview", () => {
     expect(screen.getByText("3").closest("li")).toHaveTextContent(
       "3 partidas (KDA, CS, campeón, queue)"
     );
+  });
+
+  it("says that chats are stored, and what the AI receives", async () => {
+    await renderView();
+    const section = (title: string) => screen.getByText(title).closest("section")!;
+    expect(section("¿Qué guardamos?")).toHaveTextContent(/Tus chats con el Coach/);
+    expect(section("Lo que NO guardamos")).not.toHaveTextContent(/chat/i);
+    expect(section("Qué SÍ sale de tu PC")).toHaveTextContent(/lo que escribas, la conversación de ese chat y lo que haga falta de tus partidas/);
+  });
+
+  // What was checked in the code: where each thing goes, in both languages.
+  it.each([
+    ["es", "Qué SÍ sale de tu PC", "Lo que NO guardamos", [
+      /Riot ID.*van al servidor de Five Shift/,
+      /Nombres de los jugadores de tu selección.*rivales.*op\.gg/,
+      /Los que el juego oculta no se buscan/,
+      /Buscar jugadores: el nombre que escribas.*Riot/,
+      /Groq, por el servidor de Five Shift aunque pongas tu clave/,
+      /Telemetría: apagada si no la activas/,
+      /una sola vez, si activas la telemetría/,
+    ]],
+    ["en", "What DOES leave your PC", "What we DON'T store", [
+      /Riot ID.*go to Five Shift's server/,
+      /Names of the players in your champ select.*enemies.*op\.gg/,
+      /Names the game hides are not looked up/,
+      /Searching for players: the name you type.*Riot/,
+      /Groq, through Five Shift's server even if you add your key/,
+      /Telemetry: off unless you turn it on/,
+      /sent once, if you turn telemetry on/,
+    ]],
+  ])("says where the data really goes (%s)", async (lang, leaves, notStored, facts) => {
+    await act(async () => { await setUiLocale(lang as UiLocale); });
+    try {
+      await renderView();
+      const section = screen.getByText(leaves).closest("section")!;
+      for (const fact of facts) expect(section).toHaveTextContent(fact);
+      // It never went to Sentry, and the server is the default, not a mode.
+      expect(section).not.toHaveTextContent(/Sentry|proxy|anónim|anonymous/i);
+      // Full matches are kept, with everyone's names.
+      expect(screen.getByText(/80 (partidas|matches)/)).toHaveTextContent(/10 (jugadores|players)/);
+      expect(screen.getByText(notStored).closest("section")).not.toHaveTextContent(/jugadores|players/);
+      expect(document.body).not.toHaveTextContent(/dataPrivacy\./);
+    } finally {
+      await act(async () => { await setUiLocale("es"); });
+    }
+  });
+
+  it.each([
+    ["db:newer", /versión más nueva/],
+    ["db:foreign", /no es una copia de esta app/],
+    ["db:damaged", /dañada/],
+    ["db:wal", /últimos cambios de esa copia.*Restaurarla los perdería/],
+    ["db:keys", /no ha podido cifrar una clave.*No se ha restaurado nada/],
+    ["copy failed: disk full", /disk full/],
+  ])("explains why a copy can't be restored: %s", async (code, text) => {
+    vi.mocked(listAutoBackups).mockResolvedValue(BACKUPS);
+    vi.mocked(restoreFromPath).mockRejectedValue(code);
+    await renderView();
+    fireEvent.click(screen.getAllByRole("button", { name: "Restaurar" })[0]);
+    const all = screen.getAllByRole("button", { name: "Restaurar" });
+    await act(async () => { fireEvent.click(all[all.length - 1]); });
+    expect(lastToast()).toMatchObject({ type: "error", title: "No se pudo restaurar", detail: expect.stringMatching(text) });
   });
 
   it("shows the empty hint when there are no auto-backups", async () => {
@@ -170,7 +236,7 @@ describe("DataPrivacyView — full JSON export", () => {
     try {
       await renderView();
       await act(async () => {
-        fireEvent.click(btn(/Exportar todos mis datos/));
+        fireEvent.click(btn(/Exportar partidas y preferencias/));
       });
     } finally {
       URL.createObjectURL = orig.create;
@@ -281,9 +347,59 @@ describe("DataPrivacyView — prefs import", () => {
       type: "success",
       title: "Importadas 2 preferencias",
       detail:
-        "4 ignoradas: groqApiKey (redactada), bogus (desconocida), safeMode (tipo incorrecto)…",
+        "El servidor, la IA, las claves y lo que aceptaste no se importan: siguen como estaban. " +
+        "2 ignoradas: bogus (desconocida), safeMode (tipo incorrecto)",
       durationMs: 8000,
     });
+  });
+
+  it.each([
+    ["es", /Importar preferencias/, "Importadas 1 preferencias", "El servidor, la IA, las claves y lo que aceptaste no se importan: siguen como estaban. 1 ignoradas: bogus (desconocida)"],
+    ["en", /Import preferences/, "Imported 1 preferences", "The server, the AI, the keys and what you accepted are not imported: they stay as they were. 1 ignored: bogus (unknown)"],
+  ])("a doctored file changes neither the server, the consents nor the keys, and says so (%s)", async (lang, button, title, detail) => {
+    const mine = {
+      riotProxyUrl: "https://mine.example",
+      termsAcceptedAt: 77,
+      termsAcceptedVersion: 3,
+      telemetryEnabled: false,
+      aiProvider: "groq" as const,
+      aiCoachEnabled: false,
+      groqApiKey: "gsk_mine",
+      geminiApiKey: "",
+      anthropicApiKey: "",
+    };
+    await act(async () => { await setUiLocale(lang as UiLocale); });
+    try {
+      setPrefs(mine);
+      vi.mocked(open).mockResolvedValue("/x/prefs.json");
+      vi.mocked(readTextFile).mockResolvedValue(
+        JSON.stringify({
+          app: "draftboard",
+          schemaVersion: 1,
+          prefs: {
+            riotProxyUrl: "https://theirs.workers.dev",
+            termsAcceptedAt: 1,
+            termsAcceptedVersion: 99,
+            telemetryEnabled: true,
+            aiProvider: "gemini",
+            aiCoachEnabled: true,
+            groqApiKey: "gsk_theirs",
+            geminiApiKey: "theirs",
+            anthropicApiKey: "theirs",
+            compactMode: true,
+            bogus: 1,
+          },
+        })
+      );
+      await renderView();
+      await act(async () => {
+        fireEvent.click(btn(button));
+      });
+      expect(usePrefsStore.getState().prefs).toEqual({ ...DEFAULT_PREFS, ...mine, compactMode: true });
+      expect(lastToast()).toMatchObject({ type: "success", title, detail });
+    } finally {
+      await act(async () => { await setUiLocale("es"); });
+    }
   });
 
   it("lists up to 3 ignored keys without an ellipsis", async () => {
@@ -292,7 +408,7 @@ describe("DataPrivacyView — prefs import", () => {
       JSON.stringify({
         app: "draftboard",
         schemaVersion: 1,
-        prefs: { compactMode: true, bogus: 1, termsAcceptedAt: 5 },
+        prefs: { compactMode: true, bogus: 1, onboardingDone: true },
       })
     );
     await renderView();
@@ -301,7 +417,7 @@ describe("DataPrivacyView — prefs import", () => {
     });
     expect(lastToast()).toMatchObject({
       title: "Importadas 1 preferencias",
-      detail: "2 ignoradas: bogus (desconocida), termsAcceptedAt (no importable)",
+      detail: "2 ignoradas: bogus (desconocida), onboardingDone (no importable)",
     });
   });
 
@@ -390,6 +506,67 @@ describe("DataPrivacyView — DB backup", () => {
   });
 });
 
+describe("DataPrivacyView — after damaged data", () => {
+  const FOUND = 1_766_500_000; // 23/12/2025
+  const damaged = [{ path: "C:\\data\\corrupt-1766500000.db", foundSecs: FOUND, sizeBytes: 65536 }];
+  const COPIES: AutoBackupEntry[] = [
+    { path: "a", dateLabel: "2025-12-24", kind: "auto", matches: 0, sizeBytes: 1024, modifiedSecs: FOUND + 90_000 },
+    { path: "b", dateLabel: "2025-12-23", kind: "damage", matches: 181, sizeBytes: 4096, modifiedSecs: FOUND - 3600 },
+    { path: "c", dateLabel: "2025-12-22", kind: "auto", matches: 1, sizeBytes: 4096, modifiedSecs: FOUND - 90_000 },
+  ];
+
+  it.each([
+    ["es", "Backups automáticos", [
+      /23 de diciembre de 2025.*encontró tus datos dañados/,
+      /corrupt-1766500000\.db/,
+      /2 copias de antes del daño/,
+      /solo está en el archivo dañado/,
+      /Volver a una copia: pulsa «Restaurar»/,
+      /Seguir desde cero/,
+    ], [/· posterior al daño0 partidas · 1\.0 KB/, /última antes del daño181 partidas/, /1 partida ·/], "Restaurar"],
+    ["en", "Automatic backups", [
+      /December 23, 2025.*found your data damaged/,
+      /corrupt-1766500000\.db/,
+      /2 backups from before the damage/,
+      /only in the damaged file/,
+      /Go back to a backup: press “Restore”/,
+      /Carry on from scratch/,
+    ], [/· after the damage0 matches · 1\.0 KB/, /last one before the damage181 matches/, /1 match ·/], "Restore"],
+  ])("tells what was kept and what can be done, and does nothing by itself (%s)", async (lang, title, facts, rows, button) => {
+    await act(async () => { await setUiLocale(lang as UiLocale); });
+    try {
+      vi.mocked(getRecoveryStatus).mockResolvedValue({ pending: false, damaged });
+      vi.mocked(listAutoBackups).mockResolvedValue(COPIES);
+      await renderView();
+      const section = screen.getByText(title).closest("section")!;
+      for (const fact of facts) expect(section).toHaveTextContent(fact);
+      const buttons = screen.getAllByRole("button", { name: button });
+      rows.forEach((row, i) => expect(buttons[i].closest("li")).toHaveTextContent(row));
+      expect(document.body).not.toHaveTextContent(/recovery\./);
+      expect(restoreFromPath).not.toHaveBeenCalled();
+      expect(clearAllMatches).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => { await setUiLocale("es"); });
+    }
+  });
+
+  it("says so when there is no copy to go back to", async () => {
+    vi.mocked(getRecoveryStatus).mockResolvedValue({ pending: true, damaged });
+    vi.mocked(listAutoBackups).mockResolvedValue([COPIES[0]]);
+    await renderView();
+    expect(screen.getByText(/no tiene ninguna copia de antes del daño/)).toBeInTheDocument();
+    expect(screen.getByText(/Lo que tenías solo está en el archivo dañado/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/última copia|última antes del daño/);
+    expect(screen.queryByText(/Volver a una copia/)).toBeNull();
+  });
+
+  it("says nothing of damage when there was none", async () => {
+    vi.mocked(listAutoBackups).mockResolvedValue(COPIES);
+    await renderView();
+    expect(document.body).not.toHaveTextContent(/dañad|posterior al daño/);
+  });
+});
+
 describe("DataPrivacyView — DB restore", () => {
   it("picks a file, confirms, restores and offers a restart action", async () => {
     vi.mocked(open).mockResolvedValue("C:\\backups\\old.db");
@@ -418,13 +595,29 @@ describe("DataPrivacyView — DB restore", () => {
     const toast = lastToast();
     expect(toast).toMatchObject({
       type: "success",
-      title: "DB restaurada",
-      detail: "10.0 KB. Reiniciamos para aplicar.",
-      durationMs: 10000,
+      title: "Copia lista para restaurar",
+      detail: "10.0 KB. Se aplica al reiniciar la app. Hasta entonces no cambia nada.",
+      durationMs: 0,
     });
     expect(toast.action.label).toBe("Reiniciar ahora");
     await toast.action.onClick();
     expect(invoke).toHaveBeenCalledWith("restart_app");
+  });
+
+  it.each([
+    ["es", BACKUPS[0], "Restaurar", /El servidor, el aviso legal, la telemetría, la IA y las claves no salen de la copia: sigue lo que tengas en este PC/],
+    ["en", BACKUPS[0], "Restore", /The server, the legal notice, telemetry, the AI and the keys don't come from the backup: what you have on this PC stays/],
+  ])("tells before restoring that the server, the consents and the keys stay (%s)", async (lang, copy, button, text) => {
+    await act(async () => { await setUiLocale(lang as UiLocale); });
+    try {
+      vi.mocked(listAutoBackups).mockResolvedValue([copy]);
+      await renderView();
+      fireEvent.click(btn(button));
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(restoreFromPath).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => { await setUiLocale("es"); });
+    }
   });
 
   it("swallows a failing restart invoke (manual restart fallback)", async () => {
@@ -520,7 +713,7 @@ describe("DataPrivacyView — destructive actions", () => {
     // setup.ts defines __TAURI_INTERNALS__, so the store runs its desktop
     // (SQLite) path against the mocked plugin-sql handle.
     expect(isTauri()).toBe(true);
-    const db = await Database.load("sqlite:lol-draft-advisor.db");
+    const db = Database.get("sqlite:lol-draft-advisor.db");
     const execute = vi.mocked(db.execute);
     execute.mockClear(); // keeps setup.ts's implementation
     const reload = vi.fn();
@@ -567,7 +760,7 @@ describe("DataPrivacyView — destructive actions", () => {
   });
 
   it("reports a failed prefs reset, closes the dialog and does not reload", async () => {
-    const db = await Database.load("sqlite:lol-draft-advisor.db");
+    const db = Database.get("sqlite:lol-draft-advisor.db");
     const execute = vi.mocked(db.execute);
     execute.mockImplementationOnce(async () => {
       throw new Error("db locked");

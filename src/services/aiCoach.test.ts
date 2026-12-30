@@ -217,6 +217,7 @@ describe("AI coach orchestration", () => {
       win: i % 2 === 0,
       kda: `${i}/1/1`,
     })),
+    account: "me",
     ...over,
   });
 
@@ -260,7 +261,7 @@ describe("AI coach orchestration", () => {
 
       expect(out).toBe("Mueres demasiado en el río. Wardea antes de pushear.");
       // Memory context is asked for 8 items.
-      expect(selectMock.mock.calls[0][1]).toEqual([NOW, 8]);
+      expect(selectMock.mock.calls[0][1]).toEqual([NOW, 8, "me"]);
       const p = callAi.mock.calls[0][0];
       expect(p.maxTokens).toBe(700);
       expect(p.systemPrompt).toContain("The user's current rank: GOLD II 47LP.");
@@ -274,7 +275,7 @@ describe("AI coach orchestration", () => {
       await aiCoachAnalysis(coachInput());
       const [sql, params] = executeMock.mock.calls[0];
       expect(sql).toMatch(/INSERT INTO ai_memory/);
-      expect(params).toEqual(["advice", "deaths", "Mueres demasiado en el río", "EUW1_test", 103, NOW, null]);
+      expect(params).toEqual(["advice", "deaths", "Mueres demasiado en el río", "EUW1_test", 103, NOW, null, "me"]);
     });
 
     it("truncates the saved first sentence to 240 chars and tolerates no insights", async () => {
@@ -398,6 +399,7 @@ describe("AI coach orchestration", () => {
         null,
         NOW,
         null,
+        "me",
       ]);
     });
 

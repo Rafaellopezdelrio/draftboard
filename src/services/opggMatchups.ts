@@ -10,6 +10,7 @@ import type { Role } from "../types/champion";
 import { fetchProxyJson } from "./proxyFetch";
 import { trackFetch } from "./breadcrumbs";
 import { emitFetchFailure } from "./fetchNotify";
+import { all, isNum, isText, listOf, shape } from "./answer";
 
 export interface OpggMatchup {
   play: number;
@@ -28,6 +29,10 @@ export interface OpggMatchupResponse {
   matchups: OpggMatchup[];
   count: number;
 }
+
+const isMatchups = shape({
+  matchups: listOf(shape({ ...all(isText, "championKey", "championName"), ...all(isNum, "play", "win", "winRate") })),
+});
 
 const cache = new Map<string, { ts: number; data: OpggMatchup[] }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
@@ -104,7 +109,7 @@ export async function fetchOpggMatchups(
   try {
     // Worker asks op.gg's MCP (no elo bracket there: `tier` is ignored).
     // Cold-start 5xx happens; 4xx (bad champ slug) doesn't retry.
-    const data = await fetchProxyJson<OpggMatchupResponse>(url);
+    const data = await fetchProxyJson<OpggMatchupResponse>(url, isMatchups);
     const matchups = data.matchups ?? [];
     if (matchups.length === 0) {
       // HTTP 200 but zero matchups = op.gg's MCP answered without counters

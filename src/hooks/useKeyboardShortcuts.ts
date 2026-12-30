@@ -1,17 +1,23 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export function useEscape(onEscape: () => void, enabled = true) {
+  // The listener stays put when the callback changes: a toast closing with the
+  // same key redraws the app mid-press, and a listener swapped then misses it.
+  const latest = useRef(onEscape);
+  useEffect(() => {
+    latest.current = onEscape;
+  }, [onEscape]);
   useEffect(() => {
     if (!enabled) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onEscape();
+        latest.current();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onEscape, enabled]);
+  }, [enabled]);
 }
 
 /**

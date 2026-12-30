@@ -54,12 +54,10 @@ describe("assessThreat", () => {
     expect(t.noteParams).toMatchObject({ champ: "Yasuo" });
   });
 
-  it("detects a likely smurf from low level + strong rank/WR", () => {
-    const t = assessThreat({
-      scout: sr({ summonerLevel: 25, rank: "DIAMOND II", recentWins: 8, recentLosses: 1 }),
-    });
-    expect(t.tags).toContain("smurf?");
-    expect(t.noteKey).toMatch(/^scout\.note\.smurf/);
+  it("a low account level never changes the read nor labels the player", () => {
+    const of = (summonerLevel: number) => assessThreat({ scout: sr({ summonerLevel, rank: "DIAMOND II", recentWins: 8, recentLosses: 1 }) });
+    expect(of(25)).toEqual(of(400));
+    expect(JSON.stringify([es, en].map((l) => [l.scout, l.sel, l.lobby]))).not.toMatch(/smurf/i);
   });
 
   it("marks an off-pool pick (locked outside their mastery)", () => {

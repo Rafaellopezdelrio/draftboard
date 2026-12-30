@@ -80,6 +80,17 @@ beforeEach(() => {
 });
 
 describe("SimpleDraftView", () => {
+  it("shows a first ban before picks, keeps it with the first pick and clears both on exit", () => {
+    const { rerender } = render(<SimpleDraftView {...base} bannedKeys={["238"]} />);
+    const teams = screen.getByTestId("simple-teams");
+    expect(teams).toHaveTextContent("Baneos · Zed");
+    rerender(<SimpleDraftView {...base} bannedKeys={["238"]} allyKeys={["64"]} />);
+    expect(teams).toHaveTextContent("Zed");
+    expect(teams).toHaveTextContent("Lee Sin");
+    rerender(<SimpleDraftView {...base} />);
+    expect(teams).not.toHaveTextContent(/Baneos|Zed|Lee Sin/);
+  });
+
   it("pick step: champions you know come first, the first one is the best option", () => {
     render(
       <SimpleDraftView
@@ -87,7 +98,7 @@ describe("SimpleDraftView", () => {
         suggestions={[sug("59", false), sug("64", true, ["suggestions.reason.main"]), sug("254", true)]}
       />
     );
-    const pick = screen.getByRole("region", { name: "Elige" });
+    const pick = screen.getByRole("region", { name: "Opciones para elegir" });
     const names = [...pick.querySelectorAll("p.font-semibold")].map((n) => n.textContent);
     expect(names).toEqual(["Lee Sin", "Vi", "Jarvan IV"]);
     expect(within(pick).getByText("Mejor opción")).toBeInTheDocument();
@@ -109,7 +120,7 @@ describe("SimpleDraftView", () => {
         ]}
       />
     );
-    const pick = screen.getByRole("region", { name: "Elige" });
+    const pick = screen.getByRole("region", { name: "Opciones para elegir" });
     expect(within(pick).getByText("contra Zed ganas el 54% · tu main")).toBeInTheDocument();
     expect(within(pick).getByText("⚠ contra Zed cuesta: 46% · combina bien con tu equipo")).toBeInTheDocument();
   });
@@ -130,7 +141,7 @@ describe("SimpleDraftView", () => {
         ]}
       />
     );
-    const pick = screen.getByRole("region", { name: "Elige" });
+    const pick = screen.getByRole("region", { name: "Opciones para elegir" });
     const names = [...pick.querySelectorAll("p.font-semibold")].map((n) => n.textContent);
     expect(names).toEqual(["Jarvan IV", "Vi", "Lee Sin"]);
     expect(within(pick).getByText("Encaja con Engage")).toBeInTheDocument();
@@ -144,7 +155,7 @@ describe("SimpleDraftView", () => {
         suggestions={[sug("64", true), sug("254", true), sug("59", true), bestForGame]}
       />
     );
-    const pick = screen.getByRole("region", { name: "Elige" });
+    const pick = screen.getByRole("region", { name: "Opciones para elegir" });
     const names = [...pick.querySelectorAll("p.font-semibold")].map((n) => n.textContent);
     expect(names).toEqual(["Lee Sin", "Vi", "Zed"]);
     expect(within(pick).getByText("Mejor para esta partida")).toBeInTheDocument();
@@ -153,7 +164,7 @@ describe("SimpleDraftView", () => {
 
   it("pick step: your win rate on a champion reads in plain words", () => {
     render(<SimpleDraftView {...base} suggestions={[sug("64", true, ["WR 63%"])]} />);
-    expect(within(screen.getByRole("region", { name: "Elige" })).getByText(/ganas el 63% con él/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Opciones para elegir" })).getByText(/ganas el 63% con él/)).toBeInTheDocument();
   });
 
   it("ban step: shows up to three bans with their reason, and asks for a role without one", () => {
@@ -161,7 +172,7 @@ describe("SimpleDraftView", () => {
       { championKey: "238", championName: "Zed", iconUrl: "icon/Zed.png", reason: "Pierdes mucho contra él", severity: "high", source: "personal" },
     ]);
     const { rerender } = render(<SimpleDraftView {...base} />);
-    const ban = screen.getByRole("region", { name: "Banea" });
+    const ban = screen.getByRole("region", { name: "Opciones de bloqueo" });
     expect(within(ban).getByText("Zed")).toBeInTheDocument();
     expect(within(ban).getByText("Pierdes mucho contra él")).toBeInTheDocument();
     // Asks for spares so picks can be filtered out and three still remain.
@@ -169,7 +180,7 @@ describe("SimpleDraftView", () => {
     expect(calls[calls.length - 1][0].limit).toBe(6);
 
     rerender(<SimpleDraftView {...base} role={null} />);
-    expect(within(screen.getByRole("region", { name: "Banea" })).queryByText("Zed")).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Opciones de bloqueo" })).queryByText("Zed")).toBeNull();
   });
 
   it("never suggests banning a champion it suggests picking", () => {
@@ -178,7 +189,7 @@ describe("SimpleDraftView", () => {
       { championKey: "238", championName: "Zed", iconUrl: "", reason: "fuerte", severity: "high", source: "global" },
     ]);
     render(<SimpleDraftView {...base} suggestions={[sug("64", true)]} />);
-    const ban = screen.getByRole("region", { name: "Banea" });
+    const ban = screen.getByRole("region", { name: "Opciones de bloqueo" });
     expect(within(ban).queryByText("Lee Sin")).toBeNull();
     expect(within(ban).getByText("Zed")).toBeInTheDocument();
   });
@@ -190,10 +201,10 @@ describe("SimpleDraftView", () => {
       { championKey: "59", championName: "Jarvan IV", iconUrl: "", reason: "Main enemigo: 400k maestría", severity: "high", source: "scout" },
     ]);
     render(<SimpleDraftView {...base} />);
-    const ban = screen.getByRole("region", { name: "Banea" });
+    const ban = screen.getByRole("region", { name: "Opciones de bloqueo" });
     expect(within(ban).getByText("Pierdes mucho contra él: 3 de 4 partidas.")).toBeInTheDocument();
     expect(within(ban).getByText("Muy fuerte ahora mismo: gana el 53%.")).toBeInTheDocument();
-    expect(within(ban).getByText("Un rival lo juega muchísimo. Quítaselo.")).toBeInTheDocument();
+    expect(within(ban).getByText("Un rival lo juega muchísimo.")).toBeInTheDocument();
     expect(ban.textContent).not.toMatch(/S-tier|global|maestría/);
   });
 
@@ -203,7 +214,7 @@ describe("SimpleDraftView", () => {
       { championKey: "254", championName: "Vi", iconUrl: "", reason: "x", severity: "medium", source: "global", globalWinRate: 0.535, forRole: "BOTTOM" },
     ]);
     render(<SimpleDraftView {...base} enemyKeys={["238"]} />);
-    const ban = screen.getByRole("region", { name: "Banea" });
+    const ban = screen.getByRole("region", { name: "Opciones de bloqueo" });
     expect(within(ban).getByText("Al rival aún le falta ADC, y este es de lo más fuerte ahí: gana el 54%.")).toBeInTheDocument();
     const calls = vi.mocked(suggestBans).mock.calls;
     expect(calls[calls.length - 1][0].enemyKeys).toEqual(["238"]);

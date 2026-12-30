@@ -46,7 +46,8 @@ export interface NetworkStatus {
   retry: () => Promise<void>;
 }
 
-export function useNetworkStatus(): NetworkStatus {
+/** `enabled` false: no probe yet (the legal notice isn't accepted). */
+export function useNetworkStatus(enabled = true): NetworkStatus {
   const [online, setOnline] = useState<boolean>(
     typeof navigator === "undefined" ? true : navigator.onLine
   );
@@ -81,7 +82,8 @@ export function useNetworkStatus(): NetworkStatus {
         cache: "no-store",
       });
       clearTimeout(t);
-      ok = res.ok;
+      // A web page instead of our answer (hotel wifi, a gateway) isn't our server.
+      ok = res.ok && !/html/i.test(res.headers?.get("content-type") ?? "");
     } catch {
       ok = false;
     }
@@ -98,6 +100,7 @@ export function useNetworkStatus(): NetworkStatus {
 
   // Periodic worker health probe.
   useEffect(() => {
+    if (!enabled) return;
     cancelledRef.current = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const loop = async () => {
@@ -118,7 +121,7 @@ export function useNetworkStatus(): NetworkStatus {
       cancelledRef.current = true;
       if (timer) clearTimeout(timer);
     };
-  }, [probe]);
+  }, [probe, enabled]);
 
   // Memoized so consumers can safely list `retry` in effect deps without
   // re-running every render (probe is itself a stable useCallback).

@@ -60,7 +60,7 @@ describe("prefs BYO-key encryption at rest (DPAPI seam)", () => {
     await usePrefsStore.getState().load();
 
     expect(usePrefsStore.getState().prefs.groqApiKey).toBe("gsk_legacy_plain");
-    expect(executeMock).toHaveBeenCalledTimes(1);
+    expect(executeMock.mock.calls.filter(([, v]) => /ApiKey/.test(JSON.stringify(v)))).toHaveLength(1);
     expect(executeMock).toHaveBeenCalledWith("UPDATE preferences SET value = $1 WHERE key = $2", [
       JSON.stringify("dpapi:RU5D"),
       "groqApiKey",
@@ -101,5 +101,40 @@ describe("prefs BYO-key encryption at rest (DPAPI seam)", () => {
     const calls = executeMock.mock.calls;
     const [, params] = calls[calls.length - 1];
     expect(JSON.parse(params[1])).toBe(false);
+  });
+});
+
+describe("Windows can't encrypt right now", () => {
+  const KEY = "canario-groq-0000";
+  beforeEach(() => {
+    selectMock.mockReset().mockResolvedValue([]);
+    executeMock.mockReset().mockResolvedValue({});
+    invokeMock.mockReset().mockRejectedValue(new Error(`CryptProtectData: ${KEY}`));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  it("the key is not written, and neither the error nor the console repeats it", async () => {
+    await usePrefsStore.getState().load();
+    executeMock.mockClear();
+    const e = (await usePrefsStore.getState().set("groqApiKey", KEY).catch((x: unknown) => x)) as Error;
+    expect(e).toBeInstanceOf(Error);
+    expect(e.message + e.stack).not.toContain(KEY);
+    expect(vi.mocked(console.warn).mock.calls.flat().map(String).join()).not.toContain(KEY);
+    expect(executeMock).not.toHaveBeenCalled();
+  });
+
+  it("an empty answer is a failure too", async () => {
+    invokeMock.mockReset().mockResolvedValue("");
+    await usePrefsStore.getState().load();
+    executeMock.mockClear();
+    await expect(usePrefsStore.getState().set("groqApiKey", `${KEY}-2`)).rejects.toThrow();
+    expect(executeMock).not.toHaveBeenCalled();
+  });
+
+  it("a bare key of an older version still loads, and the row is left alone", async () => {
+    selectMock.mockResolvedValue([row("groqApiKey", KEY), row("showSuggestions", false)]);
+    await usePrefsStore.getState().load();
+    expect(usePrefsStore.getState().prefs).toMatchObject({ groqApiKey: KEY, showSuggestions: false });
+    expect(JSON.stringify(executeMock.mock.calls)).not.toContain(KEY);
   });
 });

@@ -67,7 +67,7 @@ describe("getCachedMatchupTips", () => {
 
   it("returns null on a cache miss", async () => {
     expect(await getCachedMatchupTips(103, 157, "MIDDLE", "14.20")).toBeNull();
-    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "MIDDLE", "14.20"]);
+    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "v2:es:MIDDLE", "14.20"]);
   });
 
   it("maps a cached row to camelCase", async () => {
@@ -88,7 +88,7 @@ describe("generateMatchupTips", () => {
     selectMock.mockResolvedValue([cachedRow]);
     expect(await generateMatchupTips(input())).toBe("- Tradea cuando gaste el Q");
     // Lookup must use (you, enemy, role, patch) in that order.
-    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "MIDDLE", "14.20"]);
+    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "v2:es:MIDDLE", "14.20"]);
     expect(callAi).not.toHaveBeenCalled();
     expect(executeMock).not.toHaveBeenCalled();
   });
@@ -105,7 +105,31 @@ describe("generateMatchupTips", () => {
 
     const [sql, params] = executeMock.mock.calls[0];
     expect(sql).toMatch(/INSERT OR REPLACE INTO ai_matchup_tips/);
-    expect(params).toEqual([103, 157, "MIDDLE", "14.20", "- tip nuevo", NOW]);
+    expect(params).toEqual([103, 157, "v2:es:MIDDLE", "14.20", "- tip nuevo", NOW]);
+  });
+
+  // Riot policy: tips saved before the "facts and options" prompt told the player what to do.
+  it("asks for facts and options, and never reuses an answer from the old prompt", async () => {
+    selectMock.mockImplementation((_sql: string, p: unknown[]) => Promise.resolve(p[2] === "MIDDLE" ? [cachedRow] : []));
+    expect(await generateMatchupTips(input())).toBe("- tip nuevo");
+    const { systemPrompt, userPrompt } = callAi.mock.calls[0][0];
+    expect(systemPrompt).toContain("nunca des órdenes");
+    expect(userPrompt).not.toMatch(/cuándo irte|cuándo pegar|qué respetar|cómo jugarle/i);
+  });
+
+  it("each language has its own memory", async () => {
+    await generateMatchupTips(input({ language: "en" }));
+    expect(selectMock.mock.calls[0][1][2]).toBe("v2:en:MIDDLE");
+    expect(executeMock.mock.calls[0][1][2]).toBe("v2:en:MIDDLE");
+  });
+
+  it("orders in the answer are left out; an answer with nothing else fails and is not kept", async () => {
+    callAi.mockResolvedValue("**Niveles 1-3:** Yasuo suele ganar. Espera a que gaste la Q.\n**Peleas:** retrocede.");
+    expect(await generateMatchupTips(input())).toBe("**Niveles 1-3:** Yasuo suele ganar.");
+    executeMock.mockClear();
+    callAi.mockResolvedValue("**Peleas:** retrocede y compra armadura.");
+    await expect(generateMatchupTips(input())).rejects.toThrow("only answered with orders");
+    expect(executeMock).not.toHaveBeenCalled();
   });
 
   it("asks for English when language is en", async () => {
@@ -140,12 +164,12 @@ describe("generateMatchupTips — enemy role", () => {
       input({ apiKey: "k", championAName: "Kha'Zix", position: "JUNGLE", championBName: "Jinx", enemyPosition: "BOTTOM" })
     );
     // Old wrong rows were cached under bare "JUNGLE"; they must not be hit.
-    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "JUNGLE|vs:BOTTOM", "14.20"]);
+    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "v2:es:JUNGLE|vs:BOTTOM", "14.20"]);
     const p = callAi.mock.calls[0][0];
     expect(p.userPrompt).not.toContain("Jinx JUNGLE");
-    expect(p.userPrompt).not.toContain("Cómo tradear");
+    expect(p.userPrompt).not.toContain("Niveles 1-3");
     expect(p.userPrompt).toContain("Jinx es del equipo enemigo y juega BOTTOM");
-    expect(executeMock.mock.calls[0][1][2]).toBe("JUNGLE|vs:BOTTOM");
+    expect(executeMock.mock.calls[0][1][2]).toBe("v2:es:JUNGLE|vs:BOTTOM");
   });
 
   it("bot-lane pair keeps the laning prompt with the enemy's real role", async () => {
@@ -154,13 +178,13 @@ describe("generateMatchupTips — enemy role", () => {
     );
     const p = callAi.mock.calls[0][0];
     expect(p.userPrompt).toContain("enemigo es Jinx BOTTOM");
-    expect(p.userPrompt).toContain("Cómo tradear");
-    expect(selectMock.mock.calls[0][1][2]).toBe("UTILITY|vs:BOTTOM");
+    expect(p.userPrompt).toContain("Niveles 1-3");
+    expect(selectMock.mock.calls[0][1][2]).toBe("v2:es:UTILITY|vs:BOTTOM");
   });
 
-  it("same-role enemy keeps the bare role key", async () => {
+  it("same-role enemy uses the role alone as its key", async () => {
     await generateMatchupTips(input({ enemyPosition: "MIDDLE" }));
-    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "MIDDLE", "14.20"]);
-    expect(callAi.mock.calls[0][0].userPrompt).toContain("Cómo tradear");
+    expect(selectMock.mock.calls[0][1]).toEqual([103, 157, "v2:es:MIDDLE", "14.20"]);
+    expect(callAi.mock.calls[0][0].userPrompt).toContain("Niveles 1-3");
   });
 });

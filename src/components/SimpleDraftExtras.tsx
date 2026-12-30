@@ -18,6 +18,7 @@ import { PerkIcon, SpellIcon } from "./build/icons";
 import { RuneChanges } from "./build/RuneChanges";
 import { SkillIcon } from "./build/SkillIcon";
 import { adaptRunePageFor } from "../engine/runeAdvice";
+import { useRetryTick } from "../hooks/useRetryTick";
 
 const STRIP = "rounded-2xl bg-bg-elev/60 border border-border-subtle px-4 py-3 flex items-center gap-3 min-w-0";
 const LABEL = "text-[10px] uppercase tracking-[0.14em] text-white/45 w-16 shrink-0";
@@ -158,6 +159,7 @@ export function SimplePrepare({
     spells: [number, number] | null;
     skills: string[] | null;
   } | null>(null);
+  const again = useRetryTick(got?.key === want && !got.page && !got.skills ? got : null, want);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
@@ -179,7 +181,7 @@ export function SimplePrepare({
     return () => {
       stale = true;
     };
-  }, [db, champion, role, want]);
+  }, [db, champion, role, want, again]);
 
   const data = got?.key === want ? got : null;
   if (!data) return <p className="text-xs text-white/45">{t("simple.buyLoading")}</p>;

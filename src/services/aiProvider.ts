@@ -4,7 +4,11 @@
 import { httpFetch } from "./httpClient";
 import { getRiotProxyUrl } from "./riotApi";
 import { i18n } from "../i18n";
+import { readJson } from "./answer";
 import { trackFeature } from "./reports";
+import { requireTerms } from "./termsConsent";
+import { AiGateError, requireAiGate } from "./aiGate";
+import { redactSecrets } from "./redact";
 
 export type AiProvider = "groq" | "anthropic" | "gemini";
 
@@ -66,6 +70,32 @@ export function aiReady(
   return !!apiKey?.trim() || (provider === "groq" && !!proxyUrl?.trim());
 }
 
+/** The answer's text. A web page, a cut body or no text at all is told plainly. */
+async function answerText(res: Response, pick: (json: never) => unknown): Promise<string> {
+  const json = await readJson(res);
+  let text: unknown;
+  try {
+    text = pick(json as never);
+  } catch {
+    // not the shape of an answer
+  }
+  if (typeof text !== "string" || !text.trim()) throw new Error(i18n.t("serviceErrors.aiBadAnswer"));
+  return text;
+}
+
+/** An answer with an error status: the AI's own reason when it gives one, never
+ * the raw body (it can be a whole web page). Some repeat the key they got. */
+function httpError(who: string, status: number, body: string, key: string): Error {
+  let reason: unknown;
+  try {
+    const err = (JSON.parse(body) as { error?: { message?: string; code?: string } | string } | null)?.error;
+    reason = typeof err === "object" ? (err?.message ?? err?.code) : err;
+  } catch {
+    // not JSON: no reason to show
+  }
+  return new Error(typeof reason === "string" && reason ? `${who} (${status}): ${redactSecrets(reason, key).slice(0, 200)}` : i18n.t("serviceErrors.aiFailed", { status }));
+}
+
 /** The request never reached the AI (no internet, server down, DNS…), as
  * opposed to an answer with an error status. */
 function isNetworkError(e: unknown): boolean {
@@ -75,16 +105,24 @@ function isNetworkError(e: unknown): boolean {
 }
 
 export async function callAi(p: AiCallParams): Promise<string> {
+  requireTerms();
+  await requireAiGate();
+  let answer: string;
   try {
-    const answer = await callAiOnce(p);
+    answer = await callAiOnce(p);
     trackFeature(`ai-${p.provider}-ok`);
-    return answer;
   } catch (e) {
+    if (e instanceof AiGateError) throw e;
     trackFeature(`ai-${p.provider}-fail`);
     // "TypeError: Failed to fetch" means nothing to a player: say it plainly.
     if (isNetworkError(e)) throw new Error(i18n.t("serviceErrors.aiOffline"));
-    throw e;
+    const said = e instanceof Error ? e.message : String(e);
+    const safe = redactSecrets(said, p.apiKey);
+    throw safe === said ? e : new Error(safe);
   }
+  // A game may have started meanwhile: a late answer is thrown away.
+  await requireAiGate();
+  return answer;
 }
 
 async function callAiOnce(p: AiCallParams): Promise<string> {
@@ -125,8 +163,9 @@ async function postGroq(
     ...(p.history ?? []),
     { role: "user", content: p.userPrompt },
   ];
-  let last!: { res: Response; errText?: string };
+  let last: { res: Response; errText?: string } | undefined;
   for (const model of GROQ_MODELS) {
+    if (last) await requireAiGate();
     const res = await httpFetch(url, {
       method: "POST",
       headers,
@@ -152,8 +191,10 @@ async function postGroq(
       (res.status === 429 && /rate_limit_exceeded|tokens per minute|TPM/i.test(errText));
     if (!next) return last;
   }
-  return last;
+  return last!;
 }
+
+type ChatAnswer = { choices: Array<{ message: { content: string } }> };
 
 async function callGroqViaProxy(p: AiCallParams, proxyUrl: string): Promise<string> {
   const { res, errText } = await postGroq(
@@ -163,13 +204,8 @@ async function callGroqViaProxy(p: AiCallParams, proxyUrl: string): Promise<stri
   );
   if (res.status === 429) throw new Error(i18n.t("serviceErrors.proxyRateLimit"));
   if (!res.ok)
-    throw new Error(
-      `AI Coach (${res.status}): ${(errText ?? (await res.text())).slice(0, 200)}`
-    );
-  const json = (await res.json()) as {
-    choices: Array<{ message: { content: string } }>;
-  };
-  return json.choices[0]?.message?.content ?? "";
+    throw httpError("AI Coach", res.status, errText ?? (await res.text()), p.apiKey);
+  return answerText(res, (json: ChatAnswer) => json.choices[0].message.content);
 }
 
 async function callOpenAiCompatible(p: AiCallParams): Promise<string> {
@@ -180,11 +216,8 @@ async function callOpenAiCompatible(p: AiCallParams): Promise<string> {
   );
   if (res.status === 401) throw new Error(i18n.t("serviceErrors.groqInvalid"));
   if (res.status === 429) throw new Error(i18n.t("serviceErrors.groqRateLimit"));
-  if (!res.ok) throw new Error(`Groq ${res.status}: ${(errText ?? (await res.text())).slice(0, 200)}`);
-  const json = (await res.json()) as {
-    choices: Array<{ message: { content: string } }>;
-  };
-  return json.choices[0]?.message?.content ?? "";
+  if (!res.ok) throw httpError("Groq", res.status, errText ?? (await res.text()), p.apiKey);
+  return answerText(res, (json: ChatAnswer) => json.choices[0].message.content);
 }
 
 async function callAnthropic(p: AiCallParams): Promise<string> {
@@ -209,18 +242,16 @@ async function callAnthropic(p: AiCallParams): Promise<string> {
   });
   if (res.status === 401) throw new Error(i18n.t("serviceErrors.anthropicInvalid"));
   if (res.status === 429) throw new Error(i18n.t("serviceErrors.anthropicRateLimit"));
-  if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const json = (await res.json()) as {
-    content: Array<{ type: string; text?: string }>;
-  };
-  return json.content
-    .filter((c) => c.type === "text" && c.text)
-    .map((c) => c.text)
-    .join("\n");
+  if (!res.ok) throw httpError("Anthropic", res.status, await res.text(), p.apiKey);
+  return answerText(res, (json: { content: Array<{ type: string; text?: string }> }) =>
+    json.content
+      .filter((c) => c.type === "text" && c.text)
+      .map((c) => c.text)
+      .join("\n")
+  );
 }
 
 async function callGemini(p: AiCallParams): Promise<string> {
-  const url = `${ENDPOINTS.gemini}?key=${encodeURIComponent(p.apiKey.trim())}`;
   const contents = [
     ...(p.history ?? []).map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
@@ -228,9 +259,10 @@ async function callGemini(p: AiCallParams): Promise<string> {
     })),
     { role: "user", parts: [{ text: p.userPrompt }] },
   ];
-  const res = await httpFetch(url, {
+  const res = await httpFetch(ENDPOINTS.gemini, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    // In a header, not in the address: addresses end up in logs.
+    headers: { "Content-Type": "application/json", "x-goog-api-key": p.apiKey.trim() },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: p.systemPrompt }] },
       contents,
@@ -238,9 +270,8 @@ async function callGemini(p: AiCallParams): Promise<string> {
     }),
   });
   if (res.status === 401 || res.status === 403) throw new Error(i18n.t("serviceErrors.geminiInvalid"));
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text: string }> } }>;
-  };
-  return json.candidates?.[0]?.content?.parts?.map((p) => p.text).join("\n") ?? "";
+  if (!res.ok) throw httpError("Gemini", res.status, await res.text(), p.apiKey);
+  return answerText(res, (json: { candidates: Array<{ content: { parts: Array<{ text: string }> } }> }) =>
+    json.candidates[0].content.parts.map((p) => p.text).join("\n")
+  );
 }

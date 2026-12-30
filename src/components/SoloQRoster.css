@@ -1,0 +1,92 @@
+.solo-scout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 1.6vw, 24px);
+  padding: clamp(14px, 1.6vw, 24px);
+  background: linear-gradient(#0c204b9c, #060e20 88%), url(./shift/assets/pattern.svg) top center / 100% auto no-repeat, #132c60;
+  border-radius: 12px;
+}
+.solo-scout .scout-teams { display: grid; gap: 14px; min-width: 0 }
+.solo-scout .scout-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px }
+.solo-scout .scout-heading .label { color: #b7caff }
+.solo-scout .scout-table, .solo-scout .scout-detail { padding: 0; overflow: hidden }
+.solo-scout .scout-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.22fr) 1fr .5fr 18px;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding-inline: clamp(14px, 1.6vw, 26px);
+}
+.solo-scout .scout-line.label { min-height: 42px; letter-spacing: .08em; color: #abc0ee }
+.solo-scout button.scout-line {
+  width: 100%;
+  min-height: clamp(62px, 5vw, 80px);
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+.solo-scout button.scout-line:hover { background: #192f55 }
+.solo-scout button.scout-line[aria-pressed=true] {
+  background: linear-gradient(110deg, #29487e, #15294e);
+  box-shadow: inset 3px 0 var(--cream);
+}
+.solo-scout button.scout-line:focus-visible { outline-offset: -4px }
+.solo-scout .scout-cell, .solo-scout .scout-position, .solo-scout .scout-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.solo-scout .scout-position { color: var(--cream); min-width: 65px; font-size: 11px; letter-spacing: .1em; font-weight: 800 }
+.solo-scout .scout-position img { width: 20px }
+.solo-scout .scout-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.solo-scout .scout-cell { overflow-wrap: anywhere }
+.solo-scout .scout-face { width: clamp(34px, 3vw, 46px); aspect-ratio: 1; object-fit: cover; object-position: center 20%; flex-shrink: 0; border: 1px solid #536585; border-radius: 7px }
+.solo-scout .scout-line small { display: block; color: #b8caed; font-weight: 500 }
+.solo-scout .scout-line .ink { color: var(--cream) }
+.solo-scout .scout-status { grid-column: 2 / 5; color: #ccdaf6 }
+.solo-scout .scout-scope { font-size: 13px }
+.solo-scout .scout-detail { position: sticky; top: calc(var(--bar) + 12px) }
+.solo-scout .scout-art {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  min-height: clamp(144px, 12.5vw, 218px);
+  padding: 20px;
+  overflow-wrap: anywhere;
+  background: radial-gradient(ellipse at top right, #284783, #0c1932);
+}
+.solo-scout .scout-art img, .solo-scout .scout-art::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
+  object-fit: cover; object-position: center 22%;
+}
+.solo-scout .scout-art::after { content: ""; background: linear-gradient(transparent 8%, #0c1932 100%), linear-gradient(65deg, #07132abb, transparent 70%) }
+.solo-scout .scout-art h2 { font-size: clamp(32px, 3vw, 50px) }
+.solo-scout .scout-art .eyebrow { color: #ccdbff; margin-bottom: 5px }
+.solo-scout .scout-inside { padding: 12px 20px 18px }
+.solo-scout .scout-figures { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; color: #b4c6ec }
+.solo-scout .scout-figures b { display: block; color: var(--ice); font: 700 30px/1.15 var(--block) }
+.solo-scout .scout-figures + .label { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 14px }
+.solo-scout .scout-other { margin-top: 10px }
+.solo-scout .scout-other span { margin-left: auto; font-size: 13px; color: #c1ceea }
+.solo-scout .scout-other img { width: 32px }
+@media (max-width: 1150px) {
+  .solo-scout .scout-line { gap: 6px; padding-inline: 12px }
+  .solo-scout .scout-cell, .solo-scout .scout-position { gap: 6px }
+  .solo-scout .scout-position { min-width: 54px }
+  .solo-scout .scout-position img { width: 17px }
+}
+@media (max-width: 880px) {
+  .solo-scout { grid-template-columns: minmax(0, 1fr) }
+  .solo-scout .scout-detail { position: static; display: grid; grid-template-columns: 40% 1fr }
+  .solo-scout .scout-position { display: none }
+}
+@media (max-width: 590px) {
+  .solo-scout .scout-detail { display: block }
+  .solo-scout .scout-line { grid-template-columns: 1fr 1fr 1fr .6fr; padding-inline: 6px; font-size: 12px }
+  .solo-scout .scout-next, .solo-scout .scout-line img { display: none }
+}

@@ -10,6 +10,7 @@ import { fetchProxyJson } from "./proxyFetch";
 import { trackFetch } from "./breadcrumbs";
 import { emitFetchFailure } from "./fetchNotify";
 import { lanePickRates } from "../engine/blindPicks";
+import { all, isFilled, isNum, listOf, oneOf, optional, shape } from "./answer";
 
 interface OpggLaneEntry {
   name: string;
@@ -30,6 +31,16 @@ interface OpggTierListResponse {
   adc: OpggLaneEntry[];
   support: OpggLaneEntry[];
 }
+
+/** What every op.gg tier row needs, whichever list it is in. */
+export const TIER_ROW = {
+  name: isFilled,
+  tier: oneOf("S+", "S", "A", "B", "C", "D"),
+  ...all(isNum, "winRate", "pickRate", "banRate"),
+  ...all(optional(isNum), "games", "exactWinRate"),
+};
+/** Every lane: a list with one missing would look complete and be wrong. */
+const isTierList = shape(all(listOf(shape(TIER_ROW), 1), "top", "mid", "jungle", "adc", "support"));
 
 const LANE_TO_ROLE: Record<keyof OpggTierListResponse, Role> = {
   top: "TOP",
@@ -62,7 +73,7 @@ export async function fetchOpggMetaAllRoles(
     // during cold starts or origin restarts. A single bad attempt would
     // empty the entire tier-list panel; the wrapped call gives us three
     // honest tries before falling back to the next meta source.
-    const data = await fetchProxyJson<OpggTierListResponse>(url);
+    const data = await fetchProxyJson<OpggTierListResponse>(url, isTierList);
     const { result, unknownCount } = toMetaTiers(data, nameToKey);
     if (result.length > 0) saveLastGood(data, patch);
     // eslint-disable-next-line no-console
@@ -191,7 +202,8 @@ export async function fetchOpggMetaForRank(
     const all = Promise.all(
       lanes.map((lane) =>
         fetchProxyJson<OpggRankLaneResponse>(
-          `${proxyUrl}/opgg/tierlist-rank?tier=${encodeURIComponent(tier)}&lane=${lane}`
+          `${proxyUrl}/opgg/tierlist-rank?tier=${encodeURIComponent(tier)}&lane=${lane}`,
+          shape({ champions: listOf(shape(TIER_ROW)) })
         )
       )
     );

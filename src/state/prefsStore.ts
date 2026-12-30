@@ -167,15 +167,14 @@ export const DEFAULT_PREFS: Preferences = {
   useMastery: true,
   useMetaTier: true,
 
-  // Auto-apply runes/spells ON by default — competing apps (Blitz,
-  // Mobalytics) ship this on, and users expect "lock-in champion -> my
-  // runes are ready". Previously off meant the user had to discover +
-  // toggle to get the killer feature.
-  autoApplyRunes: true,
+  // Runes and spells are a decision: a new install never sets them on its own
+  // (one click does it, and Settings can turn it on). Who already had the app
+  // keeps what they had: see load().
+  autoApplyRunes: false,
   showRuneImportButton: true,
   autoApplyOnHover: false,
   showSpellImportButton: true,
-  autoApplySpells: true,
+  autoApplySpells: false,
   autoApplyItemSet: true,
   // Overlay OFF por defecto — current Win32 transparent topmost
   // approach has UX issues (click-through edge cases, positioning
@@ -276,7 +275,13 @@ export const usePrefsStore = create<PrefsState>((set, get) => ({
       if (migrated.metaSource === "opgg") {
         migrated.metaSource = "dpm";
       }
+      // Until now both were on unless turned off, and only changes were saved:
+      // write down once what this install had (or the new default).
+      const existing = Object.keys(loaded).length > 0;
+      const added = (["autoApplyRunes", "autoApplySpells"] as const).filter((k) => loaded[k] === undefined);
+      for (const k of added) migrated[k] = existing;
       set({ prefs: { ...DEFAULT_PREFS, ...migrated }, loaded: true });
+      for (const k of added) persistOne(k, existing).catch(() => {});
       // Persist the migration so the next boot doesn't re-trigger.
       if (loaded.metaSource === "opgg") {
         persistOne("metaSource", "dpm").catch(() => {});
@@ -339,11 +344,14 @@ async function loadAll(): Promise<Partial<Preferences>> {
   );
   const out: Record<string, unknown> = {};
   for (const r of rows) {
+    // Not a preference: see `doubtfulGames` (settingsRepo.ts).
+    if (r.key.startsWith("doubtfulGames:")) continue;
     try {
       const parsed = JSON.parse(r.value);
       if (SECRET_PREF_KEYS.has(r.key) && typeof parsed === "string") {
         out[r.key] = await unprotectSecret(parsed);
-        // Saved by an older version in plaintext: encrypt it now.
+        // Saved by an older version in plaintext: encrypt it now, or at the
+        // next start if Windows can't (it throws, nothing is written).
         if (isPlaintextSecret(parsed)) {
           await db.execute("UPDATE preferences SET value = $1 WHERE key = $2", [
             JSON.stringify(await protectSecret(parsed)),

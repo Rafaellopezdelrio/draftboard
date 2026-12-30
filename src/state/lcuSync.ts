@@ -15,6 +15,7 @@ import { trackEvent } from "../services/breadcrumbs";
 import { voiceCoach } from "../services/voiceCoach";
 import { i18n } from "../i18n";
 import { nativeNotify } from "../services/nativeNotify";
+import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 
 // Safety re-sync interval. Events (Rust WS → Tauri bus) are the primary,
 // low-latency path; this poll is the backstop that re-reads the LCU
@@ -76,6 +77,13 @@ export function useLcuSync() {
     // Seed once for the cold-start case where we mount already connected
     // (the connect transition below may not replay on subscribe).
     if (!localPlayerPuuid) refreshLocalPuuid();
+    // Another account without the client closing in between.
+    const onAccount = () => {
+      localPlayerPuuid = null;
+      setMyPuuid(null);
+      refreshLocalPuuid();
+    };
+    window.addEventListener(ACCOUNT_CHANGED_EVENT, onAccount);
 
     let cancelled = false;
     let prevConnected = false;
@@ -126,6 +134,7 @@ export function useLcuSync() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener(ACCOUNT_CHANGED_EVENT, onAccount);
       puuidGen++;
       clearInterval(pollId);
       unsubStatus.then((fn) => fn());

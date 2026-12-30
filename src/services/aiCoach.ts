@@ -100,6 +100,8 @@ export interface LessonPlanInput {
     win: boolean;
     kda: string;
   }>;
+  /** Whose games these are: the plan's note is kept for that account. */
+  account: string | null;
   /** Lane played most (TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY): every day is for it. */
   mainRole?: string | null;
   /** The player's own averages, so goals start from where they are. */
@@ -132,7 +134,7 @@ export async function aiCoachAnalysis(input: AiCoachInput): Promise<string> {
   if (!analytics) throw new Error("No participant found");
 
   // Inject persistent memory so AI references past observations
-  const memoryContext = await buildMemoryContext(8);
+  const memoryContext = await buildMemoryContext(8, input.myPuuid);
   const baseSystem = professionalCoachSystemPrompt({
     language: input.language ?? "es",
     rank: input.rank ?? null,
@@ -174,6 +176,7 @@ export async function aiCoachAnalysis(input: AiCoachInput): Promise<string> {
       content: firstInsight,
       matchId: input.match.matchId,
       championId: analytics.myChampionId,
+      account: input.myPuuid,
     });
   }
 
@@ -304,6 +307,7 @@ ${L.check}: <${L.sentence}>`;
     kind: "goal",
     category: input.weakestArea ?? undefined,
     content: `Plan de 7 días generado: foco en ${input.weakestArea ?? "mejora general"}`,
+    account: input.account,
   });
 
   return text;

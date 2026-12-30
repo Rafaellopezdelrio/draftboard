@@ -4,7 +4,9 @@
 // When the proxy is configured AND provider is Groq, the proxy injects
 // the shared production key, so the user doesn't need to configure one.
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { redactSecrets } from "../../services/redact";
 import { usePrefsStore } from "../../state/prefsStore";
 import {
   PROVIDER_LABELS,
@@ -27,10 +29,13 @@ export function AnthropicKeyField() {
 
   const currentKey =
     provider === "groq" ? groqKey : provider === "gemini" ? geminiKey : anthropicKey;
+  const [notSaved, setNotSaved] = useState("");
   const setKey = (v: string) => {
-    if (provider === "groq") set("groqApiKey", v);
-    else if (provider === "gemini") set("geminiApiKey", v);
-    else set("anthropicApiKey", v);
+    const slot = provider === "groq" ? "groqApiKey" : provider === "gemini" ? "geminiApiKey" : "anthropicApiKey";
+    set(slot, v).then(
+      () => setNotSaved(""),
+      (e: unknown) => setNotSaved(redactSecrets(e instanceof Error ? e.message : String(e), v))
+    );
   };
   const placeholder =
     provider === "groq"
@@ -82,6 +87,11 @@ export function AnthropicKeyField() {
           placeholder={proxyHandlesIt ? t("prefs.ai.keyPlaceholderProxy") : placeholder}
           className="w-full bg-bg px-3 py-2 rounded outline-none border border-border-subtle focus:border-accent text-white text-sm"
         />
+        {notSaved && (
+          <p role="alert" className="text-xs text-bad">
+            {notSaved}
+          </p>
+        )}
         {!proxyHandlesIt && (
           <a
             href={PROVIDER_SIGNUP_URLS[provider]}

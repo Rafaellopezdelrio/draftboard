@@ -6,6 +6,7 @@ import { isOverlayWindow } from "./services/overlay";
 import { ToastProvider } from "./components/ui/ToastContainer";
 import { initSentry, SentryErrorBoundary } from "./services/sentry";
 import { installLogBridge } from "./services/logger";
+import { termsAcceptedInMainWindow } from "./services/termsConsent";
 import { OverlayErrorScreen } from "./components/OverlayErrorScreen";
 import { i18n, initI18n } from "./i18n";
 
@@ -66,7 +67,8 @@ if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
 function bootTelemetryDecision(): boolean {
   try {
     // Opt-in: only an explicit "yes" from a previous session turns it on.
-    return localStorage.getItem("draftboard:telemetry") === "true";
+    // And only while the current legal notice is the accepted one.
+    return termsAcceptedInMainWindow() && localStorage.getItem("draftboard:telemetry") === "true";
   } catch {
     // localStorage unavailable (e.g. file://, Tauri restrictive WebView2).
     return false;

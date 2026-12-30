@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { i18n } from "../../i18n";
 import type { ChampionDb, Champion } from "../../types/champion";
 
 const h = vi.hoisted(() => ({
@@ -55,7 +56,7 @@ vi.mock("../../engine/runeAdvice", () => ({
 }));
 vi.mock("../../engine/adaptiveBuildEngine", () => ({
   suggestBuildAdaptations: () => [
-    { itemId: 3111, itemName: "Mercury", reason: "mucho control", priority: "core" },
+    { itemId: 3111, itemName: "Mercury", reason: i18n.language === "en" ? "lots of control" : "mucho control", priority: "core" },
     { itemId: 3102, itemName: "Banshee", reason: "tienen 3 magos", priority: "situational" },
   ],
 }));
@@ -105,6 +106,24 @@ describe("maxOrder", () => {
   });
 });
 
+describe("BuildTab with the server down when the champion is picked", () => {
+  it("fills itself in when the server comes back, without leaving the draft", async () => {
+    const { fetchOpggBuild } = await import("../../services/opggBuilds");
+    vi.mocked(fetchOpggBuild).mockResolvedValueOnce(null);
+    vi.useFakeTimers();
+    try {
+      renderTab();
+      await act(async () => {});
+      expect(screen.getByText(/No se pudo cargar la build/)).toBeInTheDocument();
+      await act(async () => void vi.advanceTimersByTime(15_000));
+      expect(screen.queryByText(/No se pudo cargar la build/)).toBeNull();
+      expect(screen.getAllByText("[6631]").length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("BuildTab", () => {
   beforeEach(() => {
     h.applyRunes.mockClear();
@@ -120,6 +139,14 @@ describe("BuildTab", () => {
     expect(items).toHaveTextContent("[3111]");
     expect(screen.getByTestId("bt-item-change")).toHaveTextContent("Cambiado: Grebas de acero → Botas de mercurio (mucho control)");
     expect(screen.getByTestId("bt-item-extra")).toHaveTextContent("Si hace falta:[3102]Velo de la banshee(tienen 3 magos)");
+  });
+
+  it("switching language also changes the reasons already on screen", async () => {
+    renderTab();
+    expect(await screen.findByTestId("bt-item-change")).toHaveTextContent("mucho control");
+    await act(() => i18n.changeLanguage("en"));
+    expect(screen.getByTestId("bt-item-change")).toHaveTextContent("lots of control");
+    await act(() => i18n.changeLanguage("es"));
   });
 
   it("shows spells and the ability order", async () => {

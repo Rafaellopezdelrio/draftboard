@@ -11,6 +11,7 @@ import { suggestBuildAdaptations } from "../engine/adaptiveBuildEngine";
 import { personalMatchupsByRole, type PersonalMatchupStat } from "../services/matchRepo";
 import { fetchOpggBuild, topBuild, type OpggBuild } from "../services/opggBuilds";
 import { useEnemyMains } from "../hooks/useEnemyMains";
+import { useRetryTick } from "../hooks/useRetryTick";
 import { useDraftStore } from "../state/draftStore";
 import { MatchupBuildCard, laneOpponentKey } from "./build/MatchupBuildCard";
 import { ItemIcon } from "./build/icons";
@@ -99,6 +100,7 @@ function GenericBuy({ db, championKey, role }: { db: ChampionDb; championKey: st
   const ddId = db.champions[championKey]?.id;
   const want = ddId ? `${ddId}:${role}` : null;
   const [got, setGot] = useState<{ key: string; build: OpggBuild | null } | null>(null);
+  const again = useRetryTick(got?.key === want && !got?.build ? got : null, want);
   useEffect(() => {
     if (!want || !ddId) return;
     let stale = false;
@@ -108,7 +110,7 @@ function GenericBuy({ db, championKey, role }: { db: ChampionDb; championKey: st
     return () => {
       stale = true;
     };
-  }, [want, ddId, role]);
+  }, [want, ddId, role, again]);
   const answered = !!want && got?.key === want;
   const build = answered ? got.build : null;
   if (!answered) return <p className="text-xs text-white/45">{t("simple.buyLoading")}</p>;
@@ -227,13 +229,13 @@ export function SimpleDraftView({
             .filter((b) => !picks.some((p) => p.champion.key === b.championKey))
             .slice(0, 3)
         : [],
-    [db, role, noLaneMode, matchups, bannedKeys, allyKeys, enemyKeys, enemyMains, picks]
+    [db, role, noLaneMode, matchups, bannedKeys, allyKeys, enemyKeys, enemyMains, picks, t]
   );
 
   const buildChamp = buildChampionKey ? db.champions[buildChampionKey] : undefined;
   const adaptations = useMemo(
     () => (buildChamp ? suggestBuildAdaptations({ db, champion: buildChamp, enemyKeys }) : []),
-    [db, buildChamp, enemyKeys]
+    [db, buildChamp, enemyKeys, t]
   );
 
   // Plain-language twin of each engine reason; falls back to the engine text.
@@ -357,6 +359,11 @@ export function SimpleDraftView({
       <div className="grid grid-cols-1 md:grid-cols-[1fr_1.6fr_1fr] gap-4">
         <section className={CARD} aria-label={t("simple.teamsTitle")} data-testid="simple-teams">
           <p className={LABEL}>{t("simple.teamsTitle")}</p>
+          {!noLaneMode && bannedKeys.length > 0 && (
+            <p className="text-xs text-white/70">
+              {t("coach.bans")} · {bannedKeys.map(champName).join(", ")}
+            </p>
+          )}
           {allyKeys.length + enemyKeys.length === 0 ? (
             <p className="text-xs text-white/50">{t("simple.teamsEmpty")}</p>
           ) : (

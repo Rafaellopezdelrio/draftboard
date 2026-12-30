@@ -7,15 +7,19 @@
 // modal lives 10 components up, and a callback prop would have to
 // thread through every board cell.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { Role } from "../types/champion";
 
 interface UseChampionGuideEvent {
   guideChampionKey: string | null;
-  setGuideChampionKey: (key: string | null) => void;
+  /** Lane the guide was opened from, when the caller knows it. */
+  guideRole?: Role;
+  setGuideChampionKey: (key: string | null, role?: Role) => void;
 }
 
 export function useChampionGuideEvent(): UseChampionGuideEvent {
-  const [guideChampionKey, setGuideChampionKey] = useState<string | null>(null);
+  const [guide, setGuide] = useState<{ key: string | null; role?: Role }>({ key: null });
+  const setGuideChampionKey = useCallback((key: string | null, role?: Role) => setGuide({ key, role }), []);
   useEffect(() => {
     const onShowGuide = (e: Event) => {
       const ce = e as CustomEvent<{ championKey: string }>;
@@ -26,6 +30,6 @@ export function useChampionGuideEvent(): UseChampionGuideEvent {
     window.addEventListener("draft:show-champion-guide", onShowGuide);
     return () =>
       window.removeEventListener("draft:show-champion-guide", onShowGuide);
-  }, []);
-  return { guideChampionKey, setGuideChampionKey };
+  }, [setGuideChampionKey]);
+  return { guideChampionKey: guide.key, guideRole: guide.role, setGuideChampionKey };
 }

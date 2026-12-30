@@ -14,6 +14,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 
 import {
   backupDatabase,
+  dismissRecoveryNotice,
+  getRecoveryStatus,
   listAutoBackups,
   restoreFromPath,
 } from "./dbBackup";
@@ -61,5 +63,22 @@ describe("dbBackup — dialog + IPC wrappers", () => {
   it("listAutoBackups degrades to [] when the command throws", async () => {
     invokeMock.mockRejectedValue(new Error("no backups dir"));
     expect(await listAutoBackups()).toEqual([]);
+  });
+
+  it("asking about damaged data never closes the notice; closing it touches nothing else", async () => {
+    const status = { pending: true, damaged: [{ path: "x", foundSecs: 1, sizeBytes: 2 }] };
+    invokeMock.mockResolvedValue(status);
+    for (let i = 0; i < 3; i++) expect(await getRecoveryStatus()).toEqual(status);
+    expect(new Set(invokeMock.mock.calls.map((c) => c[0]))).toEqual(new Set(["db_recovery_status"]));
+    invokeMock.mockClear();
+    await dismissRecoveryNotice();
+    expect(invokeMock.mock.calls).toEqual([["db_recovery_dismiss"]]);
+  });
+
+  it("a failing check raises no false alarm", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    invokeMock.mockRejectedValue(new Error("nope"));
+    expect(await getRecoveryStatus()).toEqual({ pending: false, damaged: [] });
+    await expect(dismissRecoveryNotice()).resolves.toBeUndefined();
   });
 });

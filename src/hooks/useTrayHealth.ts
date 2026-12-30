@@ -34,7 +34,7 @@ export function useTrayHealth({
     const lcuIcon = lcuConnected ? "✓" : "—";
     const netIcon = !online ? "✗" : workerReachable ? "✓" : "!";
     const overall = lcuConnected && workerReachable && online ? "OK" : "Parcial";
-    const text = `Draftboard v${version} · ${overall}\nLCU: ${lcuIcon}  ·  Backend: ${netIcon}`;
+    const text = `Five Shift v${version} · ${overall}\nLCU: ${lcuIcon}  ·  Backend: ${netIcon}`;
     invoke("set_tray_tooltip", { text }).catch(() => {
       // command may not exist in older builds — non-fatal
     });

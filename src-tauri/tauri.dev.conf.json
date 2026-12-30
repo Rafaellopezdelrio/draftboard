@@ -1,5 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Draftboard Dev",
-  "identifier": "com.draftboard.app.dev"
+  "productName": "Five Shift DEV",
+  "identifier": "com.fiveshift.dev",
+  "bundle": {
+    "active": false
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": []
+    }
+  }
 }

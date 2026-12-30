@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Markdown } from "./ui/Markdown";
+import { UnownedArchive } from "./UnownedArchive";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import {
   Bot,
@@ -9,6 +10,7 @@ import {
   User as UserIcon,
   Trash2,
   History,
+  Archive,
   Plus,
   Search,
 } from "lucide-react";
@@ -19,6 +21,9 @@ import {
   loadMessages,
   searchConversations,
   deleteConversation,
+  archivedConversations,
+  assignConversation,
+  loadArchivedMessages,
   type ConversationMeta,
 } from "../services/chatRepo";
 
@@ -32,7 +37,9 @@ import {
 import {
   personalStatsByChampion,
   recentMatches,
+  type MatchRow,
 } from "../services/matchRepo";
+import { fromMyClient } from "../services/clientAccount";
 import { lcuMasteries, lcuRank } from "../services/lcuPersonalData";
 import { aiReady } from "../services/aiProvider";
 import { useEscape } from "../hooks/useKeyboardShortcuts";
@@ -47,6 +54,11 @@ const TEAM_GAMES = 8;
 
 interface Props {
   db: ChampionDb;
+  focusMatch?: MatchRow;
+  /** A game is running: only a notice shows. The conversation and the draft text are kept. */
+  off?: boolean;
+  /** Off because nobody can tell whether a game is running. */
+  unsure?: boolean;
   onClose: () => void;
 }
 
@@ -74,7 +86,7 @@ function relativeTime(ts: number, t: TFn): string {
   return new Date(ts).toLocaleDateString();
 }
 
-export function AiChatView({ db, onClose }: Props) {
+export function AiChatView({ db, onClose, focusMatch, off = false, unsure = false }: Props) {
   const { t } = useTranslation();
   useEscape(onClose);
   const provider = usePrefsStore((s) => s.prefs.aiProvider);
@@ -93,11 +105,14 @@ export function AiChatView({ db, onClose }: Props) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [context, setContext] = useState<ChatContext | null>(null);
+  // Whose data the context holds: the chat is saved for that account.
+  const accountRef = useRef<string | null>(null);
   // Persistence: the conversation we're appending to (null = unsaved/new) +
   // the history browser (list view with search).
   const [convId, setConvId] = useState<number | null>(null);
-  const [view, setView] = useState<"chat" | "history">("chat");
+  const [view, setView] = useState<"chat" | "history" | "archive">("chat");
   const [conversations, setConversations] = useState<ConversationMeta[]>([]);
+  const [archived, setArchived] = useState<ConversationMeta[]>([]);
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   // Bumped whenever the active conversation changes (send / new / resume) so a
@@ -110,13 +125,14 @@ export function AiChatView({ db, onClose }: Props) {
       for (const c of Object.values(db.champions)) {
         championNamesById[Number(c.key)] = c.name;
       }
-      const [matches, stats, masteries, rank, cfg] = await Promise.all([
-        recentMatches(20).then(played),
+      const saved = loadSettings();
+      const [matches, stats, client, cfg] = await Promise.all([
+        focusMatch ? [focusMatch] : recentMatches(20).then(played),
         personalStatsByChampion(),
-        lcuMasteries(),
-        lcuRank(),
-        loadSettings().catch(() => null),
+        saved.then((c) => fromMyClient(c, () => Promise.all([lcuMasteries(), lcuRank()]))).catch(() => null),
+        saved.catch(() => null),
       ]);
+      const [masteries, rank] = client ?? [[], null];
       // Both teams of the latest games, only from details already on this PC.
       const teamGames =
         cfg?.region && cfg.puuid
@@ -126,6 +142,7 @@ export function AiChatView({ db, onClose }: Props) {
               .map((full) => (full ? teamGameLine(full, cfg.puuid!, championNamesById, lang) : null))
               .filter((l): l is string => l !== null)
           : [];
+      accountRef.current = cfg?.puuid || null;
       setContext({
         teamGames,
         recentMatches: matches,
@@ -137,9 +154,10 @@ export function AiChatView({ db, onClose }: Props) {
         championNamesById,
       });
     })();
-  }, [db, lang]);
+  }, [db, lang, focusMatch]);
 
   useEffect(() => {
+    if (!messages.length) return; // the welcome text reads from the top
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
@@ -147,7 +165,7 @@ export function AiChatView({ db, onClose }: Props) {
   }, [messages, loading]);
 
   async function send(text: string) {
-    if (!text.trim() || !context || loading) return;
+    if (off || !text.trim() || !context || loading) return;
     if (!ready) {
       setErr(t("aiChat.errKey", { provider }));
       return;
@@ -161,12 +179,13 @@ export function AiChatView({ db, onClose }: Props) {
     // Persist best-effort — a DB hiccup must never break the chat itself.
     // cid 0 = unsaved/new (createConversation also returns 0 outside Tauri).
     let cid = convId ?? 0;
+    const account = accountRef.current;
     try {
       if (cid <= 0) {
-        cid = await createConversation(text);
+        cid = await createConversation(text, account);
         if (reqRef.current === req) setConvId(cid);
       }
-      await appendMessage(cid, "user", text);
+      await appendMessage(cid, "user", text, account);
     } catch {
       /* ignore persistence failure */
     }
@@ -177,7 +196,7 @@ export function AiChatView({ db, onClose }: Props) {
       }
       // Still saved under the conversation it belongs to.
       try {
-        await appendMessage(cid, "assistant", reply);
+        await appendMessage(cid, "assistant", reply, account);
       } catch {
         /* ignore */
       }
@@ -192,7 +211,13 @@ export function AiChatView({ db, onClose }: Props) {
   async function openHistory() {
     setSearch("");
     setConversations(await listConversations());
+    setArchived(await archivedConversations());
     setView("history");
+  }
+
+  async function assign(id: number, account: string) {
+    await assignConversation(id, account);
+    await openHistory();
   }
 
   /** Load a saved conversation back into the chat. */
@@ -237,6 +262,7 @@ export function AiChatView({ db, onClose }: Props) {
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, true);
+  const shown = off ? "off" : view;
 
   return (
     <div
@@ -260,12 +286,17 @@ export function AiChatView({ db, onClose }: Props) {
               <h2 id={AI_CHAT_TITLE_ID} className="text-[22px] font-semibold text-white tracking-tight leading-tight">
                 AI Coach
               </h2>
+              {focusMatch && (
+                <p className="text-sm text-white">
+                  {t("simpleHome.lastStep")} · {db.champions[String(focusMatch.championId)]?.name ?? `#${focusMatch.championId}`} · {focusMatch.kills} / {focusMatch.deaths} / {focusMatch.assists}
+                </p>
+              )}
               <p className="text-[10px] uppercase tracking-widest text-accent/70">
                 {provider} · {t("aiChat.messages", { count: messages.length })}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          {!off && <div className="flex items-center gap-1.5">
             <button
               onClick={openHistory}
               className="text-[10px] uppercase tracking-wider px-2 py-1 rounded ring-1 ring-border-subtle bg-bg-card/60 text-white/60 hover:text-accent hover:ring-accent/40 transition inline-flex items-center gap-1"
@@ -283,10 +314,23 @@ export function AiChatView({ db, onClose }: Props) {
               <Plus className="w-3 h-3" />
               {t("aiChat.new")}
             </button>
-          </div>
+          </div>}
         </div>
 
-        {view === "history" && (
+        {shown === "off" && (
+          <div role="status" className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="text-base font-semibold text-white">{t(unsure ? "aiChat.unsureTitle" : "aiChat.offTitle")}</p>
+            <p className="text-sm text-white/65 max-w-md">{t(unsure ? "aiChat.unsureBody" : "aiChat.offBody")}</p>
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-md ring-1 ring-border-subtle bg-bg-card/60 text-sm text-white/80 hover:text-white hover:ring-accent/40 transition"
+            >
+              {t("aiChat.offClose")}
+            </button>
+          </div>
+        )}
+
+        {shown === "history" && (
           <div className="flex-1 overflow-y-auto p-4 space-y-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -326,10 +370,34 @@ export function AiChatView({ db, onClose }: Props) {
                 </button>
               </div>
             ))}
+            {archived.length > 0 && (
+              <button
+                onClick={() => setView("archive")}
+                className="text-xs text-white/50 hover:text-white inline-flex items-center gap-1.5 px-1 py-2"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                {t("coachData.archive")} ({archived.length})
+              </button>
+            )}
           </div>
         )}
 
-        {view === "chat" && (
+        {shown === "archive" && (
+          <div className="flex-1 overflow-y-auto p-4">
+            <h3 className="text-sm font-semibold text-white mb-2">{t("coachData.archive")}</h3>
+            <UnownedArchive
+              items={archived.map((c) => ({ id: c.id, title: c.title, tsMs: c.updatedTsMs }))}
+              read={async (id) =>
+                (await loadArchivedMessages(id))
+                  .map((m) => `**${t(m.role === "user" ? "coachData.you" : "coachData.coach")}:** ${m.content}`)
+                  .join("\n\n")
+              }
+              onAssign={assign}
+            />
+          </div>
+        )}
+
+        {shown === "chat" && (
         <div
           ref={scrollRef}
           role="log"
@@ -348,7 +416,7 @@ export function AiChatView({ db, onClose }: Props) {
                       {t("aiChat.emptyTitle")}
                     </p>
                     <p className="text-xs text-white/65 leading-snug">
-                      {t("aiChat.emptyBody")}
+                      {t(focusMatch ? "aiChat.soloBody" : "aiChat.emptyBody")}
                     </p>
                   </div>
                 </div>
@@ -358,7 +426,7 @@ export function AiChatView({ db, onClose }: Props) {
                   {t("aiChat.ideas")}
                 </p>
                 <div className="grid gap-1.5">
-                  {SUGGESTED_PROMPT_KEYS.map((key, i) => {
+                  {(focusMatch ? ["aiChat.soloStrength", "aiChat.soloImprove"] : SUGGESTED_PROMPT_KEYS).map((key, i) => {
                     const label = t(key);
                     return (
                     <button
@@ -440,7 +508,7 @@ export function AiChatView({ db, onClose }: Props) {
         </div>
         )}
 
-        {view === "chat" && (
+        {shown === "chat" && (
         <div className="p-3 border-t border-border-subtle bg-bg-elev/30">
           <form
             onSubmit={(e) => {

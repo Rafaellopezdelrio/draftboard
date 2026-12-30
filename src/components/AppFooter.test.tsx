@@ -1,5 +1,5 @@
 // AppFooter contract:
-//   - Version pill shows "Draftboard v<version>": Tauri getVersion() when in
+//   - Version pill shows "Five Shift v<version>": Tauri getVersion() when in
 //     Tauri, compile-time fallback otherwise or when getVersion fails.
 //   - Health pill reflects useHealthStatus (dot color per level, aria-label
 //     with label + detail) and opens Diagnostics on click.
@@ -81,7 +81,7 @@ describe("AppFooter", () => {
     it("shows the version reported by the running binary", async () => {
       h.getVersion.mockResolvedValue("9.9.9");
       render(<AppFooter />);
-      expect(await screen.findByText("Draftboard v9.9.9")).toBeInTheDocument();
+      expect(await screen.findByText("Five Shift v9.9.9")).toBeInTheDocument();
       expect(h.getVersion).toHaveBeenCalledTimes(1);
     });
 
@@ -89,7 +89,7 @@ describe("AppFooter", () => {
       h.getVersion.mockRejectedValue(new Error("ipc down"));
       render(<AppFooter />);
       const initial = versionBtn().textContent;
-      expect(initial).toMatch(/^Draftboard v\S+$/);
+      expect(initial).toMatch(/^Five Shift v\S+$/);
       await vi.waitFor(() => expect(h.getVersion).toHaveBeenCalled());
       await new Promise((r) => setTimeout(r, 0));
       expect(versionBtn().textContent).toBe(initial);
@@ -112,7 +112,7 @@ describe("AppFooter", () => {
       // one microtask: wait a macrotask so a missing isTauri() guard would show.
       await new Promise((r) => setTimeout(r, 50));
       expect(h.getVersion).not.toHaveBeenCalled();
-      expect(versionBtn().textContent).toMatch(/^Draftboard v/);
+      expect(versionBtn().textContent).toMatch(/^Five Shift v/);
     });
   });
 

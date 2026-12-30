@@ -402,7 +402,7 @@ function PlayerRow({ p, champ, info, isMe, live, gap, patch, grid, selected, onS
   onSelect: () => void;
 }) {
   const { t } = useTranslation();
-  const [name, tag] = (p.riotId ?? p.puuid.slice(0, 8)).split("#");
+  const [name, tag] = (p.riotId || t("sel.hidden")).split("#");
   const tags = info ? liveTags(info) : [];
   return (
     <button
@@ -482,7 +482,7 @@ function PlayerDrawer({ p, champ, info, live, gap, patch, champById, cfg, queue,
   onProfile: () => void;
 }) {
   const { t } = useTranslation();
-  const [name, tag] = (p.riotId ?? p.puuid.slice(0, 8)).split("#");
+  const [name, tag] = (p.riotId || t("sel.hidden")).split("#");
   const r = info?.rank;
   const tier = r?.tier.toUpperCase() ?? "";
   const emblem = r ? rankEmblemUrl(tier) : null;

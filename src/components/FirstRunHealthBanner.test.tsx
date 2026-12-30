@@ -86,7 +86,25 @@ describe("FirstRunHealthBanner", () => {
     act(() => {
       vi.advanceTimersByTime(4001);
     });
-    expect(screen.getByRole("alert")).toHaveTextContent(/No podemos conectar con el servidor de Draftboard/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/No podemos conectar con el servidor de Five Shift/);
+  });
+
+  it("doesn't blame the startup when the server falls over later", () => {
+    const { rerender } = render(<FirstRunHealthBanner lcuConnected={true} onShowDiagnostics={() => {}} />);
+    act(() => {
+      vi.advanceTimersByTime(600_000);
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    vi.mocked(useNetworkStatus).mockReturnValue({
+      online: true,
+      workerReachable: false,
+      ok: false,
+      lastOkAt: null,
+      retry: vi.fn(),
+    });
+    rerender(<FirstRunHealthBanner lcuConnected={true} onShowDiagnostics={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Hay algo que no funciona ahora mismo");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/al arrancar/);
   });
 
   it("does NOT render when only LCU is disconnected (informational, not blocking)", () => {

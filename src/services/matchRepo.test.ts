@@ -28,7 +28,6 @@ import {
   recentMatches,
   personalStatsByChampion,
   personalMatchupsByRole,
-  claimUnownedMatches,
 } from "./matchRepo";
 import type { MatchSummary } from "./riotApi";
 
@@ -65,7 +64,7 @@ describe("matchRepo outside Tauri", () => {
     tauri = false;
     await clearAllMatches();
     await saveMatch({} as MatchSummary);
-    expect(await existingMatchIds()).toEqual(new Set());
+    expect(await existingMatchIds(null)).toEqual(new Set());
     expect(await recentMatches()).toEqual([]);
     expect(await personalStatsByChampion()).toEqual([]);
     expect(await personalMatchupsByRole("TOP")).toEqual([]);
@@ -85,9 +84,9 @@ describe("clearAllMatches / existingMatchIds", () => {
 
   it("existingMatchIds collapses rows into a Set (dedupe-ready for sync)", async () => {
     selectMock.mockResolvedValue([{ match_id: "A" }, { match_id: "B" }, { match_id: "A" }]);
-    const ids = await existingMatchIds();
+    const ids = await existingMatchIds("acc-1");
     expect(ids).toEqual(new Set(["A", "B"]));
-    expect(selectMock.mock.calls[0][0]).toContain("SELECT match_id FROM matches");
+    expect(selectMock.mock.calls[0][1]).toEqual(["acc-1"]); // only that account's
   });
 });
 
@@ -97,13 +96,12 @@ describe("gameIdOf / dropLcuTwins", () => {
     expect(gameIdOf("EUW1_7412345678")).toBe("7412345678");
   });
 
-  it("dropLcuTwins re-points drafts and then deletes only LCU rows", async () => {
+  it("dropLcuTwins deletes only LCU rows", async () => {
     await dropLcuTwins();
     const sqls = executeMock.mock.calls.map((c) => String(c[0]));
-    expect(sqls).toHaveLength(2);
-    expect(sqls[0]).toContain("UPDATE drafts SET match_id");
-    expect(sqls[1]).toContain("DELETE FROM matches");
-    expect(sqls[1]).toContain("LIKE 'LCU|_%' ESCAPE '|'");
+    expect(sqls).toHaveLength(1);
+    expect(sqls[0]).toContain("DELETE FROM matches");
+    expect(sqls[0]).toContain("LIKE 'LCU|_%' ESCAPE '|'");
   });
 
   it("dropLcuTwins is a no-op outside Tauri", async () => {
@@ -131,15 +129,19 @@ describe("saveMatch", () => {
     goldEarned: 14500,
   };
 
-  it("upserts with the 15 columns in placeholder order, win as 1 and the account last", async () => {
+  it("upserts with the 16 columns in placeholder order, win as 1, account and region last", async () => {
     await saveMatch(base);
     const [sql, params] = executeMock.mock.calls[0];
     expect(sql).toContain("INSERT OR REPLACE INTO matches");
     expect(params).toEqual([
-      "EUW1_42", 103, 1, 10, 3, 5, 250, 1900, 1_700_000_123_000, 420, "MIDDLE", 157, 30, 14500, null,
+      "EUW1_42", 103, 1, 10, 3, 5, 250, 1900, 1_700_000_123_000, 420, "MIDDLE", 157, 30, 14500, null, null,
     ]);
     await saveMatch(base, "acc-9");
     expect((executeMock.mock.calls[1][1] as unknown[])[14]).toBe("acc-9");
+    // Only the client's games need the region apart: Riot's ids carry it.
+    await saveMatch(base, "acc-9", "euw1");
+    await saveMatch({ ...base, matchId: "LCU_42" }, "acc-9", "euw1");
+    expect(executeMock.mock.calls.slice(2).map((c) => (c[1] as unknown[])[15])).toEqual([null, "EUW1"]);
   });
 
   it("stores a loss as 0 and missing vision/gold (pre-010 sync) as NULL", async () => {
@@ -157,6 +159,21 @@ describe("saveMatch", () => {
 });
 
 describe("recentMatches", () => {
+  it("E4 reads every game for the account and queue since the first LP read", async () => {
+    await recentMatches(null, { queueId: 440, since: 123 });
+    const [sql, params] = selectMock.mock.calls[0];
+    expect(sql).toContain("account = $1 AND queue_id = $2 AND end_ts_ms >= $3 ORDER BY end_ts_ms DESC");
+    expect(sql).not.toContain("LIMIT");
+    expect(params).toEqual(["acc-1", 440, 123]);
+  });
+
+  it("can pick the latest completed SoloQ for this account before applying the limit", async () => {
+    await recentMatches(1, { queueId: 420, excludeRemakes: true });
+    const [sql, params] = selectMock.mock.calls[0];
+    expect(sql).toContain("account = $1 AND queue_id = $2 AND NOT (duration_sec > 0 AND duration_sec < 300) ORDER BY end_ts_ms DESC LIMIT $3");
+    expect(params).toEqual(["acc-1", 420, 1]);
+  });
+
   it("defaults to LIMIT 50 with no filters, newest first", async () => {
     await recentMatches();
     const [sql, params] = selectMock.mock.calls[0];
@@ -298,11 +315,4 @@ describe("accounts (main and smurf kept apart)", () => {
     expect(selectMock.mock.calls[0][1]).toEqual(["smurf"]);
   });
 
-  it("claimUnownedMatches gives the games without an account to the given one", async () => {
-    await claimUnownedMatches("acc-1");
-    expect(executeMock).toHaveBeenCalledWith("UPDATE matches SET account = $1 WHERE account IS NULL", ["acc-1"]);
-    executeMock.mockClear();
-    await claimUnownedMatches("");
-    expect(executeMock).not.toHaveBeenCalled();
-  });
 });

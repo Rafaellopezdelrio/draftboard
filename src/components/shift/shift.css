@@ -1,0 +1,96 @@
+.shift-window {
+  --bar: clamp(68px,5.5vw,88px);
+  --pad: clamp(28px,5.1vw,110px);
+  --ivory: #ffe5bd;
+  --sky: #a7beff;
+  --display: "Barlow Condensed", sans-serif;
+  background: #060e20;
+}
+.shift-window .iv-page { top: calc(var(--bar) + 1px); }
+/* Room to scroll past the damaged-data notice, which stays until closed. */
+.shift-window:has(.recovery-notice), .shift-window:has(.recovery-notice) .iv-page { padding-bottom: 240px; }
+.shift-top { position: sticky; top: 0; z-index: 51; }
+.shift-top .brand img { width: 1.75em; }
+.shift-top .modes {display:flex; background:#0f2040; border:1px solid #273f6b; border-radius:7px; padding:3px}
+.shift-top .modes button {color:#b4c6ec; padding:6px 13px; font-size:14px; font-weight:800; border-radius:5px}
+.shift-top .modes [aria-pressed=true] {color:var(--cream);background:#294679}
+.shift-top .tab {white-space:nowrap}
+.shift-top .tab svg {width:1.25em;height:1.25em}
+.shift-top .lang button {text-transform:uppercase}
+.shift-top .drop {position:relative}
+.shift-top .drop > button {padding:8px;color:#c4d5fc;display:flex}
+.shift-top .drop > button svg {width:20px;height:20px}
+.shift-top .choices {position:absolute;right:0;top:100%;padding:7px;min-width:220px;background:#0c1b37;border:1px solid #354d7a;box-shadow:0 12px 50px #01061388;border-radius:8px}
+.shift-top .choices button {width:100%;padding:11px 14px;text-align:left;border-radius:5px;font-size:14px}
+.shift-top .choices button:hover,.shift-top .drop > button:hover {background:#223b67}
+.shift-ui .role img {width:1.85em;height:1.85em}
+.shift-ui .demo {color:#ffdc99;text-transform:uppercase;letter-spacing:.08em}
+.shift-ui .record strong {font-weight:700}
+.shift-notice {margin:auto;padding:28px;background:#122345;color:#eef3ff;border:1px solid #365283;border-radius:12px}
+.shift-notice::backdrop {background:#040919b0}
+.shift-notice h2 {font:italic 800 32px var(--display);color:var(--ivory);margin-bottom:10px}
+.shift-notice button {margin-top:22px;color:var(--sky);font-weight:bold}
+.shift-content {padding:18px}
+.shift-content:has(.solo-home) {
+  padding:16px max(var(--pad),calc((100vw - 1650px)/2)) 32px;
+  min-height:calc(100vh - var(--bar));
+  background: linear-gradient(#071432aa,#081a3799 175px,transparent 380px), url(./assets/pattern.svg) top center / 100% 560px no-repeat, radial-gradient(ellipse at 68% -18%,#203f89,transparent 50%),linear-gradient(#0d1d43,#091631 27%,#060e20 76%);
+  --btn:#182e55; --btn-hover:#243f70; --key:#355797; --color-accent-soft:var(--sky);
+}
+.solo-home {--surface-1:#0e1e3a;--brand-rgb:100 149 255;--light:linear-gradient(transparent,transparent);--cut-lg:10px;font:500 14px/1.5 Manrope,sans-serif}
+.solo-heading {display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.solo-heading h1 {font:italic 900 clamp(40px,4vw,70px)/1 var(--display);text-transform:uppercase;color:#fff0d6}
+.solo-heading .iv-seg {background:transparent;box-shadow:none;flex-wrap:wrap}
+.solo-heading .iv-seg-key {font-size:14px;height:38px;color:#b8caef}
+.solo-heading .iv-seg-key[aria-pressed=true] {color:var(--ivory);background:transparent;box-shadow:0 3px var(--ivory)}
+.solo-backup {order:1;margin-left:auto;display:grid;justify-items:end;color:#bdccec;font-size:13px}
+.solo-manual {font-weight:700;color:var(--sky);padding:5px 0;text-decoration:underline;text-underline-offset:4px}
+.solo-grid {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);align-items:start;gap:22px}
+.solo-grid > div:first-child {display:contents}
+.solo-rank {grid-column:1/-1}
+.solo-grid > div:last-child {grid-column:2;grid-row:2/span 3}
+.solo-grid .iv-panel {border:1px solid #293f63;box-shadow:none;corner-shape:round}
+.solo-grid section > p:first-of-type:not(.text-sm) {font:italic 800 26px/1.05 var(--display);color:var(--ivory);text-transform:uppercase}
+.solo-grid .solo-last {position:relative;isolation:isolate;overflow:hidden;padding:24px;background:linear-gradient(120deg,#183368,#09172e);border-radius:0;clip-path:polygon(15px 0,100% 0,100% calc(100% - 15px),calc(100% - 15px) 100%,0 100%,0 15px)}
+.solo-last .solo-art {position:absolute;right:0;top:0;width:58%;height:100%;object-fit:cover;object-position:65% 30%;clip-path:polygon(24% 0,100% 0,100% 100%,10% 100%);mask-image:linear-gradient(90deg,transparent 25%,black 68%);z-index:-1;opacity:.76}
+.solo-last:has(.solo-art:not([hidden])) {padding-right:32%}
+.solo-last .iv-primary {background:var(--ivory);color:#071530;font:800 14px Manrope;letter-spacing:0;padding:13px 18px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.solo-home .text-white\/35,.solo-home .text-white\/45,.solo-home .text-white\/50 {color:#acbee1}
+@media(max-width:1300px){
+  .shift-top .head {padding-inline:22px;gap:10px}
+  .shift-top nav {gap:16px}
+  .solo-last:has(.solo-art:not([hidden])) {padding-right:10%}
+  .solo-last .solo-art {opacity:.33}
+}
+@media(max-width:1100px){
+  .shift-top nav .tab svg {display:none}
+  .shift-top .brand {font-size:21px}
+  .shift-top .modes button {padding-inline:8px}
+  .shift-top .head {padding-inline:14px}
+  .shift-top nav {gap:12px}
+  .shift-ui .duo {grid-template-columns:1fr}
+  .solo-grid {display:flex;flex-direction:column;align-items:stretch}
+  .shift-ui .roster {overflow-x:auto}
+  .shift-ui .poster {min-width:175px}
+}
+@media(max-width:940px){
+  .shift-window {--bar:108px}
+  .shift-top .head {height:var(--bar);flex-wrap:wrap;gap:0}
+  .shift-top nav {order:2;width:100%;height:44px;justify-content:center;overflow-x:auto}
+  .shift-ui .title,.shift-ui .meta {flex-wrap:wrap}
+  .solo-backup {margin-left:0;justify-items:start}
+}
+
+.solo-last dl {grid-template-columns:repeat(auto-fit,minmax(106px,1fr))}
+.solo-last dl > div {background:#0d1b36d9;padding-inline:8px}
+.solo-last:has(.solo-art:not([hidden])) > div.bg-meh\/\[0\.08\] {background:#101d38e0}
+.solo-grid .solo-rank {padding:14px 20px;gap:8px}
+.shift-top .tab:focus-visible {outline-offset:-3px}
+@media(min-width:1101px) and (max-width:1300px) {
+  .solo-last:has(.solo-art:not([hidden])) {padding-right:18%}
+}
+
+@media (min-width:1200px) {
+  .solo-summary {justify-content:space-between}
+  .solo-summary > .ml-auto {margin-left:0}
+}

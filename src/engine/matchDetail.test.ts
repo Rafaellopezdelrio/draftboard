@@ -17,6 +17,7 @@ import {
   killShare,
   lpChangeFor,
   lpChanges,
+  lpOver,
   monsterEvents,
   playerSeries,
   seriesWithData,
@@ -206,7 +207,138 @@ describe("gameTags", () => {
 });
 
 describe("LP change per game", () => {
+  it("E5 does not assign large gaps over weeks to one game in either direction", () => {
+    const gold = { tier: "GOLD", division: "IV", lp: 50 };
+    const silver = { tier: "SILVER", division: "IV", lp: 0 };
+    const t = 20 * 86400000;
+    expect.soft(lpChangeFor([{ ...silver, t: 1 }, { ...gold, t }], t - 5000)).toBeNull();
+    expect(lpChangeFor([
+      { ...gold, division: "II", lp: 40, t: 1, seasonId: 8 },
+      { ...silver, division: "I", lp: 3, t, seasonId: 8 },
+    ], t - 5000)).toBeNull();
+  });
+
+  it("E5 does not assign an impossible gap within one day to one game", () => {
+    const at = (tier: string, division: string, lp: number, t: number) => ({ tier, division, lp, t });
+    const hour = 3_600_000;
+    expect.soft(lpChangeFor([at("SILVER", "IV", 0, hour), at("GOLD", "IV", 50, 20 * hour)], 19 * hour)).toBeNull();
+    expect.soft(lpChangeFor([at("GOLD", "II", 40, hour), at("SILVER", "I", 3, 20 * hour)], 19 * hour)).toBeNull();
+    // Large January wins and ordinary demotions still show.
+    expect(lpChangeFor([at("IRON", "IV", 0, hour), at("IRON", "III", 20, 20 * hour)], 19 * hour)).toBe(120);
+    expect(lpChangeFor([at("GOLD", "III", 5, hour), at("GOLD", "IV", 75, 20 * hour)], 19 * hour)).toBe(-30);
+  });
+
+  it("E4 withholds LP that may include games older than the loaded list", () => {
+    const points = [
+      { t: 10, tier: "SILVER", division: "I", lp: 45 },
+      { t: 210, tier: "SILVER", division: "I", lp: 13 },
+      { t: 310, tier: "SILVER", division: "I", lp: 33 },
+    ];
+    const games = [
+      { matchId: "win", gameEndTimestampMs: 300, win: true, queueId: 420 },
+      { matchId: "loss", gameEndTimestampMs: 200, win: false, queueId: 420 },
+    ];
+    expect(lpChanges(points, games)).toEqual(new Map([["win", 20], ["loss", -32]]));
+    expect(lpChanges(points, games, 100)).toEqual(new Map([["win", 20]]));
+    const floor = { tier: "IRON", division: "IV", lp: 0, seasonId: 8, t: 10 };
+    expect(lpChanges([floor, { ...floor, lp: 38, t: 310 }], games)).toEqual(new Map([["win", 38]]));
+    expect(lpChanges([floor, { ...floor, lp: 38, t: 310 }], games, 100).size).toBe(0);
+  });
+
+  it("E3 keeps a verified win crossing divisions after the only floor loss", () => {
+    const floor = { tier: "IRON", division: "IV", lp: 0, seasonId: 8, t: 10 };
+    const win = { ...floor, division: "III", lp: 20, t: 210 };
+    const games = [
+      { matchId: "win", gameEndTimestampMs: 200, win: true, queueId: 420 },
+      { matchId: "loss", gameEndTimestampMs: 100, win: false, queueId: 420 },
+    ];
+    expect(lpChanges([floor, win], games)).toEqual(new Map([["win", 120]]));
+    expect(lpChanges([floor, { ...win, seasonId: 9 }], games).size).toBe(0);
+    expect(lpChangeFor([floor, { ...win, division: "II" }], 200)).toBe(220);
+  });
+
+  it("S11 withholds a cumulative -450 Flex gap even when only one game is in the review", () => {
+    const points = [
+      { t: 10, tier: "GOLD", division: "IV", lp: 50 },
+      { t: 310, tier: "SILVER", division: "IV", lp: 0 },
+    ];
+    const games = [{ matchId: "flex", gameEndTimestampMs: 300, win: false, queueId: 440 }];
+    expect(lpChanges(points, games).size).toBe(0);
+    expect(lpChanges(points.map(p => ({ ...p, seasonId: 8 })), games).size).toBe(0);
+  });
+
+  it("S9 withholds an ambiguous Iron II reset but keeps the next win", () => {
+    const points = [
+      { t: 10, tier: "IRON", division: "II", lp: 50 },
+      { t: 110, tier: "IRON", division: "IV", lp: 0, seasonId: 8 },
+      { t: 210, tier: "IRON", division: "IV", lp: 38, seasonId: 8 },
+    ];
+    expect(lpChanges(points, [
+      { matchId: "win", gameEndTimestampMs: 200, win: true },
+      { matchId: "reset", gameEndTimestampMs: 100, win: false },
+    ])).toEqual(new Map([["win", 38]]));
+  });
+
+  it("S10 preserves the sole win from the floor, without inferring a zero for the loss", () => {
+    const floor = { tier: "IRON", division: "IV", lp: 0, seasonId: 8, t: 10 };
+    const win = { ...floor, t: 210, lp: 38 };
+    const games = [
+      { matchId: "win", gameEndTimestampMs: 200, win: true, queueId: 420 },
+      { matchId: "loss", gameEndTimestampMs: 100, win: false, queueId: 420 },
+    ];
+    expect(lpChanges([floor, win], games)).toEqual(new Map([["win", 38]]));
+    expect(lpChanges([{ ...floor, zeroConfirmedAt: 110 }, win], games)).toEqual(new Map([["win", 38], ["loss", 0]]));
+    expect(lpChanges([{ ...floor, zeroConfirmedAt: 90 }, win], games).has("loss")).toBe(false);
+    expect(lpChanges([{ ...floor, zeroConfirmedAt: 205 }, win], games).has("loss")).toBe(false);
+    const extraLoss = { ...games[1], matchId: "other", gameEndTimestampMs: 50 };
+    expect(lpChanges([{ ...floor, zeroConfirmedAt: 110 }, win], [...games, extraLoss])).toEqual(new Map([["win", 38]]));
+    expect(lpChanges([{ ...floor, seasonId: undefined }, win], games).size).toBe(0);
+    expect(lpChanges([{ ...floor, lp: 10 }, win], games).size).toBe(0);
+    expect(lpChanges([floor, { ...win, seasonId: 9 }], games).size).toBe(0);
+    expect(lpChanges([floor, win], [...games, extraLoss]).size).toBe(0);
+    expect(lpChanges([floor, win], games.map(g => ({ ...g, win: !g.win }))).size).toBe(0);
+    expect(lpChanges([floor, win], games.map(g => ({ ...g, queueId: 440 }))).size).toBe(0);
+  });
+
+  it("attributes only the observed win and normal loss after placement", () => {
+    const iron = { tier: "IRON", division: "IV" };
+    const points = [
+      { t: 10, tier: "GOLD", division: "II", lp: 40 },
+      { t: 110, ...iron, lp: 0 },
+      { t: 210, ...iron, lp: 38 },
+      { t: 310, ...iron, lp: 21 },
+    ];
+    const games = [
+      { matchId: "loss", gameEndTimestampMs: 300, win: false },
+      { matchId: "win", gameEndTimestampMs: 200, win: true },
+      { matchId: "placement", gameEndTimestampMs: 100, win: false },
+    ];
+    expect.soft(lpChanges(points, games)).toEqual(new Map([["loss", -17], ["win", 38]]));
+    expect.soft(lpChanges(points.filter(p => p.t !== 110), games).has("win")).toBe(false);
+    expect(lpChanges(points, games.map(g => ({ ...g, win: false }))).has("win")).toBe(false);
+  });
+
   const pt = (t: number, lp: number) => ({ t, tier: "GOLD", division: "II", lp });
+
+  it("excludes even small season resets but keeps earlier and later games", () => {
+    const rank = { tier: "GOLD", division: "II" };
+    const points = [20, 40, 22, 60].map((lp, i) => ({ ...rank, t: 10 + i * 100, lp, seasonId: i < 2 ? 7 : 8 }));
+    expect(lpChangeFor(points, 100)).toBe(20);
+    expect(lpChangeFor(points, 200)).toBeNull();
+    expect(lpChangeFor(points, 300)).toBe(38);
+  });
+
+  it("does not guess which game reset when a Riot-only reading separates different season IDs", () => {
+    const points = [
+      { ...pt(10, 40), seasonId: 7 },
+      pt(110, 22),
+      { ...pt(210, 10), seasonId: 8 },
+      { ...pt(310, 48), seasonId: 8 },
+    ];
+    expect(lpChangeFor(points, 100)).toBeNull();
+    expect(lpChangeFor(points, 200)).toBeNull();
+    expect(lpChangeFor(points, 300)).toBe(38);
+  });
 
   it("is the gap between the last point before the game ended and the first after", () => {
     expect(lpChangeFor([pt(100, 40), pt(250, 62)], 200)).toBe(22);
@@ -228,5 +360,72 @@ describe("LP change per game", () => {
       { matchId: "A", gameEndTimestampMs: 100 },
     ];
     expect(lpChanges(points, games)).toEqual(new Map([["B", -15], ["A", 20]]));
+  });
+});
+
+describe("LP and the games Riot counted", () => {
+  const H = 3_600_000;
+  const pt = (t: number, lp: number, wins?: number, losses?: number) => ({ t, tier: "GOLD", division: "II", lp, wins, losses });
+  const game = (matchId: string, end: number, win: boolean, extra = {}) => ({ matchId, gameEndTimestampMs: end, win, queueId: 420, durationSec: 1800, ...extra });
+
+  it("gives no LP to a game when another one was counted between the same reads", () => {
+    const g = [game("A", 2 * H, true)];
+    expect(lpChanges([pt(H, 40, 10, 9), pt(3 * H, 61, 11, 9)], g).get("A")).toBe(21);
+    // A hidden win: +41 is two games.
+    expect(lpChanges([pt(H, 40, 10, 9), pt(3 * H, 81, 12, 9)], g).size).toBe(0);
+    // A hidden loss: +3 is two games.
+    expect(lpChanges([pt(H, 40, 10, 9), pt(3 * H, 43, 11, 10)], g).size).toBe(0);
+  });
+
+  it("still works with old reads, and when the client reports no losses", () => {
+    const g = [game("A", 2 * H, false)];
+    expect(lpChanges([pt(H, 40), pt(3 * H, 23)], g).get("A")).toBe(-17);
+    // The first read with counts: nothing says it is still that season.
+    expect(lpChanges([pt(H, 40), pt(3 * H, 23, 10, 10)], g).size).toBe(0);
+    const known = (p: ReturnType<typeof pt>) => ({ ...p, seasonId: 12 });
+    expect(lpChanges([known(pt(H, 40, 10, 0)), known(pt(3 * H, 23, 10, 0))], g).get("A")).toBe(-17);
+  });
+
+  it("a demotion and a promotion are that game's own change", () => {
+    const silver = { t: 3 * H, tier: "SILVER", division: "I", lp: 75, wins: 10, losses: 10 };
+    const gold = { t: H, tier: "GOLD", division: "IV", lp: 0, wins: 10, losses: 9 };
+    expect(lpChanges([gold, silver], [game("A", 2 * H, false)]).get("A")).toBe(-25);
+    expect(lpChanges([{ ...silver, t: H }, { ...gold, t: 3 * H, lp: 4, wins: 11, losses: 10 }], [game("A", 2 * H, true)]).get("A")).toBe(29);
+  });
+
+  it("a remake never takes the LP of the game next to it", () => {
+    const games = [game("win", 3 * H, true), game("remake", 2 * H, false, { durationSec: 120 })];
+    const map = lpChanges([pt(H, 40, 10, 9), pt(4 * H, 60, 11, 9)], games);
+    expect(map.has("remake")).toBe(false);
+    // Riot counted one win and nothing else, so the +20 is the win's.
+    expect(map.get("win")).toBe(20);
+    // Without counters nobody can tell.
+    expect(lpChanges([pt(H, 40), pt(4 * H, 60)], games).size).toBe(0);
+  });
+
+  it("inactivity: LP lost with no game goes to none", () => {
+    const decay = [pt(H, 60, 10, 9), pt(3 * H, 81, 11, 9), pt(400 * H, 6, 11, 9)];
+    const games = [game("A", 2 * H, true)];
+    expect(lpChanges(decay, games).get("A")).toBe(21);
+    expect(lpOver(decay, games, 0, Infinity)).toBe(21);
+  });
+
+  it("a day's total needs reads around exactly that day's games", () => {
+    const games = [game("C", 30 * H, true), game("B", 28 * H, false), game("A", 5 * H, true)];
+    const day = (points: Parameters<typeof lpOver>[0]) => lpOver(points, games, 24 * H, 48 * H);
+    expect(day([pt(H, 10), pt(6 * H, 30), pt(31 * H, 33)])).toBe(3);
+    // The base is older than yesterday's game: that LP is not today's.
+    expect(day([pt(H, 10), pt(31 * H, 33)])).toBeNull();
+    // Nothing read since the last game.
+    expect(day([pt(H, 10), pt(6 * H, 30), pt(29 * H, 13)])).toBeNull();
+    // Riot counted three games, the app has two.
+    expect(day([pt(H, 10), pt(6 * H, 30, 5, 5), pt(31 * H, 13, 6, 7)])).toBeNull();
+    // A new season in between.
+    expect(day([pt(6 * H, 30), { t: 29 * H, tier: "IRON", division: "IV", lp: 0 }, { t: 31 * H, tier: "IRON", division: "IV", lp: 38 }])).toBeNull();
+  });
+
+  it("a read after midnight still belongs to the day of its games", () => {
+    const games = [game("B", 47.9 * H, true), game("A", 46 * H, true)];
+    expect(lpOver([pt(40 * H, 10), pt(48.2 * H, 52)], games, 24 * H, 48 * H)).toBe(42);
   });
 });

@@ -1,8 +1,3 @@
-// Detailed view, "Selección" tab, laid out as the approved sketch (Rafael,
-// 07/12): one row per player (line, rank, tags, their 3 solo queue picks),
-// what to pick with the reason, bans and the team coach calls, and the comp
-// in two lines. Replaces the old panels that were just moved into the tab.
-
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Archetype, Champion, ChampionDb, CounterEntry, Role } from "../../types/champion";
@@ -15,7 +10,7 @@ import { detectMissingArchetypes } from "../../engine/suggestionEngine";
 import type { DraftPrediction } from "../../engine/draftWinrateEngine";
 import type { DraftCall } from "../../engine/teamDraftCalls";
 import { gapPicks, styleGaps, type PlayerPool, type TeamStyle } from "../../engine/teamStyle";
-import { playerTags, isSmurf } from "../../engine/lobbyInsights";
+import { playerTags } from "../../engine/lobbyInsights";
 import { profileTeam, deriveWinConditions } from "../../engine/winConditions";
 import { profileEnemyComp } from "../../engine/adaptiveBuildEngine";
 import { inferEnemyRoles } from "../../data/matchupTips";
@@ -23,8 +18,15 @@ import { useBanSuggestions } from "../../hooks/useBanSuggestions";
 import { SHOWN_PICKS } from "../../services/draftsRepo";
 import { CHAMPION_ROLES } from "../../data/championRoles";
 import { useBlindPicks, type PickedAlly } from "../../hooks/useBlindPicks";
+import top from "../shift/assets/role1.svg";
+import jungle from "../shift/assets/role2.svg";
+import middle from "../shift/assets/role3.svg";
+import bottom from "../shift/assets/role4.svg";
+import support from "../shift/assets/role5.svg";
+import "./SelectionTab.css";
 
 const ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+const ROLE_ICONS = [top, jungle, middle, bottom, support];
 const SECTION = "text-[11px] uppercase tracking-[0.14em] text-white/50 font-bold";
 const ROW = "py-2 border-t border-border-subtle first:border-t-0 text-[13px] leading-relaxed";
 /** Matchup data this thin is noise. */
@@ -85,19 +87,18 @@ export function SelectionTab(props: Props) {
           </span>
         </p>
       )}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
-        <section className="rounded-2xl bg-bg-elev/60 border border-border-subtle p-4 min-w-0">
-          {session ? (
-            <>
-              <Team title={t("sel.yourTeam")} players={session.myTeam} enemy={false} {...props} />
-              <div className="mt-3" />
-              <Team title={t("sel.rivals")} players={session.theirTeam} enemy {...props} />
-            </>
-          ) : (
-            props.manualBoard
-          )}
-        </section>
-        <div className="flex flex-col gap-3 min-w-0">
+      <div className={session ? "fs-draft" : "grid grid-cols-1 xl:grid-cols-2 gap-3 items-start"}>
+        {session ? (
+          <>
+            <Team title={t("sel.yourTeam")} players={session.myTeam} enemy={false} {...props} />
+            <Team title={t("sel.rivals")} players={session.theirTeam} enemy {...props} />
+          </>
+        ) : (
+          <section className="rounded-2xl bg-bg-elev/60 border border-border-subtle p-4 min-w-0">
+            {props.manualBoard}
+          </section>
+        )}
+        <div className="fs-draft-center flex flex-col gap-3 min-w-0">
           <Choose {...props} />
           <BlindPicks {...props} />
           <Plan {...props} db={db} />
@@ -107,17 +108,24 @@ export function SelectionTab(props: Props) {
   );
 }
 
-function Team({ title, players, enemy, db, scout, meCell }: Props & { title: string; players: LcuPlayer[]; enemy: boolean }) {
+function Team({ title, players, enemy, db, scout, meCell, session }: Props & { title: string; players: LcuPlayer[]; enemy: boolean }) {
+  const { t } = useTranslation();
   const scouted = enemy ? scout.theirTeam : scout.myTeam;
-  const champOf = (p: LcuPlayer) => db.champions[String(p.championId || p.championPickIntent || "")];
+  const actions = session?.actions?.flat() ?? [];
+  const picks = actions.filter((a) => a?.type === "pick" && a.championId > 0);
+  const pickOf = (p: LcuPlayer) => picks.find((a) => a.actorCellId === p.cellId);
+  const champOf = (p: LcuPlayer) => db.champions[String(p.championId || pickOf(p)?.championId || p.championPickIntent || "")];
+  const bans = actions.some((a) => a?.type === "ban")
+    ? actions.filter((a) => a?.type === "ban" && a.isAllyAction === !enemy && a.completed && a.championId > 0).map((a) => a.championId)
+    : (session?.bans?.[enemy ? "theirTeamBans" : "myTeamBans"] ?? []).filter((id) => id > 0);
   // Enemy positions are hidden in champ select: guess them from champions.
   const guessed = enemy ? inferEnemyRoles(players.map((p) => champOf(p)?.id)) : [];
   const rows = players
     .map((p, i) => ({ p, pos: (p.assignedPosition || guessed[i] || "").toUpperCase() }))
     .sort((a, b) => rank(a.pos) - rank(b.pos));
   return (
-    <div>
-      <p className={`${SECTION} mb-1 ${enemy ? "text-red-300/80" : "text-blue-300/80"}`}>{title}</p>
+    <section className={enemy ? "fs-team rivals" : "fs-team"}>
+      <h3>{title}</h3>
       <ul>
         {rows.map(({ p, pos }) => (
           <PlayerLine
@@ -126,6 +134,7 @@ function Team({ title, players, enemy, db, scout, meCell }: Props & { title: str
             cell={p}
             pos={pos}
             champ={champOf(p)}
+            locked={actions.length ? !!pickOf(p)?.completed : p.championId > 0}
             me={!enemy && p.cellId === meCell}
             enemy={enemy}
             scouted={scouted.find((s) => s?.cellId === p.cellId) ?? null}
@@ -133,7 +142,15 @@ function Team({ title, players, enemy, db, scout, meCell }: Props & { title: str
           />
         ))}
       </ul>
-    </div>
+      <footer>
+        {t("sel.bans")}
+        {bans.length === 0 && " —"}
+        {bans.map((id) => {
+          const champ = db.champions[String(id)];
+          return champ ? <img key={id} src={champ.iconUrl} alt={champ.name} title={champ.name} /> : <span key={id}>#{id}</span>;
+        })}
+      </footer>
+    </section>
   );
 }
 
@@ -147,6 +164,7 @@ function PlayerLine({
   cell,
   pos,
   champ,
+  locked,
   me,
   enemy,
   scouted,
@@ -156,44 +174,48 @@ function PlayerLine({
   cell: LcuPlayer;
   pos: string;
   champ: Champion | undefined;
+  locked: boolean;
   me: boolean;
   enemy: boolean;
   scouted: ScoutedPlayer | null;
   gap?: NonNullable<LobbyScout["missing"]>[number];
 }) {
   const { t } = useTranslation();
-  const name = me ? t("sel.you") : scouted?.summonerName ?? gap?.name ?? champ?.name ?? t("sel.hidden");
+  const name = me ? t("sel.you") : scouted?.summonerName ?? gap?.name ?? t("sel.hidden");
+  const roleIcon = ROLE_ICONS[rank(pos)];
   const tags = scouted
-    ? [
-        ...playerTags(scouted, { championId: cell.championId || cell.championPickIntent || 0, position: cell.assignedPosition ?? "" }),
-        ...(isSmurf(scouted) ? [{ key: "sel.smurf", bad: true }] : []),
-      ]
+    ? playerTags(scouted, { championId: cell.championId || cell.championPickIntent || 0, position: cell.assignedPosition ?? "" })
     : [];
   return (
-    <li className={ROW} data-testid="sel-player">
-      <div className="flex items-center gap-2 flex-wrap">
-        {champ ? (
-          <img src={champ.iconUrl} alt="" className="w-7 h-7 rounded shrink-0" loading="lazy" />
-        ) : (
-          <span className="w-7 h-7 rounded bg-white/5 shrink-0" />
-        )}
-        <span className="font-semibold text-white">{name}</span>
-        <span className="text-white/50">
-          {pos && `· ${t(`simpleLive.lane.${pos}`)}`}
-          {scouted?.soloRank && ` · ${rankText(t, scouted.soloRank)}`}
-          {!champ && ` · ${t("sel.picking")}`}
+    <li className={me ? "current" : undefined} data-testid="sel-player">
+      <div className="fs-slot">
+        <span className="fs-lane">
+          {roleIcon && <img src={roleIcon} alt="" />}
+          {pos && t(`simpleLive.lane.${pos}`)}
         </span>
-        {tags.map((tag) => (
-          <span
-            key={tag.key}
-            className={`text-[11px] px-1.5 rounded ${tag.bad ? "bg-meh/15 text-meh" : enemy ? "bg-bad/15 text-bad" : "bg-good/15 text-good"}`}
-          >
-            {t(tag.key, "params" in tag ? tag.params : undefined)}
-          </span>
-        ))}
+        {champ ? (
+          <img src={champ.iconUrl} alt="" className="fs-portrait" loading="lazy" />
+        ) : (
+          <span className="fs-portrait" aria-hidden="true">—</span>
+        )}
+        <div>
+          <div className="flex items-center flex-wrap gap-x-2">
+            <strong>{champ?.name ?? t("sel.picking")}</strong>
+            {champ && <span className={locked ? "fs-locked" : "fs-hover"}>{t(locked ? "sel.locked" : "sel.hover")}</span>}
+          </div>
+          {name}{scouted?.soloRank && ` · ${rankText(t, scouted.soloRank)}`}
+          {tags.map((tag) => (
+            <span
+              key={tag.key}
+              className={`inline-block ml-1 text-[11px] px-1.5 rounded ${tag.bad ? "bg-meh/15 text-meh" : enemy ? "bg-bad/15 text-bad" : "bg-good/15 text-good"}`}
+            >
+              {t(tag.key, "params" in tag ? tag.params : undefined)}
+            </span>
+          ))}
+        </div>
       </div>
       {(scouted || gap) && (
-        <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 mt-0.5 pl-9 text-xs" data-testid="sel-soloq">
+        <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs" data-testid="sel-soloq">
           <SoloQueueLine db={db} player={scouted} pending={gap?.pending} />
         </div>
       )}
@@ -208,7 +230,7 @@ function rankText(t: (k: string, o?: Record<string, unknown>) => string, soloRan
   return NO_DIVISION.has(tier.toUpperCase()) ? name : `${name} ${division}`.trim();
 }
 
-function Choose({ db, myRole, myLocked, suggestions, counters, enemyKeys, calls, noLaneMode, bannedKeys, allyKeys, enemySummonerIds }: Props) {
+function Choose({ db, session, myRole, myLocked, suggestions, counters, enemyKeys, calls, noLaneMode, bannedKeys, allyKeys, enemySummonerIds }: Props) {
   const { t } = useTranslation();
   const bans = useBanSuggestions({
     db,
@@ -237,11 +259,11 @@ function Choose({ db, myRole, myLocked, suggestions, counters, enemyKeys, calls,
   };
   return (
     <section className="rounded-2xl bg-bg-elev/60 border border-border-subtle p-4" data-testid="sel-choose">
-      <p className={`${SECTION} mb-1`}>{t("sel.choose")}</p>
-      <ul>
+      <p className={`${SECTION} mb-1`}>{t("sel.choose")}{session && myRole && ` · ${t(`simpleLive.lane.${myRole}`)}`}</p>
+      <ul className="fs-choices">
         {picks.map((s, i) => (
-          <li key={s.champion.key} className={`${ROW} flex items-center gap-2`} data-testid="sel-pick">
-            <img src={s.champion.iconUrl} alt="" className="w-7 h-7 rounded shrink-0" loading="lazy" />
+          <li key={s.champion.key} className={`${ROW} flex items-center gap-2 ${session && i < 2 ? "fs-art" : ""}`} data-testid="sel-pick">
+            <img src={(session && i < 2 && s.champion.splashUrl) || s.champion.iconUrl} alt="" className="w-7 h-7 rounded shrink-0" loading="lazy" />
             <span className="text-white/40 tabular-nums">{i + 1}.</span>
             <span className="font-semibold text-white">{s.champion.name}</span>
             <span className="text-white/55 min-w-0">{reasonOf(s) && `· ${reasonOf(s)}`}</span>

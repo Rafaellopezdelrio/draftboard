@@ -1,21 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { coachLiveGame } from "./liveCoachEngine";
 import type { LiveGamePlayer, LiveGameScores } from "../services/liveClient";
-import type { PowerSpikeProfile } from "../data/powerSpikes";
 import es from "../i18n/locales/es.json";
 import en from "../i18n/locales/en.json";
-
-function spike(over: Partial<PowerSpikeProfile>): PowerSpikeProfile {
-  return {
-    level1to3: 5,
-    level4to6: 6,
-    firstItem: 7,
-    twoItems: 9,
-    fullBuild: 8,
-    summaryKey: "powerSpikes.summary.Yasuo",
-    ...over,
-  };
-}
 
 function sc(o: Partial<LiveGameScores>): LiveGameScores {
   return { assists: 0, creepScore: 0, deaths: 0, kills: 0, wardScore: 0, ...o };
@@ -47,7 +34,6 @@ const base = {
   gameTime: 1200,
   nextDragonAt: null,
   nextBaronAt: null,
-  currentGold: 0,
 };
 
 describe("coachLiveGame", () => {
@@ -122,26 +108,12 @@ describe("coachLiveGame", () => {
       laneOpponent: p({ championName: "Zed", position: "MIDDLE", level: 7, scores: sc({ creepScore: 120 }) }),
       gameTime: 900,
       nextDragonAt: 920,
-      currentGold: 2500,
     });
     expect(r).toHaveLength(3);
     expect(r[0].severity).toBe("critical");
-    expect(r.some((i) => i.severity === "info")).toBe(false); // recall dropped by cap
   });
 
-  it("suggests a reset when sitting on gold", () => {
-    const r = coachLiveGame({
-      ...base,
-      me: p({ position: "JUNGLE" }),
-      gameTime: 900,
-      currentGold: 2100,
-    });
-    expect(r).toEqual([
-      expect.objectContaining({ key: "recall", severity: "info" }),
-    ]);
-  });
-
-  it("nudges a retreat at critically low HP, but not when healthy", () => {
+  it("mentions critically low HP, but not when healthy", () => {
     const low = coachLiveGame({
       ...base,
       me: p({ position: "JUNGLE" }),
@@ -158,26 +130,19 @@ describe("coachLiveGame", () => {
     expect(healthy.some((i) => i.key === "low-hp")).toBe(false);
   });
 
-  it("flags a power spike as a good aggression window", () => {
-    const r = coachLiveGame({
-      ...base,
-      me: p({ position: "JUNGLE", level: 12 }),
-      spikeProfile: spike({ twoItems: 9 }),
-    });
-    expect(r).toContainEqual(
-      expect.objectContaining({ key: "spike-strong", severity: "good" })
-    );
+  // In game the app says what is happening, never what to do about it.
+  it("says nothing about a trinket to swap: it would only be advice", () => {
+    expect(coachLiveGame({ ...base, me: p({ position: "JUNGLE", items: [{ itemID: 3340 } as never] }) })).toEqual([]);
   });
 
-  it("warns during a weak power window", () => {
+  it("advice does not take the place of a fact in the top 3", () => {
     const r = coachLiveGame({
       ...base,
-      me: p({ position: "JUNGLE", level: 2 }),
-      spikeProfile: spike({ level1to3: 2 }),
+      me: p({ position: "JUNGLE", level: 2, items: [{ itemID: 3340 } as never], scores: sc({ deaths: 5 }) }),
+      myHpPct: 0.1,
+      nextDragonAt: 1230,
     });
-    expect(r).toContainEqual(
-      expect.objectContaining({ key: "spike-weak", severity: "warn" })
-    );
+    expect(r.map((i) => i.key)).toEqual(["deaths-warn", "low-hp", "obj-dragon"]);
   });
 
   it("raises a critical soul-deny when the enemy is on soul point", () => {
@@ -232,13 +197,6 @@ describe("coachLiveGame", () => {
     expect(split.some((i) => i.key.startsWith("soul-"))).toBe(false);
   });
 
-  it("skips the recall tip off Summoner's Rift, keeps it when unspecified", () => {
-    const args = { ...base, me: p({ position: "JUNGLE" }), gameTime: 900, currentGold: 2500 };
-    expect(coachLiveGame({ ...args, isRift: false }).some((i) => i.key === "recall")).toBe(false);
-    expect(coachLiveGame({ ...args, isRift: true }).some((i) => i.key === "recall")).toBe(true);
-    expect(coachLiveGame(args).some((i) => i.key === "recall")).toBe(true);
-  });
-
   it("warns while the enemy Baron buff is active, then stops once it expires", () => {
     const active = coachLiveGame({
       ...base,
@@ -284,11 +242,8 @@ describe("coachLiveGame", () => {
       { me: p({ position: "JUNGLE" }), nextDragonAt: 1230 },
       { me: p({ position: "JUNGLE" }), myTeam: "ORDER" as const, dragonsByTeam: { ORDER: 1, CHAOS: 3 } },
       { me: p({ position: "JUNGLE" }), myTeam: "ORDER" as const, dragonsByTeam: { ORDER: 3, CHAOS: 0 } },
-      { me: p({ position: "JUNGLE", level: 12 }), spikeProfile: spike({ twoItems: 9 }) },
-      { me: p({ position: "JUNGLE", level: 2 }), spikeProfile: spike({ level1to3: 2 }) },
-      { me: p({ position: "JUNGLE" }), currentGold: 2500 },
-      { me: p({ position: "JUNGLE", items: [{ itemID: 3340 } as never] }) },
-      { me: p({ position: "BOTTOM", level: 9, items: [{ itemID: 3340 } as never] }) },
+      { me: p({ position: "JUNGLE" }), myTeam: "ORDER" as const, lastBaronTeam: "CHAOS" as const, lastBaronAt: 1100 },
+      { me: p({ position: "JUNGLE" }), myTeam: "ORDER" as const, lastBaronTeam: "ORDER" as const, lastBaronAt: 1100 },
     ];
     const seen = new Set<string>();
     for (const s of scenarios) {
@@ -298,76 +253,12 @@ describe("coachLiveGame", () => {
       (k) => !(k.replace("liveCoach.", "") in notes)
     );
     expect(orphans).toEqual([]);
-    expect(seen.size).toBeGreaterThan(8);
-  });
-});
-
-describe("coachLiveGame — trinket swap reminder", () => {
-  const item = (itemID: number) => ({
-    itemID,
-    count: 1,
-    slot: 6,
-    price: 0,
-    canUse: true,
-    displayName: String(itemID),
-    consumable: false,
-  });
-  const ward = [item(3340)];
-  const swap = (r: ReturnType<typeof coachLiveGame>) => r.find((i) => i.key === "trinket-swap");
-
-  it("tells a support once the support item places wards (Runic Compass on), out loud", () => {
-    const at = (supportItem: number) =>
-      swap(coachLiveGame({ ...base, gameTime: 420, me: p({ position: "UTILITY", items: [item(supportItem), item(3340)] }) }));
-    expect(at(3865)).toBeUndefined(); // World Atlas: no wards yet
-    for (const id of [3866, 3867, 3869, 3876])
-      expect(at(id)).toMatchObject({ severity: "warn", textKey: "liveCoach.trinketSupport", speak: true });
-  });
-
-  it("tells a jungler from minute 8, around the first or second trip to base", () => {
-    const at = (gameTime: number) => swap(coachLiveGame({ ...base, gameTime, me: p({ position: "JUNGLE", items: ward }) }));
-    expect(at(479)).toBeUndefined();
-    expect(at(480)).toMatchObject({ severity: "warn", textKey: "liveCoach.trinketOracle", speak: true });
-  });
-
-  it("tells an ADC at level 9, whatever the minute (Farsight is not sold before)", () => {
-    const at = (level: number) =>
-      swap(coachLiveGame({ ...base, gameTime: 600, me: p({ position: "BOTTOM", level, items: ward }) }));
-    expect(at(8)).toBeUndefined();
-    expect(at(9)).toMatchObject({ textKey: "liveCoach.trinketFarsight", speak: true });
-  });
-
-  it("goes away once swapped, and never shows for top or mid", () => {
-    for (const id of [3364, 3363]) {
-      expect(swap(coachLiveGame({ ...base, me: p({ position: "UTILITY", items: [item(id)] }) }))).toBeUndefined();
-    }
-    for (const position of ["TOP", "MIDDLE"]) {
-      expect(swap(coachLiveGame({ ...base, me: p({ position, items: ward }) }))).toBeUndefined();
-    }
-  });
-
-  it("not off the Rift", () => {
-    const me = p({ position: "JUNGLE", items: ward });
-    expect(swap(coachLiveGame({ ...base, me, isRift: false }))).toBeUndefined();
-  });
-
-  it("survives the top-3 cut ahead of other warnings", () => {
-    const r = coachLiveGame({
-      ...base,
-      me: p({ position: "JUNGLE", items: ward, scores: sc({ deaths: 5 }) }),
-      myHpPct: 0.1,
-      nextDragonAt: 1230,
-      nextBaronAt: 1230,
-    });
-    expect(r).toHaveLength(3);
-    expect(swap(r)).toBeDefined();
-  });
-
-  it("has Spanish and English lines", () => {
-    expect(es.liveCoach.trinketOracle).toMatch(/Lente del oráculo/);
-    expect(es.liveCoach.trinketSupport).toMatch(/Lente del oráculo/);
-    expect(en.liveCoach.trinketSupport).toMatch(/Oracle Lens/);
-    expect(es.liveCoach.trinketFarsight).toMatch(/azul/);
-    expect(en.liveCoach.trinketOracle).toMatch(/Oracle Lens/);
-    expect(en.liveCoach.trinketFarsight).toMatch(/Farsight/);
+    // Every line there is gets used, and each has its plain-language twin.
+    expect([...seen].map((x) => x.replace("liveCoach.", "")).sort()).toEqual(Object.keys(es.simpleLive.coach).sort());
+    // On screen, in the overlay and out loud: facts, no options to pick from.
+    const OFFERS = /Opci|[Pp]uede|[Pp]odéi|Suele|[Oo]ption|\b[Cc]an\b|often|typical|normal/;
+    for (const all of [es, en] as unknown as Array<{ liveCoach: Record<string, string>; simpleLive: { coach: Record<string, string> } }>)
+      for (const k of [...seen].map((x) => x.replace("liveCoach.", "")))
+        for (const line of [all.liveCoach[k], all.simpleLive.coach[k]]) expect(line).not.toMatch(OFFERS);
   });
 });

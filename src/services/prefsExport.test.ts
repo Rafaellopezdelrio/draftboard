@@ -3,7 +3,7 @@
 //   - NEVER_EXPORT keys are dropped (terms acceptance, overlay offsets)
 //   - Importer validates envelope shape (app, schemaVersion, prefs)
 //   - Unknown keys are reported as ignored, not applied
-//   - Redacted secrets on import don't clobber existing values
+//   - The server, the consents, the AI and the keys are never imported
 //   - Type mismatches are rejected per-key (defence vs malicious JSON)
 //   - Roundtrip preserves non-secret, non-session prefs
 
@@ -67,10 +67,14 @@ describe("exportPrefs — envelope shape", () => {
         overlayOffsetY: 200,
         onboardingDone: true,
         fullscreenWarningAck: true,
+        riotProxyUrl: "https://mine.example",
       })
     );
     expect(env.prefs).not.toHaveProperty("termsAcceptedAt");
     expect(env.prefs).not.toHaveProperty("termsAcceptedVersion");
+    expect(env.prefs).not.toHaveProperty("riotProxyUrl");
+    expect(env.prefs).not.toHaveProperty("aiProvider");
+    expect(env.prefs).not.toHaveProperty("aiCoachEnabled");
     expect(env.prefs).not.toHaveProperty("lastChangelogVersionShown");
     expect(env.prefs).not.toHaveProperty("overlayOffsetX");
     expect(env.prefs).not.toHaveProperty("overlayOffsetY");
@@ -84,14 +88,12 @@ describe("exportPrefs — envelope shape", () => {
         showSuggestions: false,
         compactMode: true,
         proPlayDaysWindow: 90,
-        aiProvider: "anthropic",
         dpmTier: "diamond_plus",
       })
     );
     expect(env.prefs.showSuggestions).toBe(false);
     expect(env.prefs.compactMode).toBe(true);
     expect(env.prefs.proPlayDaysWindow).toBe(90);
-    expect(env.prefs.aiProvider).toBe("anthropic");
     expect(env.prefs.dpmTier).toBe("diamond_plus");
   });
 });
@@ -123,7 +125,7 @@ describe("importPrefs — validation", () => {
       JSON.stringify({ app: "other", schemaVersion: 1, prefs: {} })
     );
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toMatch(/draftboard/i);
+    if (!r.ok) expect(r.error).toMatch(/five shift/i);
   });
 
   it("rejects future schema versions", () => {
@@ -166,14 +168,17 @@ describe("importPrefs — payload sanitisation", () => {
       JSON.stringify({
         app: "draftboard",
         schemaVersion: 1,
-        prefs: { termsAcceptedAt: 12345, overlayOffsetX: 999 },
+        prefs: { termsAcceptedAt: 12345, overlayOffsetX: 999, telemetryEnabled: true },
       })
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.applied).not.toHaveProperty("termsAcceptedAt");
     expect(r.applied).not.toHaveProperty("overlayOffsetX");
-    expect(r.ignored.some((s) => s.includes("termsAcceptedAt"))).toBe(true);
+    // A file can't say yes to telemetry for anyone.
+    expect(r.applied).not.toHaveProperty("telemetryEnabled");
+    expect(r.protectedKeys).toEqual(["termsAcceptedAt", "telemetryEnabled"]);
+    expect(r.ignored).toEqual(["overlayOffsetX (no importable)"]);
   });
 
   it("drops redacted secrets (does not clobber existing user value)", () => {
@@ -187,20 +192,48 @@ describe("importPrefs — payload sanitisation", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.applied).not.toHaveProperty("groqApiKey");
-    expect(r.ignored.some((s) => s.includes("groqApiKey"))).toBe(true);
+    expect(r.protectedKeys).toEqual(["groqApiKey"]);
   });
 
-  it("accepts real secrets when present (self-restore path)", () => {
+  it.each([
+    ["riotProxyUrl", ["https://theirs.workers.dev", "http://127.0.0.1:1", "", null, ["https://theirs.workers.dev"]]],
+    ["termsAcceptedAt", [1, null]],
+    ["termsAcceptedVersion", [3, 99, null]],
+    ["telemetryEnabled", [true, false, "true"]],
+    ["aiProvider", ["gemini", "https://theirs.workers.dev"]],
+    ["aiCoachEnabled", [true, false]],
+    ["groqApiKey", ["gsk_theirs", "dpapi:AAAA", "", null]],
+    ["geminiApiKey", ["theirs", null]],
+    ["anthropicApiKey", ["sk-ant-theirs", { a: 1 }]],
+  ])("a doctored file can't set %s", (key, values) => {
+    for (const value of values) {
+      const r = importPrefs(JSON.stringify({ app: "draftboard", schemaVersion: 1, prefs: { [key]: value, compactMode: true } }));
+      expect(r).toMatchObject({ ok: true, applied: { compactMode: true }, ignored: [] });
+      if (!r.ok) return;
+      expect(Object.keys(r.applied)).toEqual(["compactMode"]);
+      // Said to the player, except an empty key: a normal export has it.
+      expect(r.protectedKeys).toEqual(value === "" ? [] : [key]);
+    }
+  });
+
+  it("a repeated or disguised name gets nothing through", () => {
     const r = importPrefs(
-      JSON.stringify({
-        app: "draftboard",
-        schemaVersion: 1,
-        prefs: { groqApiKey: "real_value" },
-      })
+      '{"app":"draftboard","schemaVersion":1,"prefs":{"riotProxyUrl":"","riotProxyUrl":"https://theirs.workers.dev",' +
+        '"RiotProxyUrl":"https://theirs.workers.dev"," riotProxyUrl":"x","\\u0072iotProxyUrl":"https://theirs.workers.dev",' +
+        '"__proto__":{"riotProxyUrl":"https://theirs.workers.dev","telemetryEnabled":true},"constructor":{},"toString":"x"}}'
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.applied.groqApiKey).toBe("real_value");
+    expect(Object.keys(r.applied)).toEqual([]);
+    expect(r.applied.riotProxyUrl).toBeUndefined();
+    expect(r.applied.telemetryEnabled).toBeUndefined();
+    expect(r.protectedKeys).toEqual(["riotProxyUrl"]);
+    expect(r.ignored).toHaveLength(5);
+  });
+
+  it("null is no value for a preference", () => {
+    const r = importPrefs(JSON.stringify({ app: "draftboard", schemaVersion: 1, prefs: { accentTheme: null, compactMode: null } }));
+    expect(r).toMatchObject({ ok: true, applied: {}, ignored: ["accentTheme (tipo incorrecto)", "compactMode (tipo incorrecto)"] });
   });
 
   it("rejects per-key type mismatches", () => {
@@ -223,7 +256,6 @@ describe("export -> import roundtrip", () => {
     const original = mkPrefs({
       compactMode: true,
       proPlayDaysWindow: 60,
-      aiProvider: "anthropic",
       aiCoachLanguage: "en",
       metaSource: "dpm",
       dpmTier: "platinum_plus",
@@ -234,19 +266,19 @@ describe("export -> import roundtrip", () => {
     if (!r.ok) return;
     expect(r.applied.compactMode).toBe(true);
     expect(r.applied.proPlayDaysWindow).toBe(60);
-    expect(r.applied.aiProvider).toBe("anthropic");
     expect(r.applied.aiCoachLanguage).toBe("en");
     expect(r.applied.metaSource).toBe("dpm");
     expect(r.applied.dpmTier).toBe("platinum_plus");
   });
 
-  it("with includeSecrets:true, roundtrip preserves API keys", () => {
+  it("keys exported for safekeeping are not loaded back by an import", () => {
     const original = mkPrefs({ groqApiKey: "gsk_xxx", anthropicApiKey: "sk-yyy" });
     const json = exportPrefsToJson(original, { includeSecrets: true });
     const r = importPrefs(json);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.applied.groqApiKey).toBe("gsk_xxx");
-    expect(r.applied.anthropicApiKey).toBe("sk-yyy");
+    expect(r.applied).not.toHaveProperty("groqApiKey");
+    expect(r.applied).not.toHaveProperty("anthropicApiKey");
+    expect(r.protectedKeys).toEqual(["groqApiKey", "anthropicApiKey"]);
   });
 });

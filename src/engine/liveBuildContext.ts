@@ -30,7 +30,7 @@ export interface LiveBuildContext {
   /** What their items say they deal, once they own enough of them. */
   teamDamage: Damage | "mixed" | null;
   /** One item that answers the fed enemy, or their main damage when behind. */
-  defensive: { itemId: number; vs: Damage } | null;
+  defensive: { itemId: number; vs: Damage; reason?: string } | null;
   /** The biggest piece of `target` your gold pays for now. */
   nextBuy: { itemId: number; price: number; target: number } | null;
 }
@@ -74,10 +74,9 @@ function itemDamage(items: Array<{ itemID: number }>): { ap: number; ad: number 
   return { ap, ad };
 }
 
-function damageOf(p: LivePlayerLike, champ: Champion | undefined): Damage {
+function damageOf(p: LivePlayerLike): Damage | null {
   const { ap, ad } = itemDamage(p.items);
-  if (ap + ad > 0) return ap > ad ? "ap" : "ad";
-  return champ?.tags.includes("Mage") ? "ap" : "ad";
+  return ap === ad ? null : ap > ad ? "ap" : "ad";
 }
 
 /** The most expensive part of `target` (itself included) you can pay now. */
@@ -106,6 +105,7 @@ export function liveBuildContext({
   championOf,
   gold,
   target,
+  tankDefense,
   itemInfo,
 }: {
   me: LivePlayerLike | null;
@@ -118,6 +118,8 @@ export function liveBuildContext({
   gold: number;
   /** The item you are saving for (first counter suggestion), if any. */
   target: number | null;
+  /** null means the live inventory did not justify a tank purchase. */
+  tankDefense?: LiveBuildContext["defensive"];
   itemInfo: (id: number) => ItemInfo | null;
 }): LiveBuildContext {
   const killDiff = myTeamKills - theirKills;
@@ -127,12 +129,13 @@ export function liveBuildContext({
   const fedPlayer = enemies
     .filter((p) => p.scores.kills >= FED_KILLS && p.scores.kills - p.scores.deaths >= FED_LEAD)
     .sort((a, b) => b.scores.kills - b.scores.deaths - (a.scores.kills - a.scores.deaths))[0];
-  const fed = fedPlayer
+  const damage = fedPlayer && damageOf(fedPlayer);
+  const fed = fedPlayer && damage
     ? {
         name: championOf(fedPlayer)?.name ?? fedPlayer.championName,
         kills: fedPlayer.scores.kills,
         deaths: fedPlayer.scores.deaths,
-        damage: damageOf(fedPlayer, championOf(fedPlayer)),
+        damage,
       }
     : null;
 
@@ -147,19 +150,20 @@ export function liveBuildContext({
   const teamDamage: LiveBuildContext["teamDamage"] =
     sum < MIN_DAMAGE_STAT ? null : total.ap / sum >= SPLIT ? "ap" : total.ad / sum >= SPLIT ? "ad" : "mixed";
 
-  // A fed enemy always gets an answer; otherwise only when behind (ahead:
-  // keep buying damage), against their main damage.
+  // Only use the general damage split when no specific tank decision applies.
   const vs: Damage | null = fed
     ? fed.damage
     : state === "behind" && teamDamage && teamDamage !== "mixed"
       ? teamDamage
       : null;
   const owned = new Set((me?.items ?? []).map((i) => i.itemID));
-  const defId = vs ? DEFENSIVE[classOf(myChampion)][vs] : null;
-  const defensive =
-    defId && !owned.has(defId) && itemInfo(defId)?.onRift !== false ? { itemId: defId, vs: vs! } : null;
+  let defensive = tankDefense ?? null;
+  if (tankDefense === undefined && vs) {
+    const itemId = DEFENSIVE[classOf(myChampion)][vs];
+    if (!owned.has(itemId) && itemInfo(itemId)?.onRift !== false) defensive = { itemId, vs };
+  }
 
-  const goal = target ?? defensive?.itemId ?? null;
+  const goal = tankDefense?.itemId ?? target ?? defensive?.itemId ?? null;
   const piece = goal ? bestPiece(goal, gold, itemInfo, owned) : null;
   return {
     state,

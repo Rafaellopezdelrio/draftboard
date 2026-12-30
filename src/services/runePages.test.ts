@@ -15,9 +15,9 @@ const KAYN: OpggRunes = {
 };
 
 describe("opggRunesToPage", () => {
-  it("maps names to a full 9-perk page with the Draftboard prefix", () => {
+  it("maps names to a full 9-perk page with the Five Shift prefix", () => {
     expect(opggRunesToPage(KAYN, "Kayn JUNGLE")).toEqual({
-      name: "Draftboard · Kayn JUNGLE",
+      name: "Five Shift · Kayn JUNGLE",
       primaryStyleId: 8100,
       subStyleId: 8300,
       selectedPerkIds: [8128, 8143, 8140, 8135, 8304, 8347, 5008, 5008, 5001],
@@ -48,7 +48,7 @@ describe("opggRunesToPage", () => {
   });
 
   it("names pages with the shared prefix", () => {
-    expect(runePageName("Aatrox · Pros")).toBe("Draftboard · Aatrox · Pros");
+    expect(runePageName("Aatrox · Pros")).toBe("Five Shift · Aatrox · Pros");
   });
 });
 

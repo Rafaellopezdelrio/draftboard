@@ -6,11 +6,16 @@ import {
   recentLessonPlans,
   saveLessonPlan,
   markLessonPlanCompleted,
+  archivedLessonPlans,
+  assignLessonPlan,
   type LessonPlan,
 } from "../services/lessonPlanRepo";
 import { aiLessonPlan } from "../services/aiCoach";
 import { aiReady } from "../services/aiProvider";
+import { useAiGate } from "../services/aiGate";
+import { AiOffNotice } from "./ui/AiOffNotice";
 import { recentMatches } from "../services/matchRepo";
+import { currentAccount } from "../services/currentAccount";
 import {
   buildPlaystyleProfile,
   getArchetypeMeta,
@@ -26,7 +31,8 @@ const LESSONPLAN_TITLE_ID = "lessonplan-view-title";
 import type { ChampionDb } from "../types/champion";
 import { Tabs } from "./ui/Tabs";
 import { Panel } from "./ui/Panel";
-import { Sparkles, Calendar, Check, Target, BookOpen } from "lucide-react";
+import { Archive, Sparkles, Calendar, Check, Target, BookOpen } from "lucide-react";
+import { UnownedArchive } from "./UnownedArchive";
 import { EmptyState } from "./ui/EmptyState";
 import { played } from "../engine/remake";
 import { mainRole } from "../engine/profileStats";
@@ -38,7 +44,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = "current" | "history";
+type Tab = "current" | "history" | "archive";
 /** A plan covers seven days. */
 const PLAN_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -57,8 +63,10 @@ export function LessonPlanView({ db, onClose }: Props) {
   // Groq works keyless through the proxy, so a missing key alone is not a block.
   const ready = aiReady(provider, apiKey, usePrefsStore((s) => s.prefs.riotProxyUrl));
 
+  const gate = useAiGate();
   const [tab, setTab] = useState<Tab>("current");
   const [past, setPast] = useState<LessonPlan[]>([]);
+  const [archived, setArchived] = useState<LessonPlan[]>([]);
   // Saved plans start as a clamped preview; these are the ones opened whole.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const toggleExpanded = (key: number) =>
@@ -78,6 +86,9 @@ export function LessonPlanView({ db, onClose }: Props) {
   useEffect(() => {
     recentLessonPlans(20).then(setPast);
   }, [text]);
+  useEffect(() => {
+    archivedLessonPlans().then(setArchived);
+  }, []);
 
   // Rafael 24/11: a plan made yesterday looked gone, because the view opened
   // on "Generate new". While the latest plan's week is running, open on it.
@@ -101,6 +112,7 @@ export function LessonPlanView({ db, onClose }: Props) {
     setLoading(true);
     setText("");
     try {
+      const account = await currentAccount();
       const matches = played(await recentMatches(50));
       if (matches.length < 5) {
         throw new Error(t("lessonPlan.errMinGames"));
@@ -142,6 +154,7 @@ export function LessonPlanView({ db, onClose }: Props) {
         recentMatches: summary,
         mainRole: role,
         averages,
+        account,
         language: lang,
       });
       // Persist BEFORE setText so the [text] effect below re-runs
@@ -155,6 +168,7 @@ export function LessonPlanView({ db, onClose }: Props) {
         archetype: profile?.archetype ?? "balanced",
         planText: result,
         completed: false,
+        account,
       }).then(
         (id) => id,
         // Rafael 24/11: a plan he read was later gone. Never lose one quietly:
@@ -175,6 +189,16 @@ export function LessonPlanView({ db, onClose }: Props) {
     await markLessonPlanCompleted(id);
     setPast((old) => old.map((x) => (x.id === id ? { ...x, completed: true } : x)));
   }
+
+  async function assign(id: number, account: string) {
+    await assignLessonPlan(id, account);
+    setPast(await recentLessonPlans(20));
+    setArchived(await archivedLessonPlans());
+    setTab("history");
+  }
+
+  const archetypeName = (p: LessonPlan) =>
+    p.archetype ? t(`playstyle.archetypes.${p.archetype}.label`, { defaultValue: p.archetype }) : "";
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useFocusTrap(dialogRef, true);
@@ -201,6 +225,9 @@ export function LessonPlanView({ db, onClose }: Props) {
             tabs={[
               { value: "current", label: t("lessonPlan.tabNew"), icon: <Sparkles className="w-3 h-3" /> },
               { value: "history", label: t("lessonPlan.tabPast"), count: past.length, icon: <Target className="w-3 h-3" /> },
+              ...(archived.length > 0
+                ? [{ value: "archive" as const, label: t("coachData.archive"), count: archived.length, icon: <Archive className="w-3 h-3" /> }]
+                : []),
             ]}
             active={tab}
             onChange={setTab}
@@ -222,12 +249,13 @@ export function LessonPlanView({ db, onClose }: Props) {
                   </ul>
                   <button
                     onClick={generate}
-                    disabled={loading || !ready}
-                    className="mt-3 w-full px-4 py-2 bg-accent text-white font-medium rounded-md text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                    disabled={loading || !ready || gate !== "open"}
+                    className="mt-3 mb-2 w-full px-4 py-2 bg-accent text-white font-medium rounded-md text-sm disabled:opacity-50 inline-flex items-center justify-center gap-2"
                   >
                     <Sparkles className="w-4 h-4" />
                     {t("lessonPlan.generate")}
                   </button>
+                  <AiOffNotice />
                   {!ready && (
                     <p className="text-[11px] text-meh mt-2">
                       {t("lessonPlan.needKey", { provider })}
@@ -306,11 +334,7 @@ export function LessonPlanView({ db, onClose }: Props) {
                     <p className="text-xs text-white/55">
                       {new Date(p.createdTsMs).toLocaleDateString()} ·{" "}
                       <span className="text-accent">
-                        {p.archetype
-                          ? t(`playstyle.archetypes.${p.archetype}.label`, {
-                              defaultValue: p.archetype,
-                            })
-                          : ""}
+                        {archetypeName(p)}
                       </span>
                     </p>
                     {p.completed ? (
@@ -361,6 +385,18 @@ export function LessonPlanView({ db, onClose }: Props) {
                 );
               })}
             </div>
+          )}
+
+          {tab === "archive" && (
+            <UnownedArchive
+              items={archived.map((p) => ({
+                id: p.id!,
+                title: archetypeName(p) || t("lessonPlan.title"),
+                tsMs: p.createdTsMs,
+              }))}
+              read={async (id) => archived.find((p) => p.id === id)?.planText ?? ""}
+              onAssign={assign}
+            />
           )}
         </div>
       </div>

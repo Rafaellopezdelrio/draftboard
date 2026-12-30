@@ -40,6 +40,8 @@ export interface MetaTier {
   banRate: number;
   /** Games behind the row, when the source says (op.gg per rank). */
   games?: number;
+  /** wins / games, when op.gg sends the wins (full Emerald+ list). */
+  exactWinRate?: number;
 }
 
 export interface ChampionDb {
@@ -64,6 +66,8 @@ export interface ChampionDb {
     | "static"; // hard-coded list, when even opgg failed
   /** Set when op.gg was down and its last saved list was used: when it was saved. */
   metaSavedAt?: number;
+  /** Rank, region and period `meta` was asked for ("dpm" source only). */
+  metaFilters?: { tier: string; platform: string; timeframe: string };
   /** What the user asked for in prefs. */
   metaSourceRequested?: "opgg" | "proplay" | "soloq" | "blend" | "dpm";
   /** Sample-size signals so the UI can flag empty sources. */

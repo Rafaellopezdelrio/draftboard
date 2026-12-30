@@ -14,9 +14,15 @@ import { ChampionGuideView } from "./ChampionGuideView";
 import { usePrefsStore, DEFAULT_PREFS } from "../state/prefsStore";
 import type { ChampionDb, MetaTier } from "../types/champion";
 import type { ChampionDetail } from "../services/dataDragon";
+import { useAiGate } from "../services/aiGate";
 
 vi.mock("../services/dataDragon", () => ({
   fetchChampionDetail: vi.fn(),
+}));
+
+// The app's own lane map; the db below keeps what Riot's class tags suggest.
+vi.mock("../data/championRoles", () => ({
+  CHAMPION_ROLES: { Aatrox: ["TOP", "JUNGLE"], MissFortune: ["BOTTOM"], Kayle: ["TOP", "MIDDLE"] },
 }));
 
 vi.mock("../services/aiChampionGuide", () => ({
@@ -69,6 +75,7 @@ const db = {
     "266": champ("266", "Aatrox", "Aatrox", ["TOP", "JUNGLE"], ["Fighter", "Tank"]),
     "21": champ("21", "MissFortune", "Miss Fortune", ["BOTTOM"], ["Marksman"]),
     "99": champ("99", "Lux", "Lux", []),
+    "10": champ("10", "Kayle", "Kayle", ["MIDDLE", "BOTTOM", "UTILITY"], ["Mage", "Marksman", "Support"]),
   },
   counters: [],
   meta: [
@@ -206,6 +213,22 @@ describe("ChampionGuideView — shell", () => {
 });
 
 describe("ChampionGuideView — role selector", () => {
+  it("takes the lanes from the app's map, not from Riot's class tags", async () => {
+    render(<ChampionGuideView db={db} championKey="10" onClose={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Arriba" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Medio" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Tirador" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("tab", { name: /Build/ }));
+    expect(screen.getByTestId("build-panel")).toHaveTextContent("10|TOP|");
+  });
+
+  it("opens on the lane it was opened from, even one outside the map", async () => {
+    render(<ChampionGuideView db={db} championKey="10" role="JUNGLE" onClose={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Jungla" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("tab", { name: /Build/ }));
+    expect(screen.getByTestId("build-panel")).toHaveTextContent("10|JUNGLE|");
+  });
+
   it("starts on the first role, only enables available roles and feeds the Build tab", async () => {
     await renderGuide();
     expect(roleButton("Arriba")).toHaveClass("bg-accent/20");
@@ -362,6 +385,58 @@ describe("ChampionGuideView — AI guide tab", () => {
     expect(screen.getByRole("button", { name: "Generar guía con IA" })).toBeDisabled();
     expect(screen.getByText("Necesitas la clave de groq en Ajustes. Groq es gratis.")).toBeInTheDocument();
     expect(screen.queryByText("guardada")).not.toBeInTheDocument();
+  });
+
+  it("during a game: no saved guide, no button, and it says why", async () => {
+    setPrefs({ aiProvider: "groq", groqApiKey: "gsk" });
+    vi.mocked(getCachedGuide).mockResolvedValue({ guideText: "Guía guardada" } as never);
+    vi.mocked(useAiGate).mockReturnValue("game");
+    try {
+      await renderGuide();
+      openTab("Guía IA");
+      await act(async () => {});
+      expect(screen.getByRole("status")).toHaveTextContent("La IA está apagada mientras juegas");
+      expect(screen.queryByText("Guía guardada")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Generar guía con IA|volver a generar/ })).toBeNull();
+      expect(generateChampionGuide).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(useAiGate).mockReturnValue("open");
+    }
+  });
+
+  it.each([["game", "Los consejos están apagados mientras juegas"], ["unknown", "Los consejos esperan"]] as const)(
+    "%s: no build or tips to follow, says why; the champion's own data stays",
+    async (gate, why) => {
+      vi.mocked(useAiGate).mockReturnValue(gate);
+      try {
+        await renderGuide();
+        openTab("Build y runas");
+        expect(screen.getByRole("status")).toHaveTextContent(why);
+        expect(screen.queryByTestId("build-panel")).toBeNull();
+        openTab("Consejos");
+        expect(screen.getByRole("status")).toHaveTextContent(why);
+        expect(screen.queryByRole("list")).toBeNull();
+        openTab("Habilidades");
+        expect(screen.queryByRole("status")).toBeNull();
+      } finally {
+        vi.mocked(useAiGate).mockReturnValue("open");
+      }
+    }
+  );
+
+  it("right after a game: build and tips are back, the AI guide still waits", async () => {
+    vi.mocked(useAiGate).mockImplementation((advice) => (advice ? "open" : "unknown"));
+    try {
+      await renderGuide();
+      openTab("Build y runas");
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByTestId("build-panel")).toBeInTheDocument();
+      openTab("Guía IA");
+      expect(screen.getByRole("status")).toHaveTextContent("La IA espera");
+      expect(screen.queryByRole("button", { name: /Generar guía con IA/ })).toBeNull();
+    } finally {
+      vi.mocked(useAiGate).mockReset().mockReturnValue("open");
+    }
   });
 
   it("groq without a key generates through the proxy (default user)", async () => {

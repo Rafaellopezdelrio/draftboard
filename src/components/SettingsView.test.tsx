@@ -93,7 +93,7 @@ const tagInput = () => screen.getByPlaceholderText("KR1") as HTMLInputElement;
 const regionSelect = () =>
   screen.getAllByRole("combobox").find((el) => within(el).queryByText("EU West")) as HTMLSelectElement;
 const btn = (name: string | RegExp) => screen.getByRole("button", { name });
-const saveBtn = () => screen.getByTitle(/Valida tu cuenta|Completa Riot ID|Hace falta el servidor de Draftboard o tu clave de Riot$/);
+const saveBtn = () => screen.getByTitle(/Valida tu cuenta|Completa Riot ID|Hace falta el servidor de Five Shift o tu clave de Riot$/);
 
 async function renderView(onClose = vi.fn()) {
   const utils = render(<SettingsView onClose={onClose} />);
@@ -210,7 +210,7 @@ describe("SettingsView — proxy banner + pickers", () => {
     expect(channel).toBeDisabled();
     expect(channel).toHaveValue("stable");
     expect(within(channel).getAllByRole("option")).toHaveLength(1);
-    const locale = screen.getByRole("combobox", { name: "Idioma de la interfaz de Draftboard" });
+    const locale = screen.getByRole("combobox", { name: "Idioma de la interfaz de Five Shift" });
     expect(within(locale).getAllByRole("option").map((o) => o.textContent)).toEqual(["Español", "English"]);
     fireEvent.change(locale, { target: { value: "en" } });
     await act(async () => {});
@@ -223,10 +223,10 @@ describe("SettingsView — button gating", () => {
   it("without key or proxy, Riot-API syncs are disabled but pro meta + resync are not", async () => {
     await renderView();
     expect(btn("Actualizar datos de clasificatorias")).toBeDisabled();
-    expect(btn("Actualizar datos de clasificatorias")).toHaveAttribute("title", "Hace falta el servidor de Draftboard (Preferencias) o tu propia clave de Riot");
+    expect(btn("Actualizar datos de clasificatorias")).toHaveAttribute("title", "Hace falta el servidor de Five Shift (Preferencias) o tu propia clave de Riot");
     expect(btn("🌍 Actualizar con los mejores jugadores (~25 min)")).toBeDisabled();
     expect(saveBtn()).toBeDisabled();
-    expect(saveBtn()).toHaveAttribute("title", "Hace falta el servidor de Draftboard o tu clave de Riot");
+    expect(saveBtn()).toHaveAttribute("title", "Hace falta el servidor de Five Shift o tu clave de Riot");
     expect(btn("🏆 Actualizar datos de profesionales")).toBeEnabled();
     expect(btn("Volver a descargar mis partidas")).toBeEnabled();
   });

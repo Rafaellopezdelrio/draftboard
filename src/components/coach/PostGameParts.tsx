@@ -30,6 +30,7 @@ import {
 import { SUMMONER_SPELL_META } from "../../services/opggBuilds";
 import { getPerkName, subscribeToPerkIcons } from "../../services/perkIcons";
 import { PerkIcon, summonerSpellName } from "../build/icons";
+import { LpChange } from "../ui/LpChange";
 import { ScoreRing } from "../ui/ScoreRing";
 import { isRemake } from "../../engine/remake";
 import { RESULT_KEY, RESULT_TEXT, RESULT_TONE } from "../ui/gameResult";
@@ -130,7 +131,8 @@ export function MatchHero({ match, me, champs, patch, scores, rank, lpChange }: 
   patch: string;
   scores: Map<string, PlayerScore>;
   rank: HeroRank | null;
-  lpChange: number | null;
+  /** null = ranked without a reliable figure; undefined = not ranked, or still reading. */
+  lpChange?: number | null;
 }) {
   const { t } = useTranslation();
   const minutes = match.durationSec / 60;
@@ -205,12 +207,7 @@ export function MatchHero({ match, me, champs, patch, scores, rank, lpChange }: 
         {me && result && (
           <div className="text-right">
             <p className={`text-[26px] font-bold leading-tight ${RESULT_TEXT[result]}`}>{t(RESULT_KEY[result])}</p>
-            {lpChange != null && (
-              <p className={`text-[14px] iv-fig ${lpChange >= 0 ? "text-good" : "text-bad"}`}>
-                {lpChange >= 0 ? "+" : "−"}
-                {t("simpleHome.lp", { lp: Math.abs(lpChange) })}
-              </p>
-            )}
+            {lpChange !== undefined && <p className="text-[14px]"><LpChange value={lpChange} /></p>}
           </div>
         )}
       </div>

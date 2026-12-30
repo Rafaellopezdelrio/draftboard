@@ -90,6 +90,28 @@ describe("PatchNewBanner", () => {
     expect(screen.queryByRole("button", { name: /Ver cambios/ })).not.toBeInTheDocument();
   });
 
+  it("server down: says the notes can't be read, not that they aren't out, and asks again", async () => {
+    vi.useFakeTimers();
+    try {
+      getSummary.mockResolvedValueOnce({ ...summary([]), unread: true });
+      getSummary.mockResolvedValue(summary([{ championId: "LeeSin", type: "buff", details: [] }]));
+      await renderBanner();
+      expect(screen.getByText("No se han podido leer las notas del parche ahora mismo.")).toBeInTheDocument();
+      expect(screen.queryByText(/aún no se han indexado/)).toBeNull();
+      await act(async () => void vi.advanceTimersByTime(15_000));
+      expect(screen.getByText(/Lee Sin/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing about the notes until there is an answer", async () => {
+    getSummary.mockReturnValue(new Promise(() => {}));
+    await renderBanner();
+    expect(screen.getByText("26.11")).toBeInTheDocument();
+    expect(screen.queryByText(/notas/)).toBeNull();
+  });
+
   it("omits the previous-patch hint on first run (empty lastSeenPatch)", async () => {
     setLastSeen("");
     await renderBanner();

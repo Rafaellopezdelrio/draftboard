@@ -4,9 +4,11 @@
 //   - Column headers toggle sort key/direction; role tabs + search filter rows.
 //   - Source / dpm.lol bracket selectors persist the pref, force-reload the
 //     championDb and hand the fresh db to the parent.
-//   - Empty meta renders the sync hint instead of the table.
+//   - Empty meta renders a reload button instead of the table.
+//   - Wide windows: a click selects the champion (side panel) and a second one
+//     opens the guide. Narrow ones: a click opens the guide.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
 import { TierListView } from "./TierListView";
 import { ToastProvider } from "./ui/ToastContainer";
@@ -16,6 +18,10 @@ import type { ChampionDb, MetaTier } from "../types/champion";
 vi.mock("../services/championDb", () => ({
   loadChampionDb: vi.fn(),
 }));
+vi.mock("../services/fullTierList", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/fullTierList")>()),
+  fetchFullTierList: vi.fn(),
+}));
 // dpm.lol can be paused in production; tests pick its state per case.
 let dpmOn = true;
 vi.mock("../services/dpmTierlist", async (importOriginal) => ({
@@ -24,6 +30,7 @@ vi.mock("../services/dpmTierlist", async (importOriginal) => ({
 }));
 
 import { loadChampionDb } from "../services/championDb";
+import { fetchFullTierList } from "../services/fullTierList";
 
 function champ(key: string, name: string) {
   return { key, id: name, name, iconUrl: `https://cdn.test/${key}.png`, roles: [], tags: [] };
@@ -90,6 +97,7 @@ beforeEach(() => {
   dpmOn = true;
   setPrefs({});
   vi.mocked(loadChampionDb).mockReset();
+  vi.mocked(fetchFullTierList).mockReset().mockReturnValue(new Promise(() => {}));
 });
 
 describe("TierListView — default single-role tier view", () => {
@@ -118,7 +126,7 @@ describe("TierListView — default single-role tier view", () => {
 
   it("footer shows the row count and the year-based patch label", () => {
     render(<TierListView db={mkDb()} onClose={() => {}} />);
-    expect(screen.getByText("4 campeones · patch 26.10")).toBeInTheDocument();
+    expect(screen.getByText("4 campeones · parche 26.10")).toBeInTheDocument();
     expect(screen.getByText("Ordenar: click en cabecera")).toBeInTheDocument();
   });
 
@@ -126,7 +134,7 @@ describe("TierListView — default single-role tier view", () => {
     const onSelect = vi.fn();
     render(<TierListView db={mkDb()} onClose={() => {}} onSelectChampion={onSelect} />);
     fireEvent.click(screen.getByText("Darius"));
-    expect(onSelect).toHaveBeenCalledWith("122");
+    expect(onSelect).toHaveBeenCalledWith("122", "TOP");
   });
 });
 
@@ -197,7 +205,7 @@ describe("TierListView — role tabs + search", () => {
     render(<TierListView db={mkDb()} onClose={() => {}} />);
     fireEvent.click(screen.getByRole("tab", { name: "Mid" }));
     expect(rowOrder()).toEqual(["Ahri"]);
-    expect(screen.getByText("1 campeón · patch 26.10")).toBeInTheDocument();
+    expect(screen.getByText("1 campeón · parche 26.10")).toBeInTheDocument();
   });
 
   it("search narrows rows case-insensitively by champion name", () => {
@@ -214,7 +222,7 @@ describe("TierListView — role tabs + search", () => {
     fireEvent.change(screen.getByPlaceholderText("Buscar campeón..."), {
       target: { value: "a" },
     });
-    expect(screen.getByText("4 campeones · patch 26.10")).toBeInTheDocument();
+    expect(screen.getByText("4 campeones · parche 26.10")).toBeInTheDocument();
   });
 
   it("an entry whose champion is unknown is not rendered as a row", () => {
@@ -231,7 +239,7 @@ describe("TierListView — role tabs + search", () => {
     render(<TierListView db={db} onClose={() => {}} />);
     fireEvent.click(screen.getByRole("tab", { name: "Mid" }));
     expect(rowOrder()).toEqual(["Ahri"]);
-    expect(screen.getByText("1 campeón · patch 26.10")).toBeInTheDocument();
+    expect(screen.getByText("1 campeón · parche 26.10")).toBeInTheDocument();
     // No phantom S+ section and Ahri is row #1.
     expect(screen.getAllByText(/ Tier$/).map((e) => e.textContent)).toEqual(["S Tier"]);
     expect(screen.getByText("1")).toBeInTheDocument();
@@ -239,20 +247,29 @@ describe("TierListView — role tabs + search", () => {
 });
 
 describe("TierListView — empty state", () => {
-  it("renders the sync hint and no table when meta is empty", () => {
-    render(<TierListView db={mkDb({ meta: [] })} onClose={() => {}} />);
+  it("offers a real reload instead of the old sync hint, and shows the list that arrives", async () => {
+    const fresh = mkDb();
+    vi.mocked(loadChampionDb).mockResolvedValue(fresh);
+    const onDbUpdate = vi.fn();
+    render(<TierListView db={mkDb({ meta: [] })} onClose={() => {}} onDbUpdate={onDbUpdate} />);
     expect(screen.getByText("Sin datos del meta aún")).toBeInTheDocument();
+    expect(screen.queryByText(/Sync meta/)).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByText(/patch/)).toBeNull();
+    expect(screen.queryByText(/parche/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Recargar lista" }));
+    });
+    expect(loadChampionDb).toHaveBeenCalledWith(true, { waitForRankList: true });
+    expect(onDbUpdate).toHaveBeenCalledWith(fresh);
   });
 });
 
 describe("TierListView — source selector", () => {
-  it("rank list missed: a note says it's one list for all ranks, the rank select stays to try again", () => {
+  it("rank list missed: a note says it's op.gg's Emerald+ list, the rank select stays to try again", () => {
     dpmOn = false;
     setPrefs({ metaSource: "dpm" });
     render(<TierListView db={mkDb({ metaSourceRequested: "dpm", metaSourceUsed: "opgg" })} onClose={() => {}} />);
-    expect(screen.getByTestId("tierlist-all-ranks")).toHaveTextContent("todos los rangos juntos");
+    expect(screen.getByTestId("tierlist-all-ranks")).toHaveTextContent("Esta lista es la de Esmeralda o más");
     expect(screen.getByTitle("Tu rango: la lista cambia según el nivel")).toBeInTheDocument();
     expect(screen.queryByTitle("Región")).toBeNull();
     expect(screen.queryByText(/dpm\.lol · /)).toBeNull();
@@ -265,6 +282,26 @@ describe("TierListView — source selector", () => {
     expect(screen.getByTestId("tierlist-static")).toHaveTextContent("Sin conexión con op.gg");
     expect(screen.queryByTestId("tierlist-all-ranks")).toBeNull();
     expect(screen.queryByText(/usando/)).toBeNull();
+  });
+
+  it("always says which ranks and regions a live op.gg list is of, never EUW", () => {
+    dpmOn = false;
+    setPrefs({ metaSource: "opgg", dpmTier: "gold" });
+    render(<TierListView db={mkDb({ metaSourceUsed: "opgg", metaSourceRequested: "opgg" })} onClose={() => {}} />);
+    expect(screen.getByText("op.gg · Esmeralda o más · Todas las regiones")).toBeInTheDocument();
+  });
+
+  it("Silver+ is not offered while op.gg serves the ranks, unless it is the saved choice", () => {
+    dpmOn = false;
+    setPrefs({ metaSource: "dpm", dpmTier: "gold" });
+    const db = mkDb({ metaSourceUsed: "opggRank", metaSourceRequested: "dpm" });
+    const { unmount } = render(<TierListView db={db} onClose={() => {}} />);
+    expect(screen.queryByRole("option", { name: "Plata o más" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Oro o más" })).toBeInTheDocument();
+    unmount();
+    setPrefs({ metaSource: "dpm", dpmTier: "silver_plus" });
+    render(<TierListView db={db} onClose={() => {}} />);
+    expect(screen.getByRole("option", { name: "Plata o más" })).toBeInTheDocument();
   });
 
   it("op.gg down, saved list served: says how old it is", () => {
@@ -292,7 +329,7 @@ describe("TierListView — source selector", () => {
     dpmOn = false;
     setPrefs({ metaSource: "dpm", dpmTier: "gold" });
     render(<TierListView db={mkDb({ metaSourceRequested: "dpm", metaSourceUsed: "opggRank" })} onClose={() => {}} />);
-    expect(screen.getByText("op.gg · Oro")).toBeInTheDocument();
+    expect(screen.getByText("op.gg · Oro · Todas las regiones")).toBeInTheDocument();
     const rank = screen.getByTitle("Tu rango: la lista cambia según el nivel");
     expect(rank).toHaveValue("gold");
     expect(within(rank).getByRole("option", { name: "Diamante o más" })).toBeInTheDocument();
@@ -490,7 +527,7 @@ describe("TierListView — source selector", () => {
 
   // onChange drops applyFilter's promise, so a rejected reload (offline: DDragon
   // fetch throws after retries) must be caught inside it, surfaced to the user
-  // as an error toast, and the controls must re-enable.
+  // inside the view, and the controls must re-enable.
   it("a failed reload is handled without an unhandled rejection", async () => {
     vi.mocked(loadChampionDb).mockRejectedValue(new Error("offline"));
     const onDbUpdate = vi.fn();
@@ -506,7 +543,7 @@ describe("TierListView — source selector", () => {
     expect(screen.queryByText("Actualizando…")).toBeNull();
     expect(onDbUpdate).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo actualizar la tier list");
-    expect(screen.getByRole("alert")).toHaveTextContent("offline");
+    expect(screen.getByRole("alert")).toHaveTextContent("Vuelve a intentarlo en un rato");
   });
 
   // The pref must be saved before the reload (loadChampionDb reads it), so a
@@ -577,5 +614,215 @@ describe("TierListView — dialog behaviour", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("TierListView — reload button", () => {
+  const rank = { metaSourceRequested: "dpm", metaSourceUsed: "opggRank" } as const;
+  const show = (db: ChampionDb, onDbUpdate = vi.fn()) => {
+    render(<ToastProvider><TierListView db={db} onClose={() => {}} onDbUpdate={onDbUpdate} /></ToastProvider>);
+    return onDbUpdate;
+  };
+  const press = () => act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Recargar lista" }));
+  });
+
+  it("loads the same choice again without touching the prefs", async () => {
+    setPrefs({ metaSource: "dpm", dpmTier: "gold" });
+    const before = usePrefsStore.getState().prefs;
+    const fresh = mkDb(rank);
+    vi.mocked(loadChampionDb).mockResolvedValue(fresh);
+    const onDbUpdate = show(mkDb(rank));
+    await press();
+    expect(onDbUpdate).toHaveBeenCalledWith(fresh);
+    expect(usePrefsStore.getState().prefs).toBe(before);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["the built-in list", { metaSourceRequested: "dpm", metaSourceUsed: "static" }],
+    ["the list for all ranks", { metaSourceRequested: "dpm", metaSourceUsed: "opgg" }],
+    ["nothing", { ...rank, meta: [] }],
+  ] as Array<[string, Partial<ChampionDb>]>)("keeps the good list when the reload only brings %s", async (_, poorer) => {
+    vi.mocked(loadChampionDb).mockResolvedValue(mkDb(poorer));
+    const onDbUpdate = show(mkDb(rank));
+    await press();
+    expect(onDbUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("No ha llegado una lista nueva");
+  });
+
+  it("tells a failed reload and ignores a second press while loading", async () => {
+    let fail!: (e: Error) => void;
+    vi.mocked(loadChampionDb).mockReturnValue(new Promise((_, r) => (fail = r)));
+    show(mkDb(rank));
+    await press();
+    await press();
+    expect(loadChampionDb).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Actualizando…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recargar lista" })).toHaveAttribute("aria-disabled", "true");
+    await act(async () => fail(new Error("offline")));
+    expect(screen.getByRole("alert")).toHaveTextContent("No ha llegado una lista nueva");
+    expect(screen.getByRole("button", { name: "Recargar lista" })).toHaveAttribute("aria-disabled", "false");
+  });
+});
+
+describe("TierListView — side panel on wide windows", () => {
+  let wide = true;
+  let resized: () => void = () => {};
+  beforeEach(() => {
+    wide = true;
+    vi.stubGlobal("matchMedia", () => ({
+      get matches() { return wide; },
+      addEventListener: (_: string, f: () => void) => { resized = f; },
+      removeEventListener: () => {},
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const pick = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("starts without panel; a click selects and the button opens the guide", () => {
+    const onSelect = vi.fn();
+    render(<TierListView db={mkDb()} onClose={() => {}} onSelectChampion={onSelect} />);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    pick("Darius");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Darius" })).toHaveAttribute("aria-pressed", "true");
+    const panel = screen.getByRole("complementary", { name: "Darius" });
+    expect(panel).toHaveTextContent("S Tier · Top");
+    expect(within(panel).getByText("54.5%")).toHaveClass("text-good");
+    fireEvent.click(within(panel).getByRole("button", { name: "Ver guía" }));
+    expect(onSelect).toHaveBeenCalledWith("122", "TOP");
+  });
+
+  it("a second click on the same champion opens the guide", () => {
+    const onSelect = vi.fn();
+    render(<TierListView db={mkDb()} onClose={() => {}} onSelectChampion={onSelect} />);
+    pick("Darius");
+    pick("Garen");
+    expect(onSelect).not.toHaveBeenCalled();
+    pick("Garen");
+    expect(onSelect).toHaveBeenCalledWith("86", "TOP");
+  });
+
+  it("Escape closes the panel first and the view second", () => {
+    const onClose = vi.fn();
+    render(<TierListView db={mkDb()} onClose={onClose} />);
+    pick("Darius");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("the close button gives the focus back to the champion", () => {
+    render(<TierListView db={mkDb()} onClose={() => {}} />);
+    pick("Darius");
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.getByRole("button", { name: "Darius" })).toHaveFocus();
+  });
+
+  it("goes away when its champion leaves the list or the window gets narrow", () => {
+    const onSelect = vi.fn();
+    render(<TierListView db={mkDb()} onClose={() => {}} onSelectChampion={onSelect} />);
+    pick("Darius");
+    fireEvent.click(screen.getByRole("tab", { name: "Mid" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Top" }));
+    expect(screen.getByRole("complementary", { name: "Darius" })).toBeInTheDocument();
+    act(() => { wide = false; resized(); });
+    expect(screen.queryByRole("complementary")).toBeNull();
+    pick("Garen");
+    expect(onSelect).toHaveBeenCalledWith("86", "TOP");
+  });
+});
+
+describe("TierListView — keyboard and empty search", () => {
+  it("headers and champions are buttons, and the sorted column is announced", () => {
+    render(<TierListView db={mkDb()} onClose={() => {}} />);
+    const wr = screen.getByRole("columnheader", { name: "Winrate" });
+    expect(wr).toHaveAttribute("aria-sort", "none");
+    fireEvent.click(within(wr).getByRole("button", { name: "Winrate" }));
+    expect(wr).toHaveAttribute("aria-sort", "descending");
+    expect(rowOrder()).toEqual(["Darius", "Aatrox", "Akali", "Garen"]);
+    expect(screen.getByRole("button", { name: "Garen" })).toBeInTheDocument();
+  });
+
+  it("says so when nothing matches the search", () => {
+    render(<TierListView db={mkDb()} onClose={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText("Buscar campeón..."), { target: { value: "zzz" } });
+    expect(screen.getByText("Sin resultados")).toBeInTheDocument();
+    expect(screen.getByText("0 campeones · parche 26.10")).toBeInTheDocument();
+  });
+});
+
+describe("TierListView — every lane of each champion", () => {
+  const rank = { metaSourceRequested: "dpm", metaSourceUsed: "opggRank", metaFilters: { tier: "gold", platform: "euw1", timeframe: "7days" } } as const;
+  const show = async (db: ChampionDb) => {
+    dpmOn = false;
+    setPrefs({ metaSource: "dpm", dpmTier: "gold" });
+    let view!: ReturnType<typeof render>;
+    await act(async () => { view = render(<TierListView db={db} onClose={() => {}} />); });
+    return view;
+  };
+
+  it("adds the lanes the recommendation list leaves out, without touching it", async () => {
+    vi.mocked(fetchFullTierList).mockResolvedValue({
+      meta: [meta("266", "TOP", "D", 0.4, 0.08, 0.05), meta("103", "TOP", "B", 0.51, 0.01, 0.03)],
+      missing: [],
+    });
+    const db = mkDb(rank);
+    await show(db);
+    expect(fetchFullTierList).toHaveBeenCalledWith(db, "gold");
+    expect(rowOrder()).toEqual(["Akali", "Darius", "Aatrox", "Garen", "Ahri"]);
+    // Aatrox keeps the grade recommendations use.
+    expect(screen.getByText("Aatrox").closest("tr")).toHaveTextContent("S");
+    expect(screen.getByText("5 campeones · parche 26.10")).toBeInTheDocument();
+    expect(db.meta).toBe(META);
+    expect(META).toHaveLength(7);
+    expect(screen.queryByTestId("tierlist-short")).toBeNull();
+    expect(screen.queryByTestId("tierlist-missing")).toBeNull();
+  });
+
+  it("says it is loading, and that the list is short when the full one fails", async () => {
+    let fail!: (e: Error) => void;
+    vi.mocked(fetchFullTierList).mockReturnValue(new Promise((_, r) => (fail = r)));
+    await show(mkDb(rank));
+    expect(screen.getByText(/Cargando también las líneas secundarias/)).toBeInTheDocument();
+    await act(async () => fail(new Error("HTTP 404")));
+    expect(screen.queryByText(/Cargando también/)).toBeNull();
+    expect(screen.getByTestId("tierlist-short")).toHaveTextContent("solo la línea principal");
+    expect(rowOrder()).toEqual(["Akali", "Darius", "Aatrox", "Garen"]);
+  });
+
+  it("shows op.gg's own patch, and says when the full list is the one from before", async () => {
+    vi.mocked(fetchFullTierList).mockResolvedValue({ meta: [], missing: [], patch: "16.9", old: true });
+    await show(mkDb(rank));
+    expect(screen.getByText("4 campeones · parche 26.9")).toBeInTheDocument();
+    expect(screen.getByTestId("tierlist-full-old")).toHaveTextContent("son las de antes");
+  });
+
+  it("names the champions op.gg did not answer for", async () => {
+    vi.mocked(fetchFullTierList).mockResolvedValue({ meta: [], missing: ["Zyra", "Yone"] });
+    await show(mkDb(rank));
+    expect(screen.getByTestId("tierlist-missing")).toHaveTextContent("Zyra, Yone");
+  });
+
+  it("drops the previous rank's lanes as soon as another list arrives", async () => {
+    vi.mocked(fetchFullTierList).mockResolvedValueOnce({ meta: [meta("103", "TOP", "B", 0.51, 0.01, 0.03)], missing: [] });
+    const { rerender } = await show(mkDb(rank));
+    expect(rowOrder()).toContain("Ahri");
+    await act(async () => {
+      rerender(<TierListView db={mkDb({ ...rank, metaFilters: { ...rank.metaFilters, tier: "iron" } })} onClose={() => {}} />);
+    });
+    expect(fetchFullTierList).toHaveBeenLastCalledWith(expect.anything(), "iron");
+    expect(rowOrder()).not.toContain("Ahri");
+  });
+
+  it("does not ask for it when the list is not a live op.gg one", async () => {
+    (await show(mkDb({ metaSourceRequested: "dpm", metaSourceUsed: "static" }))).unmount();
+    await show(mkDb({ metaSourceRequested: "opgg", metaSourceUsed: "opgg", metaSavedAt: 1 }));
+    expect(fetchFullTierList).not.toHaveBeenCalled();
   });
 });

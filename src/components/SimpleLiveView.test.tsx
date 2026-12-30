@@ -18,7 +18,6 @@ vi.mock("../hooks/useLiveGame", () => ({
 }));
 vi.mock("../engine/liveCoachEngine", () => ({ coachLiveGame: vi.fn(() => []) }));
 vi.mock("../engine/inGameAdapter", () => ({ suggestInGameAdaptations: vi.fn(() => []) }));
-vi.mock("../engine/adaptiveBuildEngine", () => ({ suggestBuildAdaptations: vi.fn(() => []) }));
 vi.mock("../services/liveTimers", async (actual) => ({
   ...(await actual<typeof import("../services/liveTimers")>()),
   deriveTimers: vi.fn(() => ({ nextDragonAt: 805, nextBaronAt: 1200 })),
@@ -26,12 +25,6 @@ vi.mock("../services/liveTimers", async (actual) => ({
 vi.mock("../services/overlay", () => ({ setOverlayVisible: vi.fn(async () => {}) }));
 vi.mock("../data/powerSpikes", () => ({ getPowerSpikes: () => null }));
 vi.mock("./LiveGamePanel", () => ({ LiveVoice: () => null }));
-vi.mock("./build/MatchupBuildCard", () => ({
-  MatchupBuildCard: (p: { championDdId: string; knownOpponentKey?: string | null }) => (
-    <div data-testid="matchup-card">{`${p.championDdId}|${p.knownOpponentKey}`}</div>
-  ),
-}));
-vi.mock("./build/icons", () => ({ ItemIcon: ({ id }: { id: number }) => <span>{`item-${id}`}</span> }));
 
 const champ = (key: string, id: string, name = id) => ({ key, id, name, iconUrl: `icon/${id}.png`, tags: [] });
 const db = {
@@ -82,12 +75,24 @@ const snapshot = (gold = 400): LiveGameSnapshot =>
 
 const base = {
   db,
-  buildChampionKey: "64",
-  buildRole: "JUNGLE" as const,
-  enemyKeys: ["238", "121", "350", "222"],
   noLaneMode: false,
   onShowDetails: () => {},
 };
+
+it("spectating: no gold or purchase of mine is made up", () => {
+  live.state = { inGame: true, snapshot: { ...snapshot(), activePlayer: null }, reason: "in-game" };
+  render(<SimpleLiveView {...base} />);
+  expect(screen.getByTestId("simple-live")).toBeInTheDocument();
+  expect(screen.queryByText(/de oro/)).toBeNull();
+});
+
+it("my side is not known: nobody is called a rival, and no lane is mine", () => {
+  live.state = { inGame: true, snapshot: { ...snapshot(), activePlayer: null }, reason: "in-game" };
+  render(<SimpleLiveView {...base} />);
+  expect(screen.queryByText("Zed")).toBeNull();
+  expect(screen.queryByTestId("simple-lanes")).toBeNull();
+  expect(vi.mocked(coachLiveGame).mock.lastCall![0]).toMatchObject({ me: null, laneOpponent: null, myTeam: null });
+});
 
 beforeEach(() => {
   live.state = { inGame: true, snapshot: snapshot(), reason: "in-game" };
@@ -135,32 +140,29 @@ describe("SimpleLiveView", () => {
 
   it("headline is the most urgent coach line in plain words; the next one sits under it", () => {
     vi.mocked(coachLiveGame).mockReturnValue([
-      { key: "recall", severity: "info", textKey: "liveCoach.recall", params: { gold: 1500 } },
+      { key: "lane", severity: "good", textKey: "liveCoach.laneAhead", params: { diff: 30, champ: "Zed" } },
       { key: "obj", severity: "warn", textKey: "liveCoach.objDragon", params: { eta: 45 } },
       { key: "deaths", severity: "critical", textKey: "liveCoach.deathsCritical", params: { k: 0, d: 6, a: 1 } },
     ]);
     render(<SimpleLiveView {...base} />);
     const now = screen.getByRole("region", { name: "Ahora mismo" });
     expect(within(now).getByRole("heading").textContent).toBe(
-      "Estás muriendo demasiado (0/6/1). Ahora lo primero es no morir."
+      "Llevas 0/6/1."
     );
-    expect(within(now).getByText("Dragón en 45 segundos. Empuja tu línea y pon visión en el río.")).toBeInTheDocument();
+    expect(within(now).getByText("Dragón en 45 segundos.")).toBeInTheDocument();
     expect(now.textContent).not.toMatch(/CS|recall|wardea/i);
   });
 
   it("nothing urgent: calm line, the minute in the moment bar and both countdowns", () => {
     render(<SimpleLiveView {...base} />);
     const now = screen.getByRole("region", { name: "Ahora mismo" });
-    expect(within(now).getByText("Todo en orden. Sigue sumando oro y mira el mapa.")).toBeInTheDocument();
+    expect(within(now).getByText("Todo en orden: nada que destacar ahora mismo.")).toBeInTheDocument();
     const objectives = screen.getByRole("region", { name: "Objetivos" });
     expect(within(objectives).getByText("0:45")).toBeInTheDocument();
     expect(within(objectives).getByText("7:20")).toBeInTheDocument();
     const bar = screen.getByTestId("moment-bar");
     expect(within(bar).getByText(/minuto 12:40/)).toBeInTheDocument();
     expect(within(bar).getByText("3 · En partida")).toHaveAttribute("aria-current", "step");
-    // No counter item to buy: a plain line instead of an empty card.
-    const buy = screen.getByRole("region", { name: "Lo siguiente" });
-    expect(within(buy).getByText("Nada especial contra ellos todavía: sigue tu build normal.")).toBeInTheDocument();
   });
 
   it("shows every live objective with its name, soonest first, and names the Elder", () => {
@@ -179,31 +181,24 @@ describe("SimpleLiveView", () => {
     expect(within(objectives).queryByText("Larvas del Vacío")).toBeNull();
   });
 
-  it("buy card: item counters, the plan against the real lane opponent, and the gold line", () => {
+  it("gold card: how much you have, and nothing to buy with it", () => {
     vi.mocked(suggestInGameAdaptations).mockReturnValue([
       { itemId: 3111, itemName: "Botas de mercurio", reason: "Tienen mucho control", priority: "core", key: "mr" },
     ]);
     live.state = { inGame: true, snapshot: snapshot(1250), reason: "in-game" };
     render(<SimpleLiveView {...base} />);
-    const buy = screen.getByRole("region", { name: "Lo siguiente" });
-    expect(within(buy).getByText("Botas de mercurio")).toBeInTheDocument();
-    expect(within(buy).getByText("Tienen mucho control")).toBeInTheDocument();
-    // The full matchup build folds into "more detail".
-    expect(within(buy).queryByTestId("matchup-card")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Build contra tu rival/ }));
-    expect(screen.getByTestId("matchup-card")).toHaveTextContent("LeeSin|121");
-    expect(within(buy).getByText("Tienes 1250 de oro: vuelve a base cuando puedas.")).toBeInTheDocument();
-    expect(within(buy).queryByText(/Nada especial/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Tu oro" }).textContent).toBe("Tu oroTienes 1250 de oro.");
+    expect(screen.queryByRole("button", { name: /Build contra tu rival/ })).toBeNull();
   });
 
-  it("rivals card names who to fear, who to watch and who to attack", () => {
+  it("rivals card says who is ahead, who jungles and who is behind", () => {
     render(<SimpleLiveView {...base} />);
-    const rivals = screen.getByRole("region", { name: "Ojo con" });
-    expect(within(rivals).getByText("Va 6/1. No pelees solo contra él.")).toBeInTheDocument();
-    expect(within(rivals).getByText("Peligro")).toBeInTheDocument();
+    const rivals = screen.getByRole("region", { name: "Rivales que destacan" });
+    expect(within(rivals).getByText("Va 6/1.")).toBeInTheDocument();
+    expect(within(rivals).getByText("Por delante")).toBeInTheDocument();
     expect(within(rivals).getByText("Kha'Zix")).toBeInTheDocument();
-    expect(within(rivals).getByText("Atento")).toBeInTheDocument();
-    expect(within(rivals).getByText("Va 0/5. Buen objetivo para atacar.")).toBeInTheDocument();
+    expect(within(rivals).getByText("Jungla")).toBeInTheDocument();
+    expect(within(rivals).getByText("Va 0/5.")).toBeInTheDocument();
     expect(within(rivals).queryByText("Jinx")).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { getVersion } from "@tauri-apps/api/app";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { check } from "@tauri-apps/plugin-updater";
+import { isForThisApp } from "../services/appUpdater";
 import { X, Download, FileText, Info, MessageSquare, Eye } from "lucide-react";
 import { useToast } from "./ui/ToastContainer";
 import { FeedbackModal } from "./FeedbackModal";
@@ -54,7 +55,7 @@ export function AboutModal({ onClose }: Props) {
     setUpdateStatus(null);
     try {
       const update = await check();
-      if (update) {
+      if (update && isForThisApp(update)) {
         push({
           type: "success",
           title: t("about.newVersion", { version: update.version }),

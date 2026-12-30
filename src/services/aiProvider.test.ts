@@ -108,15 +108,16 @@ describe("callAi — provider dispatch + parsing + error mapping", () => {
     expect((init.headers as Record<string, string>)["x-api-key"]).toBe("k-123");
   });
 
-  it("gemini: puts the key in the query string and extracts candidate text", async () => {
+  it("gemini: sends the key in a header, never in the address, and extracts candidate text", async () => {
     httpFetchMock.mockResolvedValue(
       res(200, { candidates: [{ content: { parts: [{ text: "gemini out" }] } }] })
     );
     const out = await callAi({ ...base, provider: "gemini" });
     expect(out).toBe("gemini out");
-    const [url] = httpFetchMock.mock.calls[0];
+    const [url, init] = httpFetchMock.mock.calls[0];
     expect(url).toContain("generativelanguage.googleapis.com");
-    expect(url).toContain("?key=k-123");
+    expect(url).not.toContain("k-123");
+    expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("k-123");
   });
 
   it("maps 401 to an invalid-key error and 429 to a rate-limit error (groq)", async () => {

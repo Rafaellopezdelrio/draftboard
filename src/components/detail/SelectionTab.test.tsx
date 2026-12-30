@@ -104,17 +104,42 @@ function renderTab(over: Partial<Parameters<typeof SelectionTab>[0]> = {}) {
 }
 
 describe("SelectionTab", () => {
+  it("uses completed actions for locks and bans, including action-only picks", () => {
+    renderTab({ session: {
+      ...session,
+      actions: [[
+        { id: 1, type: "pick", actorCellId: 0, championId: 86, completed: false, isAllyAction: true },
+        { id: 2, type: "pick", actorCellId: 1, championId: 103, completed: true, isAllyAction: true },
+        { id: 3, type: "ban", actorCellId: 5, championId: 238, completed: true, isAllyAction: false },
+        { id: 4, type: "ban", actorCellId: 0, championId: 134, completed: false, isAllyAction: true },
+      ]],
+    } });
+    const [hover, locked, enemy] = screen.getAllByTestId("sel-player");
+    expect(hover).toHaveTextContent("GarenPreselección");
+    expect(locked).toHaveTextContent("AhriConfirmado");
+    expect(within(enemy.closest("section")!).getByAltText("Zed")).toBeVisible();
+    expect(screen.queryByAltText("Syndra")).toBeNull();
+  });
+
+  it("keeps the final roster and bans when there is no action feed", () => {
+    renderTab({ session: { ...session, bans: { myTeamBans: [238, -1], theirTeamBans: [] } } });
+    const [ally, empty] = screen.getAllByTestId("sel-player");
+    expect(ally).toHaveTextContent("GarenConfirmado");
+    expect(empty).not.toHaveTextContent(/Confirmado|Preselección/);
+    expect(within(ally.closest("section")!).getByAltText("Zed")).toBeVisible();
+  });
+
   it("distinguishes season, recent, retained and missing data in both views", () => {
     const partial = { ...scout, myTeam: [{ ...scout.myTeam[0], retained: true }],
       missing: [{ cellId: 1, enemy: false, name: "Bea", pending: true }] };
     const simple = render(<SoloQRoster db={db} scout={partial} />);
-    expect(screen.getByText("SoloQ temporada: 240 p.")).toBeVisible();
-    expect(screen.getByText("SoloQ últimas 12:")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Kaito/ })).toHaveTextContent(/15 \/ 240\s*Temporada/);
+    expect(screen.getByRole("button", { name: /Ana/ })).toHaveTextContent(/9 \/ 12\s*Recientes/);
     expect(screen.getByText("Datos conservados")).toBeVisible();
     expect(screen.getByText("Bea")).toBeVisible();
-    expect(screen.getByText("Consultando SoloQ…")).toBeVisible();
+    expect(screen.getByText("Cargando…")).toBeVisible();
     simple.rerender(<SoloQRoster db={db} scout={{ ...scout, theirTeam: [player(5, "Kaito")] }} />);
-    expect(screen.getByText("Datos de SoloQ no disponibles")).toBeVisible();
+    expect(screen.getByText("Datos no disponibles")).toBeVisible();
     simple.unmount();
     renderTab({ scout: partial });
     expect(screen.getByText("SoloQ temporada: 240 p.")).toBeVisible();

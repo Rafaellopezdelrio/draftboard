@@ -57,7 +57,7 @@ const btn = (name: string | RegExp) => screen.getByRole("button", { name });
 describe("OnboardingView — welcome", () => {
   it("renders the welcome copy with start and skip actions", () => {
     setup();
-    expect(screen.getByRole("heading", { name: "Bienvenido a Draftboard" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Bienvenido a Five Shift" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText("no es baneable")).toBeInTheDocument();
     expect(btn("Empezar — detectar cuenta")).toBeInTheDocument();

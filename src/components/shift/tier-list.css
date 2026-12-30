@@ -1,0 +1,141 @@
+/* Tier List. Everything hangs from .tier-page, so no other screen changes. Tokens come from .shift-ui (prototype.css). */
+.shift-ui.tier-page {
+  --color-good: var(--green);
+  --color-bad: var(--red);
+  --color-accent: var(--cream);
+  --edge: max(var(--pad), calc((100vw - 1650px) / 2));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 var(--edge) 18px;
+  overflow: hidden;
+  background: linear-gradient(#071432aa, #081a3799 175px, transparent 380px),
+    url(./assets/pattern.svg) top center / 100% 560px no-repeat,
+    radial-gradient(ellipse at 68% -18%, #203f89, transparent 50%),
+    linear-gradient(#0d1d43, #091631 27%, #060e20 76%) !important;
+}
+/* Title */
+.tier-page .tier-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding-top: clamp(14px, 2.4vh, 30px) }
+.tier-page .tier-title h2 { font-size: clamp(38px, min(4.35vw, 6.6vh), 76px); letter-spacing: -.02em }
+.tier-page .eyebrow { font-size: max(12px, .8em) }
+.tier-page .tier-title .eyebrow { margin-bottom: 5px }
+.tier-page .tier-search { position: relative; width: clamp(210px, 20vw, 320px) }
+.tier-page .tier-search svg { position: absolute; left: 13px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--dim); pointer-events: none }
+.tier-page .tier-search input { width: 100%; padding-left: 38px }
+/* Fields: search and selects share one look */
+.tier-page :is(.tier-search input, .tier-filters select) {
+  height: 40px; padding-inline: 13px; font-size: 14px; font-weight: 600; color: var(--ice);
+  background: #07132a; border: 1px solid #385181; border-radius: 7px; box-shadow: none; outline: 0; corner-shape: round;
+}
+.tier-page .tier-search input { padding-left: 38px }
+.tier-page .tier-search input::placeholder { color: var(--dim); opacity: 1 }
+.tier-page :is(.tier-search input, .tier-filters select):hover { border-color: #7893de }
+.tier-page :is(input, select, button):focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; box-shadow: none }
+.tier-page .tier-filters select:disabled { opacity: .55 }
+.tier-page .tier-filters option { background: #0c1932; color: var(--ice) }
+/* Roles + source */
+.tier-page .tier-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px }
+.tier-page [role=tablist] { display: inline-flex; gap: 3px; padding: 4px; background: #07132a; border: 1px solid #2b416d; border-radius: 8px }
+.tier-page [role=tab] { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 5px; font-size: 14px; font-weight: 700; color: #b1c2e0; white-space: nowrap; corner-shape: round }
+.tier-page [role=tab] img { width: 17px; height: 17px; opacity: .7 }
+.tier-page [role=tab]:hover { background: #233967; color: #fff }
+.tier-page [role=tab][aria-selected=true] { background: #2b467f; color: var(--cream); box-shadow: inset 0 -2px var(--cream) }
+.tier-page [role=tab][aria-selected=true] img { opacity: 1 }
+.tier-page [role=tab] > span[aria-hidden] { display: none } /* Tabs' violet underline */
+.tier-page .tier-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 9px }
+.tier-page .tier-filters label, .tier-page .tier-busy { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim) }
+.tier-page .tier-reload { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 13px; font-size: 14px; font-weight: 700; color: var(--ice); border: 1px solid #385181; border-radius: 7px; corner-shape: round }
+.tier-page .tier-reload:hover { background: #233967; border-color: #7893de }
+.tier-page .tier-reload svg { width: 16px; height: 16px }
+.tier-page [aria-disabled=true] { opacity: .55; cursor: default }
+.tier-page .tier-note { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 13px; font-weight: 600; color: #ffdc99; background: #101f3e; border: 1px solid #2a4370; border-left: 3px solid #ffdc99; border-radius: 7px }
+.tier-page .tier-note[role=alert] { color: #ffc2ba; border-left-color: var(--red) }
+/* List. It takes the whole width until a champion is selected */
+.tier-page .tier-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: start; gap: 22px }
+.tier-page .tier-body:has(.tier-best) { grid-template-columns: minmax(0, 2.35fr) minmax(290px, 1fr) }
+.tier-page .tier-panel { max-height: 100%; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(125deg, #101f3c, #0b172e); border: 1px solid var(--line); border-radius: 10px }
+.tier-page .tier-scroll { overflow-y: auto; min-height: 0; scrollbar-color: #385181 transparent }
+.tier-page table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px }
+.tier-page thead th { position: sticky; top: 0; z-index: 2; height: 40px; padding: 0 10px; text-align: center; background: #0b1730; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #a9bbdf }
+.tier-page thead button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border-radius: 5px; font: inherit; letter-spacing: inherit; text-transform: inherit }
+.tier-page thead button:hover, .tier-page thead [aria-sort=ascending] button, .tier-page thead [aria-sort=descending] button { color: var(--cream) }
+.tier-page thead svg { width: 13px; height: 13px }
+.tier-page thead [aria-sort=none] svg { opacity: .55 }
+.tier-page :is(th, td):first-child { width: 58px; padding-left: 20px; text-align: left }
+.tier-page :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: left }
+.tier-page tbody td { height: clamp(44px, 4.5vh, 50px); padding: 0 10px; text-align: center; border-bottom: 1px solid #1c2c4c }
+.tier-page tbody tr:last-child td { border-bottom: 0 }
+.tier-page tbody tr.tier-row { cursor: pointer }
+.tier-page tbody tr.tier-row:is(:hover, :focus-within, .on) td { background: #152c53 }
+.tier-page tbody tr.tier-row:is(:hover, :focus-within, .on) td:first-child { box-shadow: inset 3px 0 var(--cream) }
+.tier-page .tier-pos { color: var(--dim); font-size: 13px }
+.tier-page .tier-champ { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.tier-page .tier-champ img { width: 34px; height: 34px; flex-shrink: 0; object-fit: cover; object-position: 50% 12%; border-radius: 7px; box-shadow: 0 0 0 1px #ffffff30 }
+.tier-page .tier-champ button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-weight: 800; color: #fff }
+.tier-page .tier-few { flex-shrink: 0; padding: 2px 8px; font-size: 12px; font-weight: 700; color: #cbd9ff; background: #1a3055; border-radius: 5px }
+.tier-page .tier-role { display: inline-flex; white-space: nowrap; vertical-align: middle; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cream) }
+.tier-page .tier-role img { width: 18px; height: 18px }
+.tier-page .tier-num { font-weight: 600; color: #cfdaf2 }
+.tier-page .tier-wr { font-weight: 800; color: #fff }
+.tier-page .tier-wr.text-good { color: var(--green) }
+.tier-page .tier-wr.text-bad { color: var(--red) }
+/* Tier letters: cream on top, then sky, then cooling down */
+.tier-page [data-tier] { display: inline-grid; vertical-align: middle; place-items: center; min-width: 28px; height: 28px; padding: 0 5px; font: 700 18px/1 var(--block); border: 1px solid; border-radius: 4px }
+.tier-page [data-tier="S+"] { color: #081327; background: var(--cream); border-color: var(--cream) }
+.tier-page [data-tier=S] { color: var(--cream); background: #ffe5bd26; border-color: #cdb793 }
+.tier-page [data-tier=A] { color: #b4c6ff; background: #98afff24; border-color: #6d86d6 }
+.tier-page [data-tier=B] { color: #d3def6; background: #a0b1d11c; border-color: #53688f }
+.tier-page [data-tier=C] { color: #a9badd; background: #0a1730; border-color: #3f5584 }
+.tier-page [data-tier=D] { color: #93a7cf; background: #0a1730; border-color: #2c4369 }
+.tier-page tbody .tier-section td { height: 38px; padding-left: 20px; text-align: left; background: linear-gradient(90deg, #1b3363, #12244a 45%, #0e1c39) }
+.tier-page .tier-section b { font: italic 800 21px/1 var(--block); text-transform: uppercase; color: var(--print) }
+.tier-page .tier-section span { margin-left: 8px; font-size: 13px; font-weight: 600; color: #b3c3e6 }
+.tier-page .tier-foot { display: flex; justify-content: space-between; gap: 16px; padding: 9px 20px; font-size: 13px; color: var(--dim); background: #0b1730; border-top: 1px solid var(--line) }
+.tier-page .tier-empty { padding: 48px 24px; text-align: center }
+.tier-page .tier-empty h2 { margin-bottom: 10px }
+.tier-page .tier-empty .tier-go { width: max-content; margin: 22px auto 0; padding: 0 24px }
+/* Selected champion. TierListView only renders it above 1180px */
+.tier-page .tier-best { max-height: 100%; overflow: hidden; background: linear-gradient(125deg, #101f3c, #0b172e); border: 1px solid var(--line); border-radius: 10px }
+.tier-page .tier-art { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; height: clamp(170px, 30vh, 330px); padding: 20px 22px 12px }
+.tier-page .tier-art img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 14% }
+.tier-page .tier-art::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, #0d1a34, transparent 78%), linear-gradient(70deg, #08132ac9, transparent 70%) }
+.tier-page .tier-art h2 { font-size: clamp(34px, 3vw, 54px); overflow-wrap: anywhere }
+.tier-page .tier-art .eyebrow { color: #ccdbff }
+.tier-page .tier-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; color: var(--ice); background: #07132acc; border: 1px solid #385181; border-radius: 7px; corner-shape: round }
+.tier-page .tier-close:hover { background: #233967 }
+.tier-page .tier-close svg { width: 18px; height: 18px }
+.tier-page .tier-in { display: grid; gap: 16px; padding: 14px 22px 22px }
+.tier-page .tier-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 }
+.tier-page .tier-stats dd { margin: 0; font: 700 clamp(25px, 2.1vw, 36px)/1.15 var(--block); color: var(--ice) }
+.tier-page .tier-stats dd.text-good { color: var(--green) }
+.tier-page .tier-stats dd.text-bad { color: var(--red) }
+.tier-page .tier-stats dt { font-size: 13px; color: var(--dim) }
+.tier-page .tier-stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end }
+.tier-page .tier-go { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 45px; font-size: 15px; font-weight: 800; color: #0a1934; background: var(--cream); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px) }
+.tier-page .tier-go:hover { color: #000; background: #fff2df }
+.tier-page .tier-go:focus-visible { outline-offset: -5px; outline-color: #0a1934 }
+.tier-page .tier-go svg { width: 18px; height: 18px }
+
+/* List and panel side by side in a small window: tighter columns */
+@media (max-width: 1400px) {
+  .tier-page .tier-body:has(.tier-best) { grid-template-columns: minmax(0, 1fr) 290px; gap: 16px }
+  .tier-page .tier-body:has(.tier-best) :is(thead th, tbody td) { padding-inline: 5px }
+  .tier-page .tier-body:has(.tier-best) :is(th, td):first-child { width: 46px; padding-left: 16px }
+  .tier-page .tier-body:has(.tier-best) thead th { letter-spacing: .03em }
+  .tier-page .tier-body:has(.tier-best) thead button { gap: 4px; padding: 0 2px }
+  .tier-page .tier-body:has(.tier-best) .tier-champ { gap: 9px }
+}
+@media (max-width: 1180px) {
+  .tier-page [role=tab] { padding: 0 10px; gap: 6px }
+}
+@media (max-height: 760px) {
+  .shift-ui.tier-page { gap: 9px; padding-bottom: 10px }
+  .tier-page .tier-title { padding-top: 10px }
+  .tier-page .tier-title .eyebrow { margin-bottom: 2px }
+  .tier-page :is(.tier-search input, .tier-filters select, .tier-reload) { height: 36px }
+  .tier-page [role=tab] { height: 28px }
+  .tier-page thead th { height: 34px }
+  .tier-page tbody td { height: 42px }
+  .tier-page tbody .tier-section td { height: 32px }
+  .tier-page .tier-foot { padding-block: 6px }
+}

@@ -10,19 +10,19 @@ describe("TeamStyleCard", () => {
     render(<TeamStyleCard style="poke" suggested="poke" team={[]} />);
     expect(screen.getByText(/Por vuestros campeones os va mejor: Poke y control de zonas/)).toBeInTheDocument();
     expect(screen.getByText(/la app cambia sola/)).toBeInTheDocument();
-    expect(screen.getByText(/^Qué hacer: pegar de lejos/)).toBeInTheDocument();
+    expect(screen.getByText(/^Cómo suele ganar: pegar de lejos/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("no suggestion and no pick yet: says it waits for the first pick", () => {
     render(<TeamStyleCard style={null} suggested={null} team={[]} />);
-    expect(screen.getByText("Cuando elija el primero de tu equipo, os digo a qué vais.")).toBeInTheDocument();
+    expect(screen.getByText("Cuando elija el primero de tu equipo, aquí sale a qué se parece vuestra composición.")).toBeInTheDocument();
   });
 
   it("with picks: what you are going for and what is still missing", () => {
     render(<TeamStyleCard style="engage" suggested="engage" team={[champ("engage")]} compact />);
-    expect(screen.getByText("Vais a: Engage")).toBeInTheDocument();
-    expect(screen.getByTestId("team-style-gap")).toHaveTextContent("Os falta alguien que aguante golpes.");
+    expect(screen.getByText("Vuestra composición apunta a: Engage")).toBeInTheDocument();
+    expect(screen.getByTestId("team-style-gap")).toHaveTextContent("No tenéis alguien que aguante golpes.");
   });
 
   it("the draft went another way: says so", () => {

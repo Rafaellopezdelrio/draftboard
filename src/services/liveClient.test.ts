@@ -38,6 +38,52 @@ const mkPlayer = (over: Partial<LiveGamePlayer>): LiveGamePlayer => ({
   ...over,
 });
 
+describe("fetchLiveGameSnapshot — what the game answers is checked first", () => {
+  const good = () => ({
+    activePlayer: { summonerName: "Rafa", currentGold: 500, level: 3 },
+    allPlayers: [mkPlayer({ summonerName: "Rafa" }), mkPlayer({ summonerName: "Foe", team: "CHAOS" })],
+    events: { Events: [{ EventID: 0, EventName: "GameStart", EventTime: 0 }] },
+    gameData: { gameMode: "CLASSIC", gameTime: 120, mapNumber: 11 },
+  });
+  beforeEach(() => {
+    mockInvoke.mockReset();
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+  });
+
+  it("a whole answer goes through", async () => {
+    mockInvoke.mockResolvedValue(good());
+    const snap = await fetchLiveGameSnapshot();
+    expect(snap?.allPlayers).toHaveLength(2);
+    expect(snap?.activePlayer?.currentGold).toBe(500);
+    expect(snap?.events).toHaveLength(1);
+  });
+
+  it("half an answer counts as none: no player without score or items reaches a screen", async () => {
+    const { scores: _scores, ...noScores } = mkPlayer({});
+    const { items: _items, ...noItems } = mkPlayer({});
+    for (const bad of [
+      {},
+      null,
+      "",
+      { ...good(), allPlayers: undefined },
+      { ...good(), allPlayers: [noScores] },
+      { ...good(), allPlayers: [noItems] },
+      { ...good(), gameData: { gameTime: 120 } },
+      { ...good(), events: { Events: "x" } },
+    ]) {
+      mockInvoke.mockResolvedValue(bad);
+      expect(await fetchLiveGameSnapshot()).toBeNull();
+    }
+  });
+
+  it("watching someone else's game: the match, but no player of mine", async () => {
+    mockInvoke.mockResolvedValue({ ...good(), activePlayer: { error: "Spectator mode doesn't currently support this feature" } });
+    const snap = await fetchLiveGameSnapshot();
+    expect(snap?.allPlayers).toHaveLength(2);
+    expect(snap?.activePlayer).toBeNull();
+  });
+});
+
 describe("findMyPlayer — robust local-player matching across Riot ID shapes", () => {
   it("matches when both sides use plain summonerName", () => {
     const active = { summonerName: "Rafa", currentGold: 0, level: 1 } as LiveGameActivePlayer;
@@ -133,14 +179,11 @@ describe("liveClient.fetchLiveGameSnapshot", () => {
     expect(snap?.gameData.gameTime).toBe(312);
   });
 
-  it("provides sensible defaults when fields are missing", async () => {
-    mockInvoke.mockResolvedValue({}); // empty object — game just starting?
+  it("no event list yet is an empty one", async () => {
+    mockInvoke.mockResolvedValue({ allPlayers: [], gameData: { gameMode: "CLASSIC", gameTime: 1, mapNumber: 11 } });
     const snap = await fetchLiveGameSnapshot();
-    expect(snap).not.toBeNull();
-    expect(snap?.allPlayers).toEqual([]);
     expect(snap?.events).toEqual([]);
     expect(snap?.activePlayer).toBeNull();
-    expect(snap?.gameData.gameMode).toBe("");
   });
 
   it("preserves activePlayer fields verbatim", async () => {

@@ -9,6 +9,7 @@ import type { Role } from "../../types/champion";
 import { fetchOpggBuild, topBuild } from "../../services/opggBuilds";
 import { getItemMeta, loadItemMeta, subscribeToItemMeta } from "../../services/itemMeta";
 import { planFromBuild, planNextPurchase } from "../../engine/buildPath";
+import { useRetryTick } from "../../hooks/useRetryTick";
 
 const ROLES: Role[] = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
@@ -30,6 +31,7 @@ function ItemImg({ patch, id, size = 32, dim = false, ring = false }: {
 export function usePlannedBuild(championDdId: string | null, role: Role | null): number[] | null {
   const [plan, setPlan] = useState<{ key: string; ids: number[] | null } | null>(null);
   const key = championDdId && role ? `${championDdId}:${role}` : null;
+  const again = useRetryTick(plan?.key === key && !plan?.ids ? plan : null, key);
   useEffect(() => {
     if (!key || !championDdId || !role) return;
     let alive = true;
@@ -39,7 +41,7 @@ export function usePlannedBuild(championDdId: string | null, role: Role | null):
     return () => {
       alive = false;
     };
-  }, [key, championDdId, role]);
+  }, [key, championDdId, role, again]);
   return plan?.key === key ? plan.ids : null;
 }
 

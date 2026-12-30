@@ -4,7 +4,7 @@ const selectMock = vi.fn();
 const executeMock = vi.fn();
 const getDbMock = vi.fn();
 let tauri = true;
-const settingsMock = vi.hoisted(() => vi.fn(async () => ({ puuid: "acc-1" }) as unknown));
+const settingsMock = vi.hoisted(() => vi.fn(async () => ({ puuid: "acc-1", region: "euw1" }) as unknown));
 vi.mock("./settingsRepo", () => ({ loadSettings: () => settingsMock() }));
 vi.mock("../db/client", () => ({
   isTauri: () => tauri,
@@ -15,7 +15,8 @@ import {
   aggregateAdviceRows,
   saveDraft,
   updateDraftPick,
-  linkDraftToMatch,
+  setDraftGame,
+  linkDrafts,
   draftAdviceStats,
 } from "./draftsRepo";
 
@@ -80,7 +81,8 @@ describe("drafts persistence (SQLite)", () => {
       })
     ).toBe(0);
     await updateDraftPick(5, "102", [], false);
-    await linkDraftToMatch("EUW1_1", 103, 1000);
+    await setDraftGame(5, 1);
+    await linkDrafts();
     expect(await draftAdviceStats()).toEqual(ZERO);
     expect(getDbMock).not.toHaveBeenCalled();
   });
@@ -100,10 +102,10 @@ describe("drafts persistence (SQLite)", () => {
     expect(id).toBe(31);
     const [sql, params] = executeMock.mock.calls[0];
     expect(sql).toContain("INSERT INTO drafts");
-    expect(sql).toContain("team_mode, team_style, match_id");
-    expect(sql).toContain("$9,NULL)");
+    expect(sql).toContain("team_mode, team_style, account, region, match_id");
+    expect(sql).toContain("$11,NULL)");
     expect(params).toEqual([
-      1_700_000_000_000, "103,64", "157", "238,91,555", "103", "103,4", 1, 1, "engage",
+      1_700_000_000_000, "103,64", "157", "238,91,555", "103", "103,4", 1, 1, "engage", "acc-1", "EUW1",
     ]);
   });
 
@@ -129,20 +131,7 @@ describe("drafts persistence (SQLite)", () => {
       teamStyle: null,
     });
     expect(id).toBe(0);
-    expect(executeMock.mock.calls[0][1]).toEqual([5, "", "", "", null, "", 0, 0, null]);
-  });
-
-  it("linkDraftToMatch targets the newest unlinked draft in a 2h window before match end", async () => {
-    const end = 1_700_000_000_000;
-    await linkDraftToMatch("EUW1_99", 103, end);
-    const [sql, params] = executeMock.mock.calls[0];
-    expect(sql).toContain("WHERE match_id IS NULL");
-    expect(sql).toContain("AND picked_key = $2");
-    // $3 is the upper bound (match end), $4 the lower bound (end - 2h)
-    expect(sql).toContain("ts_ms <= $3 AND ts_ms >= $4");
-    expect(sql).toContain("ORDER BY ts_ms DESC");
-    // championId is matched as a string key; window start is end - 2h
-    expect(params).toEqual(["EUW1_99", "103", end, end - 7_200_000]);
+    expect(executeMock.mock.calls[0][1]).toEqual([5, "", "", "", null, "", 0, 0, null, "acc-1", "EUW1"]);
   });
 
   it("draftAdviceStats counts a pick among the shown three as followed", async () => {
@@ -153,7 +142,7 @@ describe("drafts persistence (SQLite)", () => {
       { picked: "5", suggested: "", win: 0 }, // no advice saved: left out
     ]);
     const s = await draftAdviceStats();
-    expect(selectMock.mock.calls[0][0]).toContain("JOIN matches m ON d.match_id = m.match_id WHERE m.account = $1");
+    expect(selectMock.mock.calls[0][0]).toContain("JOIN matches m ON m.id = d.match_row WHERE m.account = $1");
     expect(selectMock.mock.calls[0][0]).toContain("AND NOT (m.duration_sec > 0 AND m.duration_sec < 300)");
     expect(selectMock.mock.calls[0][1]).toEqual(["acc-1"]); // the current account only
     expect(s).toEqual({ followedGames: 2, followedWins: 2, notFollowedGames: 1, notFollowedWins: 0 });

@@ -8,24 +8,32 @@ const DATAPRIVACY_TITLE_ID = "dataprivacy-view-title";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import {
   backupDatabase,
+  getRecoveryStatus,
   listAutoBackups,
+  recoveryDate,
   restoreFromPath,
   type AutoBackupEntry,
+  type RecoveryStatus,
 } from "../services/dbBackup";
 import { useToast } from "./ui/ToastContainer";
 import { exportPrefsToJson, importPrefs } from "../services/prefsExport";
+import { EgressList } from "./EgressList";
 import { usePrefsStore, type Preferences } from "../state/prefsStore";
 
 interface Props {
   onClose: () => void;
+  /** Open it at the copies, not at the top. */
+  atRecovery?: boolean;
 }
 
-export function DataPrivacyView({ onClose }: Props) {
+export function DataPrivacyView({ onClose, atRecovery = false }: Props) {
   const [matchCount, setMatchCount] = useState(0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmClearPrefs, setConfirmClearPrefs] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null);
   const [autoBackups, setAutoBackups] = useState<AutoBackupEntry[]>([]);
+  const [damaged, setDamaged] = useState<RecoveryStatus["damaged"]>([]);
+  const copiesRef = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
   const { push: toast } = useToast();
   const { t } = useTranslation();
@@ -39,8 +47,19 @@ export function DataPrivacyView({ onClose }: Props) {
   // Load the rolling auto-backup list on mount + after every restore so the
   // user always sees the current state of disk.
   useEffect(() => {
-    listAutoBackups().then(setAutoBackups);
+    void Promise.all([listAutoBackups(), getRecoveryStatus()]).then(([copies, recovery]) => {
+      setAutoBackups(copies);
+      setDamaged(recovery.damaged);
+    });
   }, []);
+
+  // Again once the lists are in: they change what is below it.
+  useEffect(() => {
+    if (atRecovery) copiesRef.current?.scrollIntoView?.({ block: "start" });
+  }, [atRecovery, damaged]);
+
+  const foundSecs = damaged[0]?.foundSecs;
+  const before = autoBackups.filter((b) => foundSecs !== undefined && b.modifiedSecs <= foundSecs);
 
   async function handleBackup() {
     setBusy(true);
@@ -95,7 +114,7 @@ export function DataPrivacyView({ onClose }: Props) {
         detail: t("dataPrivacy.toast.dbRestoredDetail", {
           kb: (bytes / 1024).toFixed(1),
         }),
-        durationMs: 10000,
+        durationMs: 0, // nothing changes until the restart, so the button stays
         action: {
           label: t("dataPrivacy.toast.restartNow"),
           onClick: async () => {
@@ -115,7 +134,7 @@ export function DataPrivacyView({ onClose }: Props) {
       toast({
         type: "error",
         title: t("dataPrivacy.toast.restoreError"),
-        detail: String(e).slice(0, 200),
+        detail: t(`dataPrivacy.restoreRefused.${String(e).replace("db:", "")}`, { defaultValue: String(e).slice(0, 200) }),
       });
     } finally {
       setBusy(false);
@@ -163,7 +182,7 @@ export function DataPrivacyView({ onClose }: Props) {
       const target = await save({
         title: t("dataPrivacy.toast.exportPrefsTitle"),
         defaultPath: defaultName,
-        filters: [{ name: "Draftboard prefs", extensions: ["json"] }],
+        filters: [{ name: "Five Shift prefs", extensions: ["json"] }],
       });
       if (!target) return;
       await writeTextFile(target, json);
@@ -193,7 +212,7 @@ export function DataPrivacyView({ onClose }: Props) {
         title: t("dataPrivacy.toast.importPrefsTitle"),
         multiple: false,
         directory: false,
-        filters: [{ name: "Draftboard prefs", extensions: ["json"] }],
+        filters: [{ name: "Five Shift prefs", extensions: ["json"] }],
       });
       if (!source || Array.isArray(source)) return;
       const text = await readTextFile(source);
@@ -213,14 +232,18 @@ export function DataPrivacyView({ onClose }: Props) {
         type: "success",
         title: t("dataPrivacy.toast.imported", { n: applied.length }),
         detail:
-          result.ignored.length > 0
-            ? t("dataPrivacy.toast.ignored", {
+          [
+            result.protectedKeys.length > 0 && t("dataPrivacy.toast.notImported"),
+            result.ignored.length > 0 &&
+              t("dataPrivacy.toast.ignored", {
                 n: result.ignored.length,
                 list: `${result.ignored.slice(0, 3).join(", ")}${
                   result.ignored.length > 3 ? "…" : ""
                 }`,
-              })
-            : undefined,
+              }),
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined,
         durationMs: 8000,
       });
     } catch (e) {
@@ -280,6 +303,9 @@ export function DataPrivacyView({ onClose }: Props) {
           <Section title={t("dataPrivacy.stored.title")} detail={t("dataPrivacy.stored.detail")}>
             <ul className="list-disc list-inside text-white/70 ml-2 space-y-0.5 text-xs">
               <li><strong>{matchCount}</strong> {t("dataPrivacy.stored.matches")}</li>
+              <li>{t("dataPrivacy.stored.chats")}</li>
+              <li>{t("dataPrivacy.stored.drafts")}</li>
+              <li>{t("dataPrivacy.stored.fullMatches")}</li>
               <li>{t("dataPrivacy.stored.identity")}</li>
               <li>{t("dataPrivacy.stored.prefs")}</li>
               <li>{t("dataPrivacy.stored.aggregations")}</li>
@@ -289,8 +315,7 @@ export function DataPrivacyView({ onClose }: Props) {
 
           <Section title={t("dataPrivacy.notStored.title")} detail="">
             <ul className="list-disc list-inside text-white/70 ml-2 space-y-0.5 text-xs">
-              <li>{t("dataPrivacy.notStored.chatLogs")}</li>
-              <li>{t("dataPrivacy.notStored.otherPlayers")}</li>
+              <li>{t("dataPrivacy.notStored.password")}</li>
             </ul>
           </Section>
 
@@ -298,17 +323,40 @@ export function DataPrivacyView({ onClose }: Props) {
             title={t("dataPrivacy.egress.title")}
             detail={t("dataPrivacy.egress.detail")}
           >
-            <ul className="list-disc list-inside text-white/70 ml-2 space-y-0.5 text-xs">
-              <li>{t("dataPrivacy.egress.crashReports")}</li>
-              <li>{t("dataPrivacy.egress.proxy")}</li>
-              <li>{t("dataPrivacy.egress.aiProviders")}</li>
-            </ul>
+            <div className="text-xs"><EgressList /></div>
           </Section>
 
           <Section
+            innerRef={copiesRef}
             title={t("dataPrivacy.backups.title")}
             detail={t("dataPrivacy.backups.detail")}
           >
+            {foundSecs !== undefined && (
+              <div className="my-2 p-3 rounded border border-meh/50 text-[13px] text-white/80 space-y-2">
+                <p>{t("recovery.whatHappened", { date: recoveryDate(foundSecs) })}</p>
+                <p className="font-semibold text-white">{t("recovery.keptTitle")}</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  {damaged.map((d) => (
+                    <li key={d.path}>
+                      {t(d.sealed ? "recovery.keptFileSealed" : "recovery.keptFile", { date: recoveryDate(d.foundSecs), kb: (d.sizeBytes / 1024).toFixed(1) })}{" "}
+                      <span className="select-text break-all text-white/60">{d.path}</span>
+                    </li>
+                  ))}
+                  <li>
+                    {before.length > 0
+                      ? t("recovery.keptCopies", { count: before.length, date: recoveryDate(before[0].modifiedSecs) })
+                      : t("recovery.keptNone")}
+                  </li>
+                  <li>{t(before.length > 0 ? "recovery.notKept" : "recovery.notKeptAny")}</li>
+                </ul>
+                <p className="font-semibold text-white">{t("recovery.optionsTitle")}</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  {before.length > 0 && <li>{t("recovery.optRestore")}</li>}
+                  <li>{t("recovery.optFile")}</li>
+                  <li>{t(before.some((b) => b.kind === "damage") ? "recovery.optNothing" : "recovery.optNothingNoCopy")}</li>
+                </ul>
+              </div>
+            )}
             {autoBackups.length === 0 ? (
               <p className="text-xs text-white/40 italic mt-1">
                 {t("dataPrivacy.backups.empty")}
@@ -323,8 +371,19 @@ export function DataPrivacyView({ onClose }: Props) {
                     <div className="flex-1 min-w-0">
                       <p className="text-white font-medium tabular-nums">
                         {b.dateLabel}
+                        {b.kind && b.kind !== "auto" && (
+                          <span className="text-white/60 font-normal">
+                            {" "}
+                            {new Date(b.modifiedSecs * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ·{" "}
+                            {t(`dataPrivacy.backups.kind.${b.kind}`)}
+                          </span>
+                        )}
+                        {foundSecs !== undefined && b.modifiedSecs > foundSecs && (
+                          <span className="text-meh font-normal"> · {t("recovery.after")}</span>
+                        )}
                       </p>
-                      <p className="text-white/50 text-[10px]">
+                      <p className="text-white/60 text-[11px]">
+                        {typeof b.matches === "number" && `${t("recovery.matches", { count: b.matches })} · `}
                         {(b.sizeBytes / 1024).toFixed(1)} KB
                       </p>
                     </div>
@@ -437,9 +496,14 @@ export function DataPrivacyView({ onClose }: Props) {
   );
 }
 
-function Section({ title, detail, children }: { title: string; detail: string; children: React.ReactNode }) {
+function Section({ title, detail, children, innerRef }: {
+  title: string;
+  detail: string;
+  children: React.ReactNode;
+  innerRef?: React.Ref<HTMLElement>;
+}) {
   return (
-    <section className="bg-bg-card border border-border-subtle rounded p-3">
+    <section ref={innerRef} className="bg-bg-card border border-border-subtle rounded p-3">
       <p className="font-medium text-white">{title}</p>
       {detail && <p className="text-xs text-white/50 mb-1">{detail}</p>}
       {children}

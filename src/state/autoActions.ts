@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { TERMS_VERSION } from "../config";
+import { termsAccepted } from "../services/termsConsent";
 import { usePrefsStore } from "./prefsStore";
 import { useDraftStore } from "./draftStore";
 import {
@@ -38,7 +38,7 @@ interface Args {
 export function useAutoActions({ db: championDb, inChampSelect = true }: Args) {
   const prefs = usePrefsStore((s) => s.prefs);
   const loaded = usePrefsStore((s) => s.loaded);
-  const db = loaded && prefs.termsAcceptedAt && prefs.termsAcceptedVersion === TERMS_VERSION ? championDb : null;
+  const db = loaded && termsAccepted(prefs) ? championDb : null;
   const myRole = useDraftStore((s) => s.myRole);
   const intent = useDraftStore((s) => s.myChampionIntent);
   const locked = useDraftStore((s) => s.myChampionLocked);
@@ -129,7 +129,7 @@ export function useAutoActions({ db: championDb, inChampSelect = true }: Args) {
 
 /**
  * Build the item-set title that gets pushed to the LCU. Format is
- * intentionally rigid: "Draftboard - {ChampionName}" — the "Draftboard"
+ * intentionally rigid: "Five Shift - {ChampionName}" — the "Five Shift"
  * prefix is how the user identifies OUR set in the in-game shop
  * sidebar vs sets from other tools (Blitz, op.gg desktop, manual
  * uploads). Tests pin this format so a refactor can't silently rename it.
@@ -137,7 +137,7 @@ export function useAutoActions({ db: championDb, inChampSelect = true }: Args) {
  * Exported so the test file can assert on the format directly.
  */
 export function buildItemSetTitle(championName: string): string {
-  return `Draftboard - ${championName}`;
+  return `Five Shift - ${championName}`;
 }
 
 /**

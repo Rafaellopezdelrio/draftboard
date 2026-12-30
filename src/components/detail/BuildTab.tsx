@@ -20,6 +20,7 @@ import { buildMatchupPlan } from "../../engine/matchupPlan";
 import { beatsEnemy } from "../../engine/matchupCounters";
 import { getPowerSpikes, powerSpikeBars } from "../../data/powerSpikes";
 import { usePrefsStore } from "../../state/prefsStore";
+import { useRetryTick } from "../../hooks/useRetryTick";
 import { laneOpponentKey, MIN_MATCHUP_BUILD_GAMES } from "../build/MatchupBuildCard";
 import { ItemIcon, PerkIcon, SpellIcon, summonerSpellName } from "../build/icons";
 import { SkillIcon } from "../build/SkillIcon";
@@ -65,6 +66,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
 
   const want = champ ? `${champ.id}:${role}` : "";
   const [general, setGeneral] = useState<{ key: string; data: OpggBuild | null } | null>(null);
+  const again = useRetryTick(general?.key === want && !general.data ? general : null, want);
   useEffect(() => {
     if (!champ) return;
     let stale = false;
@@ -72,7 +74,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
     return () => {
       stale = true;
     };
-  }, [champ, role, want]);
+  }, [champ, role, want, again]);
   const build = general?.key === want ? general.data : null;
 
   const pairKey = champ && opp ? `${champ.id}:${role}:${opp.id}:${lang}` : "";
@@ -84,7 +86,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
     return () => {
       stale = true;
     };
-  }, [champ, opp, role, lang, pairKey]);
+  }, [champ, opp, role, lang, pairKey, again]);
   const vsBuild = pair?.key === pairKey ? pair.data : null;
 
   // op.gg matchup lists: who beats you, and who beats your opponent.
@@ -97,7 +99,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
     return () => {
       stale = true;
     };
-  }, [champ, role, want]);
+  }, [champ, role, want, again]);
   const oppWant = opp ? `${opp.id}:${role}` : "";
   useEffect(() => {
     if (!opp) return;
@@ -106,7 +108,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
     return () => {
       stale = true;
     };
-  }, [opp, role, oppWant]);
+  }, [opp, role, oppWant, again]);
   const toChamp = (m: OpggMatchup) =>
     m.championId
       ? db.champions[String(m.championId)]
@@ -146,7 +148,7 @@ export function BuildTab({ db, championKey, role, enemyKeys, counters }: Props) 
       .filter((s) => s.source === "team")
       .map((s) => ({ from: plain.steps.find((p) => p.slot === s.slot)?.ids[0] ?? null, to: s.ids[0], reason: s.reason ?? "" }));
     return { steps: plan.steps, changes, situational: plan.situational };
-  }, [laneBuild, build, champ, db, enemyKeys]);
+  }, [laneBuild, build, champ, db, enemyKeys, t]);
 
   const [status, setStatus] = useState("");
   useEffect(() => setStatus(""), [want]);

@@ -1,5 +1,5 @@
 // Diagnostics must not tell a default user that keys are missing: Riot and
-// Groq calls go through the Draftboard worker, which adds the keys
+// Groq calls go through the Five Shift worker, which adds the keys
 // server-side. Reported from the app (three yellow "!" rows for things that
 // were working).
 
@@ -40,8 +40,8 @@ describe("DiagnosticsView key checks", () => {
     vi.mocked(riotApi.getRiotProxyUrl).mockReturnValue("https://proxy.test");
     render(<DiagnosticsView onClose={() => {}} />);
 
-    expect(await statusOf("No hace falta: el servidor de Draftboard la pone por ti")).toBe("✓");
-    expect(await statusOf("No hace falta: Groq gratis a través del servidor de Draftboard")).toBe("✓");
+    expect(await statusOf("No hace falta: el servidor de Five Shift la pone por ti")).toBe("✓");
+    expect(await statusOf("No hace falta: Groq gratis a través del servidor de Five Shift")).toBe("✓");
     // Out of a match the Live Client is just off — not a warning.
     expect(await statusOf("Se activa sola cuando entras en partida")).toBe("✓");
     expect(riotApi.getAccount).not.toHaveBeenCalled();

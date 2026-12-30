@@ -24,12 +24,12 @@ mod overlay;
 mod panic_logger;
 
 use app_control::{
-    center_main_window, consume_reset_marker, emergency_reset, restart_app, set_tray_labels,
+    center_main_window, consume_reset_marker, mark_reset, restart_app, set_tray_labels,
     set_tray_tooltip, TrayMenuItems,
 };
 use db_admin::{
-    consume_db_recovery_marker, db_backup_to, db_list_auto_backups, db_quarantine_corrupt,
-    db_restore_from, preboot_db_integrity_check_and_quarantine, rolling_db_backup,
+    db_backup_to, db_list_auto_backups, db_recovery_dismiss, db_recovery_status, db_restore_from,
+    db_restore_notice_dismiss, prepare_db, show_db_stop,
 };
 use dpapi::{dpapi_protect, dpapi_unprotect};
 use lcu::{
@@ -50,6 +50,39 @@ use tauri::Manager as _;
 /// (version, embedded SQL) of every migration, for the pre-boot repair.
 static MIGRATION_SOURCES: std::sync::OnceLock<Vec<(i64, &'static str)>> =
     std::sync::OnceLock::new();
+
+/// Set once `--reset` is done. "Restart now" starts the app again with the same
+/// arguments and environment, and must not wipe what was just restored.
+const RESET_DONE: &str = "FIVE_SHIFT_RESET_DONE";
+
+/// DB work that must be over before the first window exists. Plugins are set up
+/// before windows; the app's own `setup()` runs once their pages are loading.
+fn db_preflight() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("db-preflight")
+        .setup(|app, _| {
+            // Emergency reset escape hatch. If the user launched with
+            // `--reset` (e.g. `Draftboard.exe --reset` from a CMD prompt
+            // when the app boots into a broken state), wipe prefs and
+            // the SQL DB BEFORE any plugin opens them. This is the last
+            // line of defence for "app crashes on boot because of a
+            // corrupt pref" — without it the user would have to dig
+            // into %APPDATA% manually. No verified copy, no wipe.
+            let reset =
+                std::env::args().any(|a| a == "--reset") && std::env::var_os(RESET_DONE).is_none();
+            let sources = MIGRATION_SOURCES.get().map(Vec::as_slice).unwrap_or(&[]);
+            prepare_db(app, sources, reset).map_err(|e| {
+                log::error!("[db-backup] stopped with the DB as it was: {e}");
+                show_db_stop(&e);
+                e
+            })?;
+            if reset {
+                mark_reset(app);
+                std::env::set_var(RESET_DONE, "1");
+            }
+            Ok(())
+        })
+        .build()
+}
 
 pub fn run() {
     install_panic_logger();
@@ -138,6 +171,24 @@ pub fn run() {
             sql: include_str!("../../src/db/migrations/012_draft_team_mode.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 13,
+            description: "game + account per draft",
+            sql: include_str!("../../src/db/migrations/013_draft_game.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 14,
+            description: "one row per game and account",
+            sql: include_str!("../../src/db/migrations/014_match_per_account.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 15,
+            description: "coach memory, chats and plans per account",
+            sql: include_str!("../../src/db/migrations/015_coach_per_account.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
     // The pre-boot check repairs line-ending-only checksum drift against
     // exactly these embedded sources (see db_admin::repair_migration_line_endings).
@@ -147,10 +198,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
-        // Auto-update: pulls signed manifest from our CF Worker, verifies
-        // signature against the embedded public key, downloads + replaces
-        // the binary. Frontend triggers the check via the updater plugin's
-        // JS API on app startup.
+        // Same channel and key as 0.6.27; tauri.dev.conf.json leaves DEV without a channel.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         // Autostart: registers under HKCU\Software\Microsoft\Windows\
@@ -178,6 +226,9 @@ pub fn run() {
                 ])
                 .build(),
         )
+        .plugin(db_preflight())
+        // Opens and updates the DB here, before any window: see `plugins.sql.
+        // preload` in tauri.conf.json. The page has no permission to open it.
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations("sqlite:lol-draft-advisor.db", migrations)
@@ -185,48 +236,6 @@ pub fn run() {
         )
         .manage(LcuState::default())
         .setup(|app| {
-            // Emergency reset escape hatch. If the user launched with
-            // `--reset` (e.g. `Draftboard.exe --reset` from a CMD prompt
-            // when the app boots into a broken state), wipe prefs and
-            // the SQL DB BEFORE any plugin opens them. This is the last
-            // line of defence for "app crashes on boot because of a
-            // corrupt pref" — without it the user would have to dig
-            // into %APPDATA% manually.
-            //
-            // We still keep the rolling DB backup that ran earlier, so
-            // the user can restore later if they reset by mistake.
-            let args: Vec<String> = std::env::args().collect();
-            if args.iter().any(|a| a == "--reset") {
-                if let Err(e) = emergency_reset(app.handle()) {
-                    eprintln!("[reset] emergency reset failed: {e}");
-                }
-            }
-
-            // Pre-boot SQLite integrity check. tauri-plugin-sql opens the
-            // DB lazily on the first frontend Database.load() call —
-            // we run our own rusqlite open + PRAGMA integrity_check
-            // RIGHT HERE so we can quarantine a corrupt file by rename
-            // (no file-lock conflict with the plugin). Previous
-            // TS-side recovery couldn't rename because the plugin
-            // already held the handle by the time it ran.
-            let sources = MIGRATION_SOURCES.get().map(Vec::as_slice).unwrap_or(&[]);
-            if let Err(e) = preboot_db_integrity_check_and_quarantine(app.handle(), sources) {
-                eprintln!("[db-integrity] pre-boot check error (non-fatal): {e}");
-            }
-
-            // Rolling auto-backup of the SQLite DB on every boot. Runs
-            // BEFORE the first DB connection so the snapshot is always
-            // pre-migration. Keeps the last 5 days of snapshots —
-            // gives users a one-click rollback if a migration corrupts
-            // data or a new build introduces a bad schema change.
-            //
-            // Failures here are silent (logged only) — we never want
-            // backup logic to block app startup. The user can still
-            // boot, see their data, and manually export from Settings.
-            if let Err(e) = rolling_db_backup(app.handle()) {
-                eprintln!("[db-backup] rolling snapshot failed: {e}");
-            }
-
             lcu::spawn_watcher(app.handle().clone());
 
             // System tray with show/hide/quit
@@ -240,6 +249,7 @@ pub fn run() {
                 .ok_or("no default window icon configured")?
                 .clone();
             let _tray = TrayIconBuilder::with_id("main")
+                .tooltip("Five Shift")
                 .icon(default_icon)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
@@ -299,7 +309,7 @@ pub fn run() {
             // to the installed app: say which one this is in the title bar.
             if app.config().identifier.ends_with(".dev") {
                 if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.set_title("Draftboard DEV — LoL Draft Advisor");
+                    let _ = w.set_title("Five Shift DEV");
                 }
             }
 
@@ -333,8 +343,9 @@ pub fn run() {
             db_backup_to,
             db_restore_from,
             db_list_auto_backups,
-            db_quarantine_corrupt,
-            consume_db_recovery_marker,
+            db_recovery_status,
+            db_recovery_dismiss,
+            db_restore_notice_dismiss,
             dpapi_protect,
             dpapi_unprotect,
             restart_app,
@@ -346,6 +357,14 @@ pub fn run() {
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
             log::error!("fatal: tauri runtime exited: {e}");
+            // The DB could not be opened or updated. No window, tray or task
+            // exists yet, and the plugin's connections went with the error:
+            // nothing can write behind the message.
+            if let tauri::Error::PluginInitialization(plugin, detail) = &e {
+                if plugin == "sql" {
+                    show_db_stop(detail);
+                }
+            }
             std::process::exit(1);
         });
 }

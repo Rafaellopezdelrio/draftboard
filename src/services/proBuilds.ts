@@ -8,6 +8,7 @@
 import { getRiotProxyUrl } from "./riotApi";
 import type { Role } from "../types/champion";
 import { fetchProxyJson } from "./proxyFetch";import { emitFetchFailure } from "./fetchNotify";
+import { all, isBool, isNum, isText, listOf, shape } from "./answer";
 
 export interface ProBuildVariant {
   /** "id1-id2" string of the core pair (sorted asc), e.g. "6610-6699". */
@@ -43,6 +44,26 @@ export interface ProBuildsResponse {
   recent: ProMatchRecent[];
 }
 
+const isProBuilds = shape({
+  totalMatches: isNum,
+  variants: listOf(
+    shape({
+      key: isText,
+      ...all(listOf(isNum), "corePair", "representativeBuild"),
+      ...all(isNum, "games", "wins", "winRate"),
+      proNames: listOf(isText),
+    })
+  ),
+  recent: listOf(
+    shape({
+      ...all(isText, "proName", "kda"),
+      win: isBool,
+      ...all(isNum, "opponentChampionId", "timestamp"),
+      ...all(listOf(isNum), "finalBuild", "summonerSpells"),
+    })
+  ),
+});
+
 const cache = new Map<string, { ts: number; data: ProBuildsResponse }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -77,7 +98,7 @@ export async function fetchProBuilds(
   try {
     // Worker → u.gg GraphQL → variant clustering. Flaky on cold start.
     // Retry 3x; 4xx aborts early (bad champ id / role).
-    const data = await fetchProxyJson<ProBuildsResponse>(url);
+    const data = await fetchProxyJson<ProBuildsResponse>(url, isProBuilds);
     cache.set(cacheKey, { ts: Date.now(), data });
     return data;
   } catch (e) {

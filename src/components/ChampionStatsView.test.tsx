@@ -60,6 +60,11 @@ describe("ChampionStatsView", () => {
     expect(within(row).getByText("6.0/min")).toBeInTheDocument(); // 180 CS in 30 min
   });
 
+  it("opening the page puts keyboard focus on its title", async () => {
+    render(<ChampionStatsView db={db} onClose={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Mis campeones" })).toHaveFocus();
+  });
+
   it("queue filter: Clash only", async () => {
     vi.mocked(recentMatches).mockResolvedValue([match(), match({ championId: 254, queueId: 700 })]);
     render(<ChampionStatsView db={db} onClose={() => {}} />);

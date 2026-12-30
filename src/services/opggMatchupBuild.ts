@@ -6,6 +6,8 @@ import { getRiotProxyUrl } from "./riotApi";
 import type { Role } from "../types/champion";
 import type { OpggBuildPath } from "./opggBuilds";
 import { fetchProxyJson } from "./proxyFetch";
+import { isPathList, isSpellList } from "./opggBuilds";
+import { all, isNum, isText, listOf, optional, shape, type Check } from "./answer";
 
 export interface MatchupRunePage {
   primaryStyle: number;
@@ -52,6 +54,16 @@ const ROLE_TO_OPGG: Record<Role, string> = {
   UTILITY: "support",
 };
 
+const isPair = shape({
+  ...all(optional(isNum), "games", "wins"),
+  ...all(optional(isText), "tip", "laneAdvantage", "soloKillAdvantage", "playStyle"),
+  ...all(isPathList, "coreItems", "boots", "starterItems"),
+  runes: listOf(shape({ ...all(isNum, "primaryStyle", "subStyle", "play", "win", "pickRate"), ...all(listOf(isNum), "perks", "shards") })),
+  summonerSpells: isSpellList,
+});
+/** `build` is null when op.gg has no data for the pair; left out, the answer is broken. */
+const isMatchupAnswer: Check = shape({ build: (b) => b === null || isPair(b) });
+
 const cache = new Map<string, { ts: number; data: MatchupBuildResponse }>();
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
@@ -76,7 +88,7 @@ export async function fetchMatchupBuild(
     `${proxyUrl}/opgg/matchup-build?champion=${encodeURIComponent(championDdId.toLowerCase())}` +
     `&role=${ROLE_TO_OPGG[role]}&opponent=${encodeURIComponent(opponentDdId.toLowerCase())}&lang=${lang}`;
   try {
-    const data = await fetchProxyJson<MatchupBuildResponse>(url);
+    const data = await fetchProxyJson<MatchupBuildResponse>(url, isMatchupAnswer);
     cache.set(key, { ts: Date.now(), data });
     return data;
   } catch {

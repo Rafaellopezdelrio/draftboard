@@ -18,6 +18,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.7.0",
+    date: "2026-12-30",
+    highlights: [
+      "Draftboard ahora se llama Five Shift. Es la misma app: conserva tus partidas, tus ajustes y tus permisos.",
+      "Antes de poner al día tus datos, la app guarda una copia de seguridad.",
+      "Si usas varias cuentas, cada una tiene sus propios drafts, chats, planes y Coach.",
+      "Los PL se apuntan por separado en SoloQ y en Flex. Si falta un dato, sale un guion y no una cifra inventada.",
+      "La Tier List dice de qué rangos y regiones son los datos.",
+      "Durante la partida, la app da información y no órdenes, y la IA está apagada.",
+      "Si el servidor o el cliente de LoL fallan, la pantalla avisa y se recupera sola.",
+    ],
+    highlightsEn: [
+      "Draftboard is now called Five Shift. It is the same app: your games, settings and permissions stay.",
+      "Before updating your data, the app saves a backup.",
+      "If you use several accounts, each one has its own drafts, chats, plans and Coach.",
+      "LP is tracked separately for Solo/Duo and Flex. If a value is missing you see a dash, never a made-up number.",
+      "The Tier List says which ranks and regions its data comes from.",
+      "During a game the app gives information, not orders, and the AI is off.",
+      "If the server or the LoL client fails, the screen tells you and recovers on its own.",
+    ],
+  },
+  {
     version: "0.6.27",
     date: "2026-12-17",
     highlights: [

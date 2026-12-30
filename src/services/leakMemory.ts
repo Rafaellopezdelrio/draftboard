@@ -51,13 +51,14 @@ export function buildLeakMemory(
 }
 
 /** Persist the current #1 leak (only when new or changed) and return a progress
- *  note if it shifted since last time. Best-effort — never throws into the UI. */
-export async function recordLeak(report: LeakReport): Promise<string | null> {
+ *  note if it shifted since last time. `account`: whose games the report is
+ *  about. Best-effort — never throws into the UI. */
+export async function recordLeak(report: LeakReport, account: string | null): Promise<string | null> {
   try {
-    const prev = await memoriesByCategory(CATEGORY, 1);
+    const prev = await memoriesByCategory(CATEGORY, 1, account);
     const update = buildLeakMemory(report, prev[0]?.content ?? null);
     if (update.shouldSave) {
-      await saveMemory({ kind: "pattern", category: CATEGORY, content: update.content });
+      await saveMemory({ kind: "pattern", category: CATEGORY, content: update.content, account });
     }
     return update.progress;
   } catch {

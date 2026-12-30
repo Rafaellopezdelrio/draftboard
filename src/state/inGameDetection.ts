@@ -8,6 +8,7 @@ import {
 } from "./gameflowRoster";
 import { refreshEnemyScoutTargets, resetEnemyScoutTargets } from "./enemyScoutTargets";
 import { trackFeature } from "../services/reports";
+import { ACCOUNT_CHANGED_EVENT } from "../services/accountResolve";
 
 export type GamePhase =
   | "None"
@@ -17,6 +18,7 @@ export type GamePhase =
   | "ChampSelect"
   | "GameStart"
   | "InProgress"
+  | "Reconnect"
   | "PreEndOfGame"
   | "EndOfGame"
   | "WaitingForStats";
@@ -31,8 +33,14 @@ interface GameflowSession {
 }
 
 // Local player's identity for gameflow team-side resolution. Fetched lazily
-// once per mount; cleared on unmount so an account switch re-resolves.
+// once per game: another account may play the next one.
 let gfMe: { puuid?: string | null; summonerId?: number | null } | null = null;
+// Counts how often it was forgotten: an answer asked for before that is old.
+let forgotten = 0;
+function forgetMe() {
+  gfMe = null;
+  forgotten++;
+}
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -62,6 +70,7 @@ export function useGamePhase(): { phase: GamePhase | null; gameId?: number } {
     // delays "user just opened LoL" detection by ≤30s — harmless, since
     // reaching an actual game from a cold client takes minutes.
     let consecutiveNulls = 0;
+    window.addEventListener(ACCOUNT_CHANGED_EVENT, forgetMe);
     const tick = async () => {
       // CRITICAL: do NOT pause this on document.hidden. The whole
       // point of gameflow detection is to know when the user goes
@@ -89,6 +98,8 @@ export function useGamePhase(): { phase: GamePhase | null; gameId?: number } {
         return next;
       });
 
+      if (next.phase && !["GameStart", "InProgress", "Reconnect"].includes(next.phase)) forgetMe();
+
       // Loading-screen roster bridge: once the game is starting, the gameflow
       // payload (already in hand — zero extra IPC) carries teamOne/teamTwo.
       // Fill the draft board from it when anonymized champ select left it
@@ -98,9 +109,10 @@ export function useGamePhase(): { phase: GamePhase | null; gameId?: number } {
         session?.gameData
       ) {
         if (!gfMe) {
+          const asked = forgotten;
           const me = await getCurrentSummoner();
           if (cancelled) return;
-          if (me?.puuid) gfMe = { puuid: me.puuid };
+          if (me?.puuid && asked === forgotten) gfMe = { puuid: me.puuid };
         }
         if (gfMe) {
           const wrote = applyGameflowRoster(
@@ -126,8 +138,9 @@ export function useGamePhase(): { phase: GamePhase | null; gameId?: number } {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      // Re-resolve identity on remount (account switch / HMR).
-      gfMe = null;
+      window.removeEventListener(ACCOUNT_CHANGED_EVENT, forgetMe);
+      // Re-resolve identity on remount (HMR).
+      forgetMe();
     };
   }, []);
 

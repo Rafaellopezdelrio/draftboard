@@ -13,6 +13,7 @@
 import { getRiotProxyUrl } from "./riotApi";
 import { fetchProxyJson } from "./proxyFetch";import { emitFetchFailure } from "./fetchNotify";
 import type { Role } from "../types/champion";
+import { all, isNum, isText, listOf, optional, shape } from "./answer";
 
 export interface OpggBuildPath {
   ids: number[];
@@ -111,6 +112,27 @@ export function onlyRealItems(build: OpggBuild): OpggBuild {
   return out;
 }
 
+const PLAYED = all(isNum, "play", "win", "pickRate");
+export const isPathList = listOf(shape({ ids: listOf(isNum), names: listOf(isText), ...PLAYED }));
+/** A pair of summoner spells with its record. */
+export const isSpellList = listOf(shape({ ids: listOf(isNum, 2), ...PLAYED }));
+const isCounterList = listOf(shape({ name: isText, ...all(isNum, "championId", "play", "win", "winRate") }));
+const isBuild = shape({
+  // Older servers leave some item lists out (onlyRealItems fills them in).
+  ...all(optional(isPathList), ...ITEM_LISTS),
+  runes: listOf(
+    shape({
+      ...all(isText, "primaryPage", "secondaryPage"),
+      ...all(listOf(isText), "primaryRunes", "secondaryRunes", "statMods"),
+      ...all(isNum, "play", "pickRate"),
+    })
+  ),
+  skills: listOf(shape({ order: isText, ...PLAYED })),
+  strongCounters: isCounterList,
+  weakCounters: isCounterList,
+  summonerSpells: isSpellList,
+});
+
 const cache = new Map<string, { ts: number; data: OpggBuild }>();
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30min in-memory dedupe
 
@@ -149,7 +171,7 @@ export async function fetchOpggBuild(
   try {
     // Cold start + dual-request (default + spells) on worker can flake.
     // 4xx aborts retry (bad champion name / role).
-    const data = onlyRealItems(await fetchProxyJson<OpggBuild>(url));
+    const data = onlyRealItems(await fetchProxyJson<OpggBuild>(url, isBuild));
     cache.set(cacheKey, { ts: Date.now(), data });
     return data;
   } catch (e) {

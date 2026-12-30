@@ -4,6 +4,7 @@ import type { ChampionDb } from "../../types/champion";
 import type { LiveGamePlayer, LiveGameSnapshot } from "../../services/liveClient";
 import type { LiveGameState } from "../../hooks/useLiveGame";
 import { coachLiveGame } from "../../engine/liveCoachEngine";
+import { suggestInGameAdaptations } from "../../engine/inGameAdapter";
 
 const live = vi.hoisted(() => ({ state: { inGame: false, snapshot: null, reason: "loading" } as unknown }));
 vi.mock("../../hooks/useLiveGame", () => ({
@@ -25,13 +26,7 @@ vi.mock("../MatchupTipsPanel", () => ({
     <span data-testid="ai-row">{`${p.myChampionKey}>${p.enemyKey}@${p.role}${p.auto ? " auto" : ""}`}</span>
   ),
 }));
-const planned = vi.hoisted(() => ({ roles: [] as unknown[] }));
-vi.mock("../overlay/BuildPathCard", () => ({
-  usePlannedBuild: (_id: unknown, role: unknown) => {
-    planned.roles.push(role);
-    return [3071];
-  },
-}));
+vi.mock("../overlay/BuildPathCard", () => ({ usePlannedBuild: () => [3071] }));
 const ITEMS: Record<number, { name: string; goldTotal: number; from: number[] }> = {
   3071: { name: "Cortacielos", goldTotal: 3000, from: [3044, 3133] },
   3044: { name: "Fobia", goldTotal: 1100, from: [] },
@@ -86,6 +81,22 @@ const snapshot = (): LiveGameSnapshot =>
     gameData: { gameMode: "CLASSIC", gameTime: 760, mapNumber: 11 },
   }) as unknown as LiveGameSnapshot;
 
+it("spectating: no gold or purchase of mine is made up", () => {
+  live.state = { inGame: true, snapshot: { ...snapshot(), activePlayer: null }, reason: "in-game" };
+  render(<LiveTab db={db} noLaneMode={false} />);
+  expect(screen.getByTestId("live-tab")).toBeInTheDocument();
+  expect(screen.queryByTestId("live-gold")).toBeNull();
+});
+
+it("my side is not known: nobody is called a rival, and no lane is mine", () => {
+  live.state = { inGame: true, snapshot: { ...snapshot(), activePlayer: null }, reason: "in-game" };
+  render(<LiveTab db={db} noLaneMode={false} />);
+  expect(screen.queryByTestId("live-rival")).toBeNull();
+  expect(screen.queryByTestId("live-lanes")).toBeNull();
+  expect(screen.queryByTestId("live-tips")).toBeNull();
+  expect(vi.mocked(coachLiveGame).mock.lastCall![0]).toMatchObject({ me: null, laneOpponent: null, myTeam: null });
+});
+
 beforeEach(() => {
   live.state = { inGame: true, snapshot: snapshot(), reason: "in-game" };
   vi.mocked(coachLiveGame).mockReset().mockReturnValue([
@@ -105,20 +116,15 @@ describe("LiveTab", () => {
     expect(screen.getByTestId("live-objectives")).toHaveTextContent("Barón 7:20");
   });
 
-  it("turns your gold into the next part of the build", () => {
-    render(<LiveTab db={db} noLaneMode={false} />);
-    const gold = screen.getByTestId("live-gold");
-    expect(gold).toHaveTextContent("Tu oro: 1.350");
-    expect(gold).toHaveTextContent("Compra[3044]Fobia(1.100)");
-    expect(gold).toHaveTextContent("para Cortacielos");
-  });
-
-  it("buys the whole item when the gold is enough", () => {
+  it("shows your gold and nothing to buy with it", () => {
+    vi.mocked(suggestInGameAdaptations).mockReturnValue([
+      { itemId: 3111, itemName: "Botas de mercurio", reason: "Tienen mucho control", priority: "core", key: "mr" },
+    ]);
     const s = snapshot();
     (s.activePlayer as { currentGold: number }).currentGold = 3100;
     live.state = { inGame: true, snapshot: s, reason: "in-game" };
     render(<LiveTab db={db} noLaneMode={false} />);
-    expect(screen.getByTestId("live-gold")).toHaveTextContent("Compra[3071]Cortacielos(te llega)");
+    expect(screen.getByTestId("live-gold").textContent).toBe("Tu oro: 3.100");
   });
 
   it("scores each lane and names who is ahead", () => {
@@ -153,8 +159,8 @@ describe("LiveTab", () => {
   });
 });
 
-// Sion jungle 12/12: with no position from the game, the build fell to
-// nothing; the champ select role fills in.
+// Sion jungle 12/12: with no position from the game, the champ select role
+// fills in.
 describe("LiveTab role", () => {
   it("uses the game's position, else the champ select role", async () => {
     const { useDraftStore } = await import("../../state/draftStore");
@@ -162,13 +168,13 @@ describe("LiveTab role", () => {
     const s = snapshot();
     (s.allPlayers[0] as { position: string }).position = "";
     live.state = { inGame: true, snapshot: s, reason: "in-game" };
-    planned.roles.length = 0;
-    render(<LiveTab db={db} noLaneMode={false} />);
-    expect(planned.roles[planned.roles.length - 1]).toBe("JUNGLE");
+    const { unmount } = render(<LiveTab db={db} noLaneMode={false} />);
+    expect(screen.getByTestId("ai-row")).toHaveTextContent("@JUNGLE");
+    unmount();
 
     useDraftStore.getState().setMyRole("TOP");
     live.state = { inGame: true, snapshot: snapshot(), reason: "in-game" };
     render(<LiveTab db={db} noLaneMode={false} />);
-    expect(planned.roles[planned.roles.length - 1]).toBe("JUNGLE");
+    expect(screen.getByTestId("ai-row")).toHaveTextContent("@JUNGLE");
   });
 });

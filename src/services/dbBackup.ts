@@ -30,6 +30,11 @@ export interface AutoBackupEntry {
   path: string;
   /** YYYY-MM-DD encoded in the filename. UI label. */
   dateLabel: string;
+  /** Daily copy, a verified one taken before an update / a restore / a `--reset`,
+   * or the last daily copy from before the data got damaged. */
+  kind?: "auto" | "update" | "restore" | "reset" | "damage";
+  /** Matches stored in it. Null when it can't be read. */
+  matches?: number | null;
   /** File size on disk. */
   sizeBytes: number;
   /** UNIX epoch seconds. Used for "X days ago" relative labels. */
@@ -47,6 +52,51 @@ export async function listAutoBackups(): Promise<AutoBackupEntry[]> {
   } catch {
     return [];
   }
+}
+
+export interface RecoveryStatus {
+  /** The player hasn't closed the notice about damaged data yet. */
+  pending: boolean;
+  /** Damaged files the app set aside, newest first. They are never deleted. */
+  damaged: { path: string; foundSecs: number; sizeBytes: number; /** Whole but encrypted: it had a key in sight. */ sealed?: boolean }[];
+  /** A key of an older version is still not encrypted: Windows couldn't. */
+  bareKeys?: boolean;
+  /** Why the chosen copy was not restored at start, until the player closes it. */
+  restoreCancelled?: string | null;
+}
+
+/** Only looks: asking doesn't use the notice up. */
+export async function getRecoveryStatus(): Promise<RecoveryStatus> {
+  const none: RecoveryStatus = { pending: false, damaged: [] };
+  if (!isTauri()) return none;
+  try {
+    return (await invoke<RecoveryStatus | undefined>("db_recovery_status")) ?? none;
+  } catch (e) {
+    console.warn("[db] recovery status:", e);
+    return none;
+  }
+}
+
+/** The player closed the notice. If it can't be saved, it shows again next time. */
+export async function dismissRecoveryNotice(): Promise<void> {
+  try {
+    await invoke("db_recovery_dismiss");
+  } catch (e) {
+    console.warn("[db] recovery notice:", e);
+  }
+}
+
+/** The same for the notice about a restore that was not applied. */
+export async function dismissRestoreNotice(): Promise<void> {
+  try {
+    await invoke("db_restore_notice_dismiss");
+  } catch (e) {
+    console.warn("[db] restore notice:", e);
+  }
+}
+
+export function recoveryDate(secs: number): string {
+  return new Date(secs * 1000).toLocaleString(i18n.language, { dateStyle: "long", timeStyle: "short" });
 }
 
 /** Restore from a specific filesystem path (used by the auto-backup list).

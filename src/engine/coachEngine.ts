@@ -223,9 +223,6 @@ function checkVision(me: MatchParticipant, role: string, minutes: number): Insig
 
 export const ORACLE_LENS = 3364;
 export const FARSIGHT_ALTERATION = 3363;
-/** The live coach reminds a jungler from this minute: most junglers are on
- * their first or second trip to base by then. Shared with liveCoachEngine. */
-export const JUNGLE_TRINKET_LIVE_MIN = 8;
 /** Farsight Alteration (the ADC swap) can only be bought from level 9. */
 export const FARSIGHT_MIN_LEVEL = 9;
 /** World Atlas (3865) turns into Runic Compass, which already places wards;

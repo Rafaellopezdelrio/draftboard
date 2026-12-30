@@ -3,6 +3,7 @@
 // work anyway by reading the account from the LoL client and asking Riot
 // (through Draftboard's server) for the matching puuid.
 
+import { sameText } from "./clientAccount";
 import { getCurrentSummoner } from "./lcuService";
 import { getAccount, getRiotProxyUrl, type Region } from "./riotApi";
 import { loadSettings, saveSettings, type StoredSettings } from "./settingsRepo";
@@ -43,9 +44,6 @@ export async function settingsOrDefault(): Promise<StoredSettings> {
  * a smurf): screens showing personal data read it again. */
 export const ACCOUNT_CHANGED_EVENT = "draftboard:account-changed";
 
-const sameText = (a: string | undefined, b: string | undefined) =>
-  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /**
  * The account logged into the LoL client is the app's account: log into a
  * smurf and the app switches to it (its games are stored apart, see
@@ -69,14 +67,23 @@ export async function followClientAccount(): Promise<StoredSettings | null> {
   const next = { apiKey: saved?.apiKey ?? "", region, riotIdName: me.gameName, riotIdTag: me.tagLine };
   try {
     const account = await getAccount(next);
+    // Riot can take its time: an answer about someone no longer logged in would
+    // undo the switch to whoever is there now.
+    if (!(await stillLoggedIn(me))) return await loadSettings();
     const full = { ...next, puuid: account.puuid };
-    await saveSettings(full);
+    await saveSettings(full, saved);
     if (full.puuid !== saved?.puuid && typeof window !== "undefined")
       window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT));
     return full;
   } catch {
-    return saved;
+    // Not `saved`: others may have been saved meanwhile.
+    return loadSettings();
   }
+}
+
+async function stillLoggedIn(me: { gameName?: string; tagLine?: string; region?: string }): Promise<boolean> {
+  const now = await getCurrentSummoner().catch(() => null);
+  return sameText(now?.gameName, me.gameName) && sameText(now?.tagLine, me.tagLine) && now?.region === me.region;
 }
 
 let inFlight: Promise<StoredSettings | null> | null = null;
@@ -101,8 +108,12 @@ export function resolveAccount(): Promise<StoredSettings | null> {
     const next = { apiKey: cfg?.apiKey ?? "", region, riotIdName: name, riotIdTag: tag };
     try {
       const account = await getAccount(next);
+      // Meanwhile an account may have been saved, or another player logged in.
+      const now = await loadSettings();
+      if (now?.puuid) return now;
+      if (!cfg?.riotIdName && !(await stillLoggedIn(me!))) return null;
       const full = { ...next, puuid: account.puuid };
-      await saveSettings(full);
+      await saveSettings(full, cfg);
       return full;
     } catch {
       return null;

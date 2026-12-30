@@ -82,7 +82,7 @@ describe("MatchupBuildCard", () => {
     expect(await screen.findByText("Contra Zed")).toBeInTheDocument();
     expect(fetchMatchupBuild).toHaveBeenCalledWith("Ahri", "MIDDLE", "Zed", "es");
     expect(screen.getByText("ganas el 49%")).toBeInTheDocument();
-    expect(screen.getByText("Zed tiene ventaja en línea: juega seguro")).toBeInTheDocument();
+    expect(screen.getByText("Zed tiene ventaja en línea")).toBeInTheDocument();
     // op.gg writes the tip in English only: hidden when the app is in Spanish.
     expect(screen.queryByText("Guarda el Encanto hasta que Zed use la W.")).toBeNull();
     const icons = screen.getByTestId("matchup-build").querySelectorAll("img");

@@ -97,6 +97,7 @@ const baseCfg: RiotConfig = {
   riotIdTag: "KR1",
 };
 const ACCOUNT = { puuid: "PUUID-1", gameName: "Faker", tagLine: "KR1" };
+const SUMMONER = { puuid: "PUUID-1", profileIconId: 1, summonerLevel: 30 };
 
 /** URL of the n-th (0-based) request the client made. */
 const urlOf = (n = 0) => httpFetchMock.mock.calls[n][0] as string;
@@ -151,6 +152,17 @@ describe("riotApi — client", () => {
       );
     });
 
+    it.each([null, "https://proxy.test"])("a doctored region never turns into another address (server: %s)", async (proxy) => {
+      setRiotProxyUrl(proxy);
+      httpFetchMock.mockResolvedValue(res(200, []));
+      for (const region of ["theirs.workers.dev/", "theirs.workers.dev/x?", "theirs.workers.dev#", "a@theirs.workers.dev/", "", "a.b"]) {
+        const doctored = { ...baseCfg, region: region as Region };
+        await expect(getLeagueEntriesByPuuid(doctored, "P1")).rejects.toThrow(/region/);
+        await expect(getRecentMatchIds(doctored, "P1")).rejects.toThrow(/region/);
+      }
+      expect(httpFetchMock).not.toHaveBeenCalled();
+    });
+
     it.each<[string, () => Promise<unknown>, string]>([
       [
         "getAccountByRiotId",
@@ -188,7 +200,8 @@ describe("riotApi — client", () => {
         "https://euw1.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/P1/top?count=3",
       ],
     ])("%s hits the right endpoint", async (_name, call, url) => {
-      httpFetchMock.mockResolvedValue(res(200, []));
+      const body = /by-riot-id/.test(url) ? ACCOUNT : /summoners/.test(url) ? SUMMONER : /masterleagues/.test(url) ? { entries: [] } : [];
+      httpFetchMock.mockResolvedValue(res(200, body));
       await call();
       expect(urlOf()).toBe(url);
     });
@@ -213,7 +226,7 @@ describe("riotApi — client", () => {
 
     it("rewrites regional and platform hosts to <proxy>/api/<host>/... and sends no key", async () => {
       setRiotProxyUrl("https://proxy.test/");
-      httpFetchMock.mockResolvedValue(res(200, ACCOUNT));
+      httpFetchMock.mockResolvedValueOnce(res(200, ACCOUNT)).mockResolvedValueOnce(res(200, SUMMONER));
       await getAccount({ ...baseCfg, apiKey: "" });
       await getSummonerByPuuid(baseCfg, "P1");
       expect(httpFetchMock.mock.calls[0]).toEqual([
@@ -242,11 +255,9 @@ describe("riotApi — client", () => {
       expect(httpFetchMock).toHaveBeenCalledOnce();
     });
 
-    it("other 4xx fail fast with status + original Riot URL", async () => {
+    it("other 4xx fail fast with the status and no address (it can carry a player's name)", async () => {
       httpFetchMock.mockResolvedValue(res(400));
-      await expect(getMasterLeague(baseCfg)).rejects.toThrow(
-        "Riot API 400: https://euw1.api.riotgames.com/lol/league/v4/masterleagues/by-queue/RANKED_SOLO_5x5"
-      );
+      await expect(getMasterLeague(baseCfg)).rejects.toThrow(new Error("Riot API 400"));
       expect(httpFetchMock).toHaveBeenCalledOnce();
     });
 
@@ -268,7 +279,7 @@ describe("riotApi — client", () => {
         return res(502);
       });
       const p = getAccount(baseCfg);
-      const assertion = expect(p).rejects.toThrow(/^Riot API 502: https:\/\/europe\.api/);
+      const assertion = expect(p).rejects.toThrow(/^Riot API 502$/);
       await vi.runAllTimersAsync();
       await assertion;
       expect(at).toEqual([0, 1_000, 3_000, 7_000]);
@@ -304,7 +315,7 @@ describe("riotApi — client", () => {
       const p = getAccount(baseCfg);
       // An Error argument makes toThrow compare the whole message.
       const assertion = expect(p).rejects.toThrow(
-        new Error("No hay conexión con el servidor de Draftboard. Revisa tu internet y prueba otra vez.")
+        new Error("No hay conexión con el servidor de Five Shift. Revisa tu internet y prueba otra vez.")
       );
       await vi.runAllTimersAsync();
       await assertion;
@@ -417,7 +428,7 @@ describe("riotApi — client", () => {
     it("rethrows a persistent 5xx even when the puuid contains '404'", async () => {
       httpFetchMock.mockResolvedValue(res(503));
       const p = getCurrentGameByPuuid(baseCfg, "abc404def");
-      const assertion = expect(p).rejects.toThrow(/^Riot API 503: /);
+      const assertion = expect(p).rejects.toThrow(/^Riot API 503$/);
       await vi.runAllTimersAsync();
       await assertion;
     });

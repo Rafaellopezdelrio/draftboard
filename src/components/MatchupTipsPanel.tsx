@@ -8,6 +8,8 @@ import { Panel } from "./ui/Panel";
 import { Lightbulb, Bot, Sparkles } from "lucide-react";
 import { generateMatchupTips, getCachedMatchupTips } from "../services/aiMatchupTips";
 import { aiReady } from "../services/aiProvider";
+import { useAiGate } from "../services/aiGate";
+import { AiOffNotice } from "./ui/AiOffNotice";
 import { beatsEnemy, pairWinRate } from "../engine/matchupCounters";
 
 interface Props {
@@ -144,9 +146,12 @@ export function AiMatchupRow({
         : s.prefs.anthropicApiKey
   );
   const lang = usePrefsStore((s) => s.prefs.aiCoachLanguage);
+  // AI turned off: nothing is asked on its own, only with the button.
+  const aiEnabled = usePrefsStore((s) => s.prefs.aiCoachEnabled);
   // Groq works without a personal key through Draftboard's server.
   const ready = aiReady(provider, apiKey, usePrefsStore((s) => s.prefs.riotProxyUrl));
 
+  const gate = useAiGate();
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -186,19 +191,22 @@ export function AiMatchupRow({
     let stale = false;
     setText("");
     setErr(null);
-    getCachedMatchupTips(Number(me.key), Number(en.key), role, db.patch, enemyRole).then((c) => {
+    if (gate !== "open") return;
+    getCachedMatchupTips(Number(me.key), Number(en.key), role, db.patch, enemyRole, lang).then((c) => {
       if (stale) return;
       if (c) setText(c.tipsText);
-      else if (auto && ready) void generate();
+      else if (auto && ready && aiEnabled) void generate();
     });
     return () => {
       stale = true;
     };
     // generate() reads the same inputs listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myChampionKey, enemyKey, role, enemyRole, db.patch, auto]);
+  }, [myChampionKey, enemyKey, role, enemyRole, db.patch, auto, lang, gate]);
 
   if (!me || !en) return null;
+  // Saved tips are advice for this game too. Said once, on the lane opponent.
+  if (gate !== "open") return auto ? <AiOffNotice /> : null;
 
   return (
     <div className="rounded bg-purple-400/5 ring-1 ring-purple-400/20 px-2 py-1.5">

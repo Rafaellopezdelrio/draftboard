@@ -38,14 +38,14 @@ describe("buildDraftCoachPrompts", () => {
     expect(user).not.toMatch(/mi WR/);
   });
 
-  it("injects scouted enemy mains when present", () => {
+  it("injects scouted enemy mains when present, without the player's name", () => {
     const { user } = buildDraftCoachPrompts({
       ...base,
       enemyMains: [{ championName: "Yasuo", summonerName: "Faker" }],
     });
     expect(user).toMatch(/Mains enemigos/);
     expect(user).toContain("Yasuo");
-    expect(user).toContain("Faker");
+    expect(user).not.toContain("Faker");
   });
 
   it("omits the enemy-mains line when none provided", () => {

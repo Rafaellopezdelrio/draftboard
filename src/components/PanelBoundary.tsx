@@ -72,10 +72,10 @@ function InlineFallback({
       <div className="flex items-center gap-1.5">
         <AlertTriangle className="w-3.5 h-3.5 text-bad shrink-0" />
         <span className="text-bad font-semibold uppercase tracking-wider text-[10px]">
-          {name} crash
+          {t("viewBoundary.title")}
         </span>
       </div>
-      <p className="text-white/60 break-words leading-tight">{message}</p>
+      <p className="text-white/60 break-words leading-tight" title={`${name}: ${message}`}>{t("savedData.panelHint")}</p>
       <button
         type="button"
         onClick={onRetry}

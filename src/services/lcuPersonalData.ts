@@ -61,13 +61,17 @@ interface LcuMatchHistoryResponse {
   };
 }
 
+/** `owner`: the client's own puuid of the player these games must be of. The
+ * client answers for whoever is logged in at that moment: if it is someone else
+ * by now, there are none. */
 export async function lcuRecentMatches(
-  count = 50
+  count = 50,
+  owner?: string
 ): Promise<MatchSummary[]> {
   const meRes = await lcuGet<{ puuid: string }>(
     "/lol-summoner/v1/current-summoner"
   );
-  if (!meRes?.puuid) return [];
+  if (!meRes?.puuid || (owner !== undefined && meRes.puuid !== owner)) return [];
 
   // Try BOTH endpoints and merge — sometimes one returns more than the other.
   const [a, b] = await Promise.all([
@@ -234,6 +238,7 @@ export async function lcuMasteries(): Promise<ChampionMasteryDto[]> {
 }
 
 export interface LcuRankInfo {
+  seasonId?: number;
   tier: string;
   division: string;
   leaguePoints: number;
@@ -266,8 +271,11 @@ interface LcuQueueStats {
   previousSeasonHighestDivision?: string;
 }
 
-const rankedQueues = () =>
-  lcuGet<{ queues: LcuQueueStats[] }>("/lol-ranked/v1/current-ranked-stats").then((d) => d?.queues ?? []);
+const rankedStats = () =>
+  lcuGet<{
+    queues: LcuQueueStats[];
+    seasons?: Record<string, { currentSeasonId?: number }>;
+  }>("/lol-ranked/v1/current-ranked-stats");
 
 export interface LcuSeasonEnd {
   tier: string;
@@ -279,7 +287,7 @@ export interface LcuSeasonEnd {
 
 /** Where the player ended last season in each queue; null where unranked then. */
 export async function lcuPreviousSeason(): Promise<{ solo: LcuSeasonEnd | null; flex: LcuSeasonEnd | null }> {
-  const queues = await rankedQueues();
+  const queues = (await rankedStats())?.queues ?? [];
   const of = (type: string): LcuSeasonEnd | null => {
     const q = queues.find((x) => x.queueType === type);
     const tier = q?.previousSeasonEndTier ?? "";
@@ -296,9 +304,12 @@ export async function lcuPreviousSeason(): Promise<{ solo: LcuSeasonEnd | null; 
 }
 
 async function lcuQueueRank(queueType: string): Promise<LcuRankInfo | null> {
-  const soloq = (await rankedQueues()).find((q) => q.queueType === queueType);
+  const stats = await rankedStats();
+  const soloq = stats?.queues?.find((q) => q.queueType === queueType);
   if (!soloq) return null;
+  const seasonId = stats?.seasons?.[queueType]?.currentSeasonId;
   return {
+    ...(seasonId && Number.isSafeInteger(seasonId) && seasonId > 0 ? { seasonId } : {}),
     tier: soloq.tier,
     division: soloq.division,
     leaguePoints: soloq.leaguePoints,

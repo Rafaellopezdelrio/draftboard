@@ -13,6 +13,7 @@ import { bracketForTier } from "../../engine/rankBenchmarks";
 import { perfTargets } from "../../engine/perfScore";
 import { queueName } from "../ui/queueName";
 import { ItemSlots, RuneImgs, SpellImg } from "../coach/PostGameParts";
+import { LpChange } from "../ui/LpChange";
 import { ScoreRing } from "../ui/ScoreRing";
 
 interface Props {
@@ -23,7 +24,8 @@ interface Props {
   /** Solo/Duo tier, for the score and the rank averages. */
   tier: string | null;
   patch: string;
-  lpChange: number | null;
+  /** null = ranked without a reliable figure; undefined = not ranked. */
+  lpChange?: number | null;
   ago: (ms: number) => string;
 }
 
@@ -75,7 +77,7 @@ export function LastGameCard({ game, champ, opponent, account, tier, patch, lpCh
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="home-last-game">
+    <div className="pool-result" data-testid="home-last-game">
       <div className="flex items-center gap-4">
         <span className="relative shrink-0">
           {champ && <img src={champ.iconUrl} alt="" className="w-20 h-20 rounded-lg" />}
@@ -89,11 +91,7 @@ export function LastGameCard({ game, champ, opponent, account, tier, patch, lpCh
           </h2>
           <p className="text-[13px] text-white/55">
             {queueName(t, game.queueId)} · {t("simpleHome.minutes", { n: Math.round(min) })} · {ago(game.gameEndTimestampMs)}
-            {lpChange != null && (
-              <span className={`ml-2 iv-fig rounded-[3px] px-1.5 ${lpChange >= 0 ? "bg-good/15 text-good" : "bg-bad/15 text-bad"}`}>
-                {t("simpleHome.lp", { lp: `${lpChange >= 0 ? "+" : "−"}${Math.abs(lpChange)}` })}
-              </span>
-            )}
+            {lpChange !== undefined && <LpChange value={lpChange} chip className="ml-2 px-1.5" />}
           </p>
           {me && (
             <div className="flex items-center gap-2 mt-2 flex-wrap">
@@ -127,13 +125,16 @@ export function LastGameCard({ game, champ, opponent, account, tier, patch, lpCh
         </div>
       )}
 
+      <p className="pool-kda">{stats[0].value}</p>
+      <details>
+        <summary>{t("simpleHome.moreDetails")}</summary>
       <dl className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
         {stats.map((s) => {
           const above = s.target != null ? s.raw >= s.target : null;
           return (
             <div key={s.key} className="rounded-lg bg-white/[0.03] px-3 py-2 min-w-0">
               <dt className="text-[11px] text-white/45 truncate">{t(`simpleHome.lastStat.${s.key}`)}</dt>
-              <dd className="text-[16px] iv-fig text-white whitespace-nowrap">{s.value}</dd>
+              <dd className="text-[16px] iv-fig text-white whitespace-nowrap">{s.key === "kda" ? s.sub : s.value}</dd>
               {s.target != null && s.fmt ? (
                 <dd className={`text-[11px] iv-fig ${above ? "text-good" : "text-bad"}`}>
                   {above ? "▲" : "▼"} {t("simpleHome.rankAvg", { n: s.fmt(s.target) })}
@@ -145,6 +146,7 @@ export function LastGameCard({ game, champ, opponent, account, tier, patch, lpCh
           );
         })}
       </dl>
+      </details>
     </div>
   );
 }

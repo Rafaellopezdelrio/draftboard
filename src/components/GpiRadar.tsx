@@ -70,7 +70,8 @@ export function GpiRadar({ score }: Props) {
           <InfoTooltip term="GPI" />
         </p>
       </div>
-      <svg viewBox="0 0 200 200" className="w-44 h-44">
+      {/* Wider than the circle: the side labels ("Versatilidad") were cut off. */}
+      <svg viewBox="-40 0 280 200" className="w-62 h-44">
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#2a3142" />
         <circle cx={cx} cy={cy} r={r * 0.66} fill="none" stroke="#2a3142" />
         <circle cx={cx} cy={cy} r={r * 0.33} fill="none" stroke="#2a3142" />

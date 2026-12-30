@@ -24,7 +24,6 @@ import {
   deriveTimers,
   formatTime,
   isSwiftplay,
-  SUMMONERS_RIFT_MAP,
   type DerivedTimers,
 } from "../services/liveTimers";
 import { displayGameMode } from "../data/gameModeNames";
@@ -32,8 +31,7 @@ import { setOverlayVisible } from "../services/overlay";
 import { getItemMeta, loadItemMeta, localItemName, subscribeToItemMeta } from "../services/itemMeta";
 import { liveBuildContext, type LiveBuildContext } from "../engine/liveBuildContext";
 import { usePrefsStore } from "../state/prefsStore";
-import { suggestInGameAdaptations } from "../engine/inGameAdapter";
-import { getPowerSpikes } from "../data/powerSpikes";
+import { livePurchases } from "./livePurchases";
 import {
   coachLiveGame,
   type LiveCoachSeverity,
@@ -48,7 +46,7 @@ import type { ChampionDb } from "../types/champion";
 // only while in-game; unmount (game over) resets the per-session dedup so the
 // next game alerts again. Respects the global voice toggle via voiceCoach.
 export function LiveVoice({ insights }: { insights: LiveCoachInsight[] }) {
-  const criticals = insights.filter((c) => c.severity === "critical" || c.speak);
+  const criticals = insights.filter((c) => c.severity === "critical");
   const sig = criticals.map((c) => c.key).join(",");
   useEffect(() => {
     // i18n.t singleton (not the hook) so this effect needn't depend on t.
@@ -92,7 +90,7 @@ function LiveBuildBlock({ ctx, patch }: { ctx: LiveBuildContext; patch: string }
   const { t } = useTranslation();
   const item = (id: number) => localItemName(id, getItemMeta(patch, id)?.name ?? "");
   const lines: string[] = [];
-  if (ctx.state === "ahead") lines.push(t("liveBuild.ahead", { diff: ctx.killDiff }));
+  if (ctx.state === "ahead" && !ctx.defensive) lines.push(t("liveBuild.ahead", { diff: ctx.killDiff }));
   if (ctx.state === "behind") lines.push(t("liveBuild.behind"));
   if (ctx.fed) {
     lines.push(
@@ -111,7 +109,9 @@ function LiveBuildBlock({ ctx, patch }: { ctx: LiveBuildContext; patch: string }
         <div className="flex items-center gap-2 p-1.5 rounded text-[11px] bg-meh/10 border border-meh/40">
           <img src={itemIcon(patch, ctx.defensive.itemId)} alt="" className="w-7 h-7 rounded border border-border-subtle shrink-0" />
           <span className="text-white">
-            {t("liveBuild.defensive", { item: item(ctx.defensive.itemId), type: t(`liveBuild.dmg.${ctx.defensive.vs}`) })}
+            {ctx.defensive.reason
+              ? <><strong>{item(ctx.defensive.itemId)}</strong> {ctx.defensive.reason}</>
+              : t("liveBuild.defensive", { item: item(ctx.defensive.itemId), type: t(`liveBuild.dmg.${ctx.defensive.vs}`) })}
           </span>
         </div>
       )}
@@ -212,14 +212,9 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
   const myChampKey = myRecord && db ? liveChampionKey(db, myRecord) : null;
   const myChamp = myChampKey && db ? db.champions[myChampKey] : null;
   const enemyPlayers = snapshot.allPlayers.filter((p) => p.team !== myTeamColor);
-  const inGameSuggestions = myChamp
-    ? suggestInGameAdaptations({
-        champion: myChamp,
-        enemyPlayers,
-        gameTime,
-        myItems: myRecord?.items ?? [],
-      })
-    : [];
+  const { defense, counters: inGameSuggestions } = myChamp && db && myRecord
+    ? livePurchases(db, myChamp, myRecord, enemyPlayers, gameTime, snapshot.gameData.mapNumber)
+    : { counters: [], defense: undefined };
 
   // Build in context: who is fed, ahead or behind, their real damage and
   // what your gold buys now (Rafael, 07/12).
@@ -236,6 +231,7 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
             return key ? db.champions[key] : undefined;
           },
           gold: me?.currentGold ?? 0,
+          tankDefense: defense,
           target: inGameSuggestions.find((s) => s.priority === "core")?.itemId ?? null,
           itemInfo: (id) => getItemMeta(db.patch, id),
         })
@@ -253,7 +249,6 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
     gameTime,
     nextDragonAt: timers?.nextDragonAt ?? null,
     nextBaronAt: timers?.nextBaronAt ?? null,
-    currentGold: me?.currentGold ?? 0,
     myTeam: myTeamColor,
     dragonsByTeam: control?.dragonsByTeam ?? null,
     lastBaronTeam: control?.lastBaronTeam ?? null,
@@ -262,8 +257,6 @@ export function LiveGamePanel({ db }: LiveGamePanelProps = {}) {
       me?.championStats && me.championStats.maxHealth > 0
         ? me.championStats.currentHealth / me.championStats.maxHealth
         : null,
-    spikeProfile: myChamp ? getPowerSpikes(myChamp.id) : null,
-    isRift: snapshot.gameData.mapNumber === SUMMONERS_RIFT_MAP,
     swiftplay: isSwiftplay(snapshot.gameData.gameMode),
   });
 

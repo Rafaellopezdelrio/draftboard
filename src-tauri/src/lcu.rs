@@ -18,7 +18,7 @@ pub struct LcuStatus {
     pub reason: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Lockfile {
     port: u16,
     password: String,
@@ -26,6 +26,66 @@ pub(crate) struct Lockfile {
 
 pub struct LcuState {
     pub status: Mutex<LcuStatus>,
+    logins: std::sync::Mutex<Logins>,
+}
+
+impl LcuState {
+    fn logins(&self) -> std::sync::MutexGuard<'_, Logins> {
+        self.logins.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Tells one login of the client from the next, with a number: someone can log
+/// in and out between two questions, and the name is the same before and after.
+/// It goes up whenever anything says that who is there may have changed. A
+/// switch the client gives no sign of can't be seen.
+#[derive(Default)]
+struct Logins {
+    /// Another one every time the client starts, and changing account restarts it.
+    lock: Option<Lockfile>,
+    who: Option<String>,
+    count: u64,
+}
+
+impl Logins {
+    fn next(&mut self, who: Option<String>) {
+        self.who = who;
+        self.count += 1;
+    }
+
+    /// The login of the client with that lockfile.
+    fn at(&mut self, lock: &Lockfile) -> u64 {
+        if self.lock.as_ref() != Some(lock) {
+            self.lock = Some(lock.clone());
+            self.next(None);
+        }
+        self.count
+    }
+
+    /// The client answered that `who` is there, asked during login `at`.
+    /// Returns the login that answer is of.
+    fn seen(&mut self, at: u64, who: &str) -> u64 {
+        if at != self.count {
+            return at; // changed meanwhile: it is not of the one of now
+        }
+        if self.who.as_deref().is_some_and(|before| before != who) {
+            self.next(None);
+        }
+        self.who = Some(who.to_string());
+        self.count
+    }
+
+    /// The client told by itself that its player changed (or was updated).
+    fn told(&mut self, envelope: &Value) {
+        let deleted = envelope.get("eventType").and_then(Value::as_str) == Some("Delete");
+        let who = envelope.pointer("/data/puuid").and_then(Value::as_str);
+        let who = who.filter(|w| !deleted && !w.is_empty()).map(String::from);
+        if who.is_none() || (self.who.is_some() && self.who != who) {
+            self.next(who);
+        } else {
+            self.who = who;
+        }
+    }
 }
 
 impl Default for LcuState {
@@ -35,6 +95,7 @@ impl Default for LcuState {
                 connected: false,
                 reason: None,
             }),
+            logins: Default::default(),
         }
     }
 }
@@ -62,6 +123,9 @@ pub fn spawn_watcher(app: AppHandle) {
         }
     });
 }
+
+/// Who is logged in, whenever it changes.
+const PLAYER_EVENT: &str = "OnJsonApiEvent_lol-summoner_v1_current-summoner";
 
 async fn try_connect(app: &AppHandle) -> Result<()> {
     // No eprintln on lockfile-missing — that's the expected steady state
@@ -97,7 +161,6 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
             })?;
 
     eprintln!("[LCU] WebSocket connected ✓");
-    update_status(app, true, None).await;
 
     // Subscribe to champion select session updates.
     let sub = serde_json::to_string(&serde_json::json!([
@@ -105,6 +168,14 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
         "OnJsonApiEvent_lol-champ-select_v1_session"
     ]))?;
     stream.send(Message::Text(sub)).await?;
+    let sub = serde_json::to_string(&serde_json::json!([5, PLAYER_EVENT]))?;
+    stream.send(Message::Text(sub)).await?;
+    // Until now the client could not tell about a change of player. Before the
+    // screens know: what they ask from here on already has the new number.
+    if let Some(state) = app.try_state::<LcuState>() {
+        state.logins().next(None);
+    }
+    update_status(app, true, None).await;
 
     // Bootstrap: the WebSocket only fires when the session CHANGES.
     // If the user is already in champ select when Draftboard launches,
@@ -136,6 +207,12 @@ async fn try_connect(app: &AppHandle) -> Result<()> {
                 // fails (this was the bug behind "Draftboard didn't detect
                 // my champ pick").
                 if let Some(envelope) = val.get(2) {
+                    if val.get(1).and_then(Value::as_str) == Some(PLAYER_EVENT) {
+                        if let Some(state) = app.try_state::<LcuState>() {
+                            state.logins().told(envelope);
+                        }
+                        continue;
+                    }
                     let (now_in, reveal) = champ_select_step(in_session, envelope);
                     in_session = now_in;
                     if reveal {
@@ -386,11 +463,23 @@ pub struct LcuSummoner {
     #[serde(rename = "summonerLevel")]
     pub summoner_level: Option<u32>,
     pub region: Option<String>,
+    /// See `Logins`. Ours: the client doesn't send it.
+    #[serde(skip_deserializing)]
+    pub session: u64,
 }
 
 #[tauri::command]
-pub async fn lcu_current_summoner() -> Result<LcuSummoner, String> {
-    fetch_current_summoner().await.map_err(|e| e.to_string())
+pub async fn lcu_current_summoner(
+    state: tauri::State<'_, LcuState>,
+) -> Result<LcuSummoner, String> {
+    let lf = read_lockfile().map_err(|e| e.to_string())?;
+    // Before asking: what changes from here on makes the next answer another one.
+    let at = state.logins().at(&lf);
+    let mut me = fetch_current_summoner(&lf)
+        .await
+        .map_err(|e| e.to_string())?;
+    me.session = state.logins().seen(at, &me.puuid);
+    Ok(me)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -422,9 +511,10 @@ pub struct RunePageInput {
     pub selected_perk_ids: Vec<u32>,
 }
 
-/// Prefix of every rune page Draftboard writes (`runePageName` in the
-/// frontend). Pages are matched by name only, so keep the separator in it.
-const RUNE_PAGE_PREFIX: &str = "Draftboard · ";
+/// Prefixes of every rune page the app writes (`runePageName` in the frontend),
+/// today's and the one from when it was called Draftboard. Pages are matched by
+/// name only, so keep the separator in them.
+const RUNE_PAGE_PREFIXES: [&str; 2] = ["Five Shift · ", "Draftboard · "];
 
 /// Serializes `apply_runes` (see its comment).
 static RUNE_APPLY_LOCK: Mutex<()> = Mutex::const_new(());
@@ -451,7 +541,7 @@ fn draftboard_page_ids(pages: &[Value]) -> Vec<i64> {
         })
         .filter(|p| {
             let name = p.get("name").and_then(Value::as_str).unwrap_or("");
-            name.starts_with(RUNE_PAGE_PREFIX) || is_legacy_auto_page(name)
+            RUNE_PAGE_PREFIXES.iter().any(|p| name.starts_with(p)) || is_legacy_auto_page(name)
         })
         .filter_map(|p| p.get("id").and_then(Value::as_i64))
         .collect()
@@ -985,8 +1075,7 @@ async fn fetch_summoner_by_id(summoner_id: u64) -> Result<LcuSummonerLite> {
     Ok(resp.json::<LcuSummonerLite>().await?)
 }
 
-async fn fetch_current_summoner() -> Result<LcuSummoner> {
-    let lf = read_lockfile()?;
+async fn fetch_current_summoner(lf: &Lockfile) -> Result<LcuSummoner> {
     let region = read_region().ok();
     let auth = format!("riot:{}", lf.password);
     let auth_b64 = B64.encode(auth.as_bytes());
@@ -1088,6 +1177,56 @@ mod tests {
     }
 
     #[test]
+    fn a_login_in_between_gets_another_number_and_the_same_player_does_not() {
+        use serde_json::json;
+        let lock = |password: &str| Lockfile { port: 1, password: password.into() };
+        let event = |who: &str| json!({ "eventType": "Update", "data": { "puuid": who, "summonerLevel": 30 } });
+        let mut l = Logins::default();
+        let ask = |l: &mut Logins, password: &str, who: &str| {
+            let at = l.at(&lock(password));
+            l.seen(at, who)
+        };
+        // Always the same one, level and icon included.
+        let a = ask(&mut l, "x", "A");
+        l.told(&event("A"));
+        assert_eq!(ask(&mut l, "x", "A"), a);
+
+        // The client was closed and opened again, twice: nobody asked meanwhile.
+        let a = ask(&mut l, "x", "A");
+        assert_ne!(ask(&mut l, "z", "A"), a);
+        // B answered to some other question of the app.
+        let a = ask(&mut l, "z", "A");
+        let b = ask(&mut l, "z", "B");
+        assert!(a != b && ask(&mut l, "z", "A") != a);
+        // The client told about B, or about nobody, and then about A again.
+        for other in [event("B"), event(""), json!({ "eventType": "Delete", "data": null })] {
+            let a = ask(&mut l, "z", "A");
+            l.told(&other);
+            l.told(&event("A"));
+            assert_ne!(ask(&mut l, "z", "A"), a, "{other}");
+        }
+        // The line with the client was cut: something may have been missed.
+        let a = ask(&mut l, "z", "A");
+        l.next(None);
+        assert_ne!(ask(&mut l, "z", "A"), a);
+
+        // An answer that was on its way when the player changed keeps the old number.
+        let at = l.at(&lock("z"));
+        l.told(&event("B"));
+        assert_eq!(l.seen(at, "A"), at);
+        assert_ne!(ask(&mut l, "z", "B"), at);
+    }
+
+    #[test]
+    fn the_session_is_never_taken_from_the_client() {
+        let me: LcuSummoner =
+            serde_json::from_str(r#"{"puuid":"A","session":99}"#).expect("parse");
+        assert_eq!(me.session, 0);
+        let told = serde_json::to_value(&me).expect("json");
+        assert_eq!(told["session"], 0);
+    }
+
+    #[test]
     fn rune_replace_only_touches_draftboard_pages() {
         // Live client 2026-10-29: Riot's temporary recommendation page plus
         // two of the player's own pages. None of them may be deleted.
@@ -1098,14 +1237,16 @@ mod tests {
               {"id": 3, "name": "why not", "isEditable": true},
               {"id": 4, "name": "Draftboard · Kayn JUNGLE", "isEditable": true},
               {"id": 5, "name": "Kayn JUNGLE (auto)", "isEditable": true},
-              {"id": 6, "name": "Draftboard preset", "isEditable": false}
+              {"id": 6, "name": "Draftboard preset", "isEditable": false},
+              {"id": 7, "name": "Five Shift · Ahri MIDDLE", "isEditable": true},
+              {"id": 8, "name": "Five Shift mine", "isEditable": true}
             ]"#,
         )
         .unwrap();
-        assert_eq!(draftboard_page_ids(&pages), vec![4, 5]);
+        assert_eq!(draftboard_page_ids(&pages), vec![4, 5, 7]);
         assert!(draftboard_page_ids(&pages[..3]).is_empty());
         // Temporary recommendation page doesn't take a slot.
-        assert_eq!(used_page_slots(&pages), 4);
+        assert_eq!(used_page_slots(&pages), 6);
     }
 
     #[test]

@@ -8,6 +8,7 @@
 // raw context.
 
 import { error as tauriError, warn as tauriWarn, info as tauriInfo } from "@tauri-apps/plugin-log";
+import { redactSecrets } from "./redact";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -23,14 +24,17 @@ export function installLogBridge(): void {
   if (installed || !isTauri()) return;
   installed = true;
 
+  // The player may hand this file to someone: no keys in it.
   const fmt = (args: unknown[]): string =>
-    args
-      .map((a) =>
-        a instanceof Error ? `${a.message}\n${a.stack ?? ""}` :
-        typeof a === "object" ? safeStringify(a) :
-        String(a)
-      )
-      .join(" ");
+    redactSecrets(
+      args
+        .map((a) =>
+          a instanceof Error ? `${a.message}\n${a.stack ?? ""}` :
+          typeof a === "object" ? safeStringify(a) :
+          String(a)
+        )
+        .join(" ")
+    );
 
   const origError = console.error;
   const origWarn = console.warn;
@@ -52,11 +56,11 @@ export function installLogBridge(): void {
   // Capture uncaught errors and unhandled promise rejections — these are
   // exactly what we want in logs when something breaks silently.
   window.addEventListener("error", (e) => {
-    tauriError(`Uncaught: ${e.message}\n${e.error?.stack ?? ""}`).catch(() => {});
+    tauriError(fmt([`Uncaught: ${e.message}\n${e.error?.stack ?? ""}`])).catch(() => {});
   });
   window.addEventListener("unhandledrejection", (e) => {
     const reason = e.reason instanceof Error ? `${e.reason.message}\n${e.reason.stack ?? ""}` : String(e.reason);
-    tauriError(`Unhandled rejection: ${reason}`).catch(() => {});
+    tauriError(fmt([`Unhandled rejection: ${reason}`])).catch(() => {});
   });
 }
 

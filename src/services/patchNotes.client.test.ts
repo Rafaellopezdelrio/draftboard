@@ -140,6 +140,19 @@ describe("getLatestPatchSummary — proxy primary + Leaguepedia fallback", () =>
     expect(later?.changes).toHaveLength(1);
   });
 
+  it("tells apart notes that aren't out yet from notes that couldn't be read", async () => {
+    // Our server has none (404), or answers with none: they aren't out.
+    mockFetch.mockResolvedValue({ ok: false, status: 404, headers: { get: () => null } } as unknown as Response);
+    expect((await getLatestPatchSummary("16.21.1"))?.unread).toBeFalsy();
+    mockFetch.mockResolvedValue(ok({ patch: "16.21", changes: [] }));
+    expect((await getLatestPatchSummary("16.21.1"))?.unread).toBeFalsy();
+    // Server down, or an answer that isn't one: nobody knows.
+    for (const bad of [notOk(), ok({ hola: 1 })]) {
+      mockFetch.mockResolvedValue(bad);
+      expect(await getLatestPatchSummary("16.21.1")).toMatchObject({ changes: [], unread: true });
+    }
+  }, 15_000);
+
   it("re-fetches when asking for a different patch", async () => {
     mockFetch.mockResolvedValue(ok({ patch: "x", changes: [] }));
     await getLatestPatchSummary("16.10");

@@ -12,10 +12,11 @@ import { voiceCoach } from "../services/voiceCoach";
 
 /**
  * Initialise the voice coach + native notification permission once,
- * then sync enabled/language with prefs on every change.
+ * then sync enabled/language with prefs on every change. `ready` false (the
+ * legal notice isn't accepted): silent, and the natural voice isn't downloaded.
  */
-export function useVoiceCoach(): void {
-  const enabled = usePrefsStore((s) => s.prefs.voiceCoachEnabled);
+export function useVoiceCoach(ready = true): void {
+  const enabled = usePrefsStore((s) => s.prefs.voiceCoachEnabled) && ready;
   const language = usePrefsStore((s) => s.prefs.aiCoachLanguage);
   const voiceName = usePrefsStore((s) => s.prefs.voiceName);
 

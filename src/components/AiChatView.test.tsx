@@ -24,8 +24,12 @@ vi.mock("../services/chatRepo", () => ({
   loadMessages: vi.fn(),
   searchConversations: vi.fn(),
   deleteConversation: vi.fn(),
+  archivedConversations: vi.fn(),
+  assignConversation: vi.fn(),
+  loadArchivedMessages: vi.fn(),
 }));
 vi.mock("../services/aiChat", () => ({ chatWithCoach: vi.fn() }));
+vi.mock("../services/settingsRepo", () => ({ loadSettings: async () => ({ region: "euw1", puuid: "acc-1", riotIdName: "Yo", riotIdTag: "EUW" }) }));
 vi.mock("../services/matchRepo", () => ({
   recentMatches: vi.fn(),
   personalStatsByChampion: vi.fn(),
@@ -42,10 +46,19 @@ import {
   loadMessages,
   searchConversations,
   deleteConversation,
+  archivedConversations,
+  assignConversation,
+  loadArchivedMessages,
 } from "../services/chatRepo";
 import { chatWithCoach } from "../services/aiChat";
 import { recentMatches, personalStatsByChampion } from "../services/matchRepo";
 import { lcuMasteries, lcuRank } from "../services/lcuPersonalData";
+import { getCurrentSummoner } from "../services/lcuService";
+
+vi.mock("../services/lcuService", async (o) => ({
+  ...(await o<typeof import("../services/lcuService")>()),
+  getCurrentSummoner: vi.fn(),
+}));
 
 const db = {
   patch: "16.10.1",
@@ -101,6 +114,7 @@ beforeEach(() => {
   setPrefs({ aiProvider: "groq", groqApiKey: "gsk-test", aiCoachLanguage: "en" });
   vi.mocked(recentMatches).mockResolvedValue(MATCHES);
   vi.mocked(personalStatsByChampion).mockResolvedValue(STATS as never);
+  vi.mocked(getCurrentSummoner).mockResolvedValue({ puuid: "x", gameName: "Yo", tagLine: "EUW" });
   vi.mocked(lcuMasteries).mockResolvedValue(MASTERIES as never);
   vi.mocked(lcuRank).mockResolvedValue({
     tier: "GOLD",
@@ -116,10 +130,25 @@ beforeEach(() => {
   vi.mocked(searchConversations).mockResolvedValue([]);
   vi.mocked(loadMessages).mockResolvedValue([]);
   vi.mocked(deleteConversation).mockResolvedValue(undefined);
+  vi.mocked(archivedConversations).mockResolvedValue([]);
+  vi.mocked(assignConversation).mockResolvedValue(true);
+  vi.mocked(loadArchivedMessages).mockResolvedValue([]);
   vi.mocked(chatWithCoach).mockResolvedValue("Farmea mejor.");
 });
 
 describe("AiChatView — context + sending", () => {
+  it("uses only the SoloQ opened from home for the match question", async () => {
+    const solo = { matchId: "EUW1_42", championId: 266, queueId: 420, kills: 7, deaths: 2, assists: 9 } as MatchRow;
+    render(<AiChatView db={db} onClose={vi.fn()} focusMatch={solo} />);
+    await act(async () => {});
+    expect(screen.getByText(/Tu última SoloQ · Aatrox · 7 \/ 2 \/ 9/)).toBeVisible();
+    expect(screen.queryByText(/últimas 20 partidas/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Qué hice bien en esta partida/ }));
+    });
+    expect(vi.mocked(chatWithCoach).mock.calls[0][3].recentMatches).toEqual([solo]);
+  });
+
   it("builds the chat context on mount and passes it to chatWithCoach", async () => {
     await renderView();
     expect(recentMatches).toHaveBeenCalledWith(20);
@@ -142,11 +171,57 @@ describe("AiChatView — context + sending", () => {
     });
   });
 
+  it("during a game shows only the notice, and afterwards everything is as it was", async () => {
+    const d = deferred<string>();
+    vi.mocked(chatWithCoach).mockResolvedValueOnce("Primera.").mockReturnValueOnce(d.promise);
+    const onClose = vi.fn(), { rerender } = await renderView(onClose);
+    const show = (off: boolean, unsure = false) => act(async () => rerender(<AiChatView db={db} onClose={onClose} off={off} unsure={unsure} />));
+    await typeAndSend("uno");
+    await typeAndSend("dos"); // still unanswered when the game starts
+
+    await show(true, true);
+    expect(screen.getByRole("status")).toHaveTextContent("El chat espera: no se sabe si estás en partida");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await show(true);
+    expect(screen.getByRole("status")).toHaveTextContent("El chat está apagado durante la partida");
+    await act(async () => d.resolve("Compra X ahora."));
+    expect(screen.queryByText("Compra X ahora.")).toBeNull();
+    expect(screen.queryByText("Primera.")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Enviar|Historial|Nueva/ })).toBeNull();
+    expect(chatWithCoach).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await show(false);
+    expect(screen.getByText("Primera.")).toBeInTheDocument();
+    expect(screen.getByText("Compra X ahora.")).toBeInTheDocument();
+    fireEvent.change(input(), { target: { value: "a medias" } });
+    await show(true);
+    await show(false);
+    expect(input()).toHaveValue("a medias");
+    await typeAndSend("tres");
+    expect(chatWithCoach).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([{ puuid: "x", gameName: "Otra", tagLine: "EUW" }, null])("another account in the client (%j): its rank and masteries are not sent", async (me) => {
+    vi.mocked(getCurrentSummoner).mockResolvedValue(me);
+    await renderView();
+    await typeAndSend("hola");
+    expect(vi.mocked(chatWithCoach).mock.calls[0][3]).toMatchObject({ currentRank: null, masteries: [], recentMatches: MATCHES });
+  });
+
   it("maps a missing LCU rank to currentRank null", async () => {
     vi.mocked(lcuRank).mockResolvedValue(null);
     await renderView();
     await typeAndSend("hola");
     expect(vi.mocked(chatWithCoach).mock.calls[0][3].currentRank).toBeNull();
+  });
+
+  it("an empty chat stays at the top so the welcome text is readable", async () => {
+    vi.mocked(Element.prototype.scrollTo).mockClear();
+    await renderView();
+    expect(Element.prototype.scrollTo).not.toHaveBeenCalled();
   });
 
   it("renders the user and assistant bubbles, persists both and counts messages", async () => {
@@ -158,9 +233,9 @@ describe("AiChatView — context + sending", () => {
     expect(screen.getByText("¿Por qué pierdo?")).toBeInTheDocument();
     expect(screen.getByText("Farmea mejor.")).toBeInTheDocument();
     expect(screen.getByText("groq · 2 mensajes")).toBeInTheDocument();
-    expect(createConversation).toHaveBeenCalledWith("¿Por qué pierdo?");
-    expect(appendMessage).toHaveBeenNthCalledWith(1, 7, "user", "¿Por qué pierdo?");
-    expect(appendMessage).toHaveBeenNthCalledWith(2, 7, "assistant", "Farmea mejor.");
+    expect(createConversation).toHaveBeenCalledWith("¿Por qué pierdo?", "acc-1");
+    expect(appendMessage).toHaveBeenNthCalledWith(1, 7, "user", "¿Por qué pierdo?", "acc-1");
+    expect(appendMessage).toHaveBeenNthCalledWith(2, 7, "assistant", "Farmea mejor.", "acc-1");
     // Input cleared after send; the empty-state ideas are gone.
     expect(input()).toHaveValue("");
     expect(screen.queryByText("Ideas para empezar")).not.toBeInTheDocument();
@@ -175,8 +250,8 @@ describe("AiChatView — context + sending", () => {
     await typeAndSend("dos");
 
     expect(createConversation).toHaveBeenCalledTimes(1);
-    expect(appendMessage).toHaveBeenCalledWith(7, "user", "dos");
-    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "R2");
+    expect(appendMessage).toHaveBeenCalledWith(7, "user", "dos", "acc-1");
+    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "R2", "acc-1");
     // Second call carries the full history.
     expect(vi.mocked(chatWithCoach).mock.calls[1][2]).toEqual([
       { role: "user", content: "uno" },
@@ -218,7 +293,7 @@ describe("AiChatView — context + sending", () => {
     expect(screen.getByText("⚠ Error: rate limited")).toBeInTheDocument();
     // The user message stays; no assistant message persisted.
     expect(screen.getByText("hola")).toBeInTheDocument();
-    expect(appendMessage).not.toHaveBeenCalledWith(7, "assistant", expect.anything());
+    expect(appendMessage).not.toHaveBeenCalledWith(7, "assistant", expect.anything(), expect.anything());
   });
 
   it("keeps chatting when persistence fails", async () => {
@@ -236,7 +311,7 @@ describe("AiChatView — context + sending", () => {
     await typeAndSend("uno");
     await typeAndSend("dos");
     expect(createConversation).toHaveBeenCalledTimes(2);
-    expect(appendMessage).toHaveBeenCalledWith(0, "user", "dos");
+    expect(appendMessage).toHaveBeenCalledWith(0, "user", "dos", "acc-1");
   });
 
   it("disables send for blank input and ignores a blank submit", async () => {
@@ -419,7 +494,7 @@ describe("AiChatView — history browser", () => {
 
     await typeAndSend("seguimos");
     expect(createConversation).not.toHaveBeenCalled();
-    expect(appendMessage).toHaveBeenCalledWith(3, "user", "seguimos");
+    expect(appendMessage).toHaveBeenCalledWith(3, "user", "seguimos", "acc-1");
     expect(vi.mocked(chatWithCoach).mock.calls[0][2]).toHaveLength(3);
   });
 
@@ -483,13 +558,13 @@ describe("AiChatView — switching conversation mid-request", () => {
     });
     expect(screen.queryByText("respuesta tardía")).not.toBeInTheDocument();
     expect(screen.getByText("Ideas para empezar")).toBeInTheDocument();
-    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "respuesta tardía");
+    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "respuesta tardía", "acc-1");
 
     // The next message opens a new conversation with a clean history.
     vi.mocked(chatWithCoach).mockResolvedValue("ok");
     vi.mocked(createConversation).mockResolvedValue(8);
     await typeAndSend("otra");
-    expect(appendMessage).toHaveBeenCalledWith(8, "user", "otra");
+    expect(appendMessage).toHaveBeenCalledWith(8, "user", "otra", "acc-1");
     expect(vi.mocked(chatWithCoach).mock.calls[1][2]).toEqual([{ role: "user", content: "otra" }]);
   });
 
@@ -505,7 +580,7 @@ describe("AiChatView — switching conversation mid-request", () => {
     vi.mocked(createConversation).mockResolvedValue(8);
     await typeAndSend("otra");
     expect(createConversation).toHaveBeenCalledTimes(2);
-    expect(appendMessage).toHaveBeenCalledWith(8, "user", "otra");
+    expect(appendMessage).toHaveBeenCalledWith(8, "user", "otra", "acc-1");
   });
 
   it("resuming another chat while a reply is pending keeps that chat clean", async () => {
@@ -531,8 +606,8 @@ describe("AiChatView — switching conversation mid-request", () => {
     });
     expect(screen.getByText("respuesta vieja")).toBeInTheDocument();
     expect(screen.queryByText("respuesta tardía")).not.toBeInTheDocument();
-    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "respuesta tardía");
-    expect(appendMessage).not.toHaveBeenCalledWith(3, "assistant", "respuesta tardía");
+    expect(appendMessage).toHaveBeenCalledWith(7, "assistant", "respuesta tardía", "acc-1");
+    expect(appendMessage).not.toHaveBeenCalledWith(3, "assistant", "respuesta tardía", expect.anything());
   });
 });
 
@@ -574,5 +649,40 @@ describe("AiChatView — a11y wiring", () => {
       expect(screen.getByRole("dialog", { name: "AI Coach" })).toBeInTheDocument()
     );
     expect(screen.getByRole("log", { name: "Conversación con el coach AI" })).toBeInTheDocument();
+  });
+});
+
+describe("AiChatView — chats from before accounts were kept", () => {
+  const click = (name: RegExp) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+
+  it("no archive, no button", async () => {
+    await renderView();
+    await click(/Historial/);
+    expect(screen.queryByRole("button", { name: /Archivo sin cuenta/ })).not.toBeInTheDocument();
+  });
+
+  it("are only in the archive: read there, and moved only after confirming for which account", async () => {
+    vi.mocked(archivedConversations).mockResolvedValue([{ id: 4, title: "Chat viejo", updatedTsMs: Date.now() }]);
+    vi.mocked(loadArchivedMessages).mockResolvedValue([{ role: "user", content: "hola de antes" }]);
+    await renderView();
+    await click(/Historial/);
+    expect(screen.queryByText("Chat viejo")).not.toBeInTheDocument();
+    await click(/Archivo sin cuenta \(1\)/);
+    expect(screen.getByText("Chat viejo")).toBeInTheDocument();
+    await click(/^Leer$/);
+    expect(screen.getByText(/hola de antes/)).toBeInTheDocument();
+    // Reading it neither opens it in the chat nor lets the player write in it.
+    expect(loadMessages).not.toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    await click(/^Es mío$/);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Yo#EUW");
+    await act(async () => { fireEvent.click(screen.getByText("Cancelar")); });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(assignConversation).not.toHaveBeenCalled();
+
+    await click(/^Es mío$/);
+    await click(/^Sí, pasarlo$/);
+    expect(assignConversation).toHaveBeenCalledWith(4, "acc-1");
   });
 });

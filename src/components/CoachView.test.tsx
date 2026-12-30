@@ -18,15 +18,20 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act, within } from "@testing-library/react";
-import { CoachView } from "./CoachView";
+import { CoachView, __testOnly_resetAiAnswers } from "./CoachView";
+import * as history from "../services/lpHistory";
 import { usePrefsStore, DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 import type { ChampionDb } from "../types/champion";
+import { useAiGate } from "../services/aiGate";
 import type { MatchRow } from "../services/matchRepo";
 import type { MatchFull, MatchTimeline } from "../services/riotApi";
 import type { GpiScore } from "../engine/gpiEngine";
 import type { Insight } from "../engine/coachEngine";
 
-vi.mock("../services/matchRepo", () => ({ recentMatches: vi.fn() }));
+vi.mock("../services/matchRepo", async (original) => ({
+  ...await original<typeof import("../services/matchRepo")>(), recentMatches: vi.fn(),
+}));
+vi.mock("../services/voiceCoach", () => ({ voiceCoach: { speak: vi.fn() } }));
 vi.mock("../services/settingsRepo", () => ({ loadSettings: vi.fn() }));
 vi.mock("../services/riotApi", () => ({
   getMatchFull: vi.fn(),
@@ -36,7 +41,8 @@ vi.mock("../services/riotApi", () => ({
 vi.mock("../services/playerRanks", () => ({
   ranksOf: vi.fn(async () => new Map([["opp", { tier: "GOLD", division: "II", lp: 40 }]])),
 }));
-vi.mock("../services/lcuPersonalData", () => ({ lcuRank: vi.fn() }));
+vi.mock("../services/lcuPersonalData", () => ({ lcuRank: vi.fn(), lcuFlexRank: vi.fn(async () => null) }));
+vi.mock("../services/lcuService", () => ({ getCurrentSummoner: vi.fn(async () => null) }));
 vi.mock("../services/aiCoach", () => ({ aiCoachAnalysis: vi.fn() }));
 vi.mock("../engine/coachEngine", () => ({ analyzeMatch: vi.fn() }));
 vi.mock("../engine/gpiEngine", () => ({ computeGpi: vi.fn() }));
@@ -46,9 +52,11 @@ vi.mock("../services/itemMeta", () => ({
 }));
 
 import { recentMatches } from "../services/matchRepo";
+import { voiceCoach } from "../services/voiceCoach";
 import { loadSettings } from "../services/settingsRepo";
 import { getMatchFull, getMatchTimeline } from "../services/riotApi";
-import { lcuRank } from "../services/lcuPersonalData";
+import { lcuRank, lcuFlexRank } from "../services/lcuPersonalData";
+import { getCurrentSummoner } from "../services/lcuService";
 import { aiCoachAnalysis } from "../services/aiCoach";
 import { analyzeMatch } from "../engine/coachEngine";
 import { computeGpi } from "../engine/gpiEngine";
@@ -66,7 +74,7 @@ const db = {
   fetchedAt: 0,
 } as unknown as ChampionDb;
 
-const CFG = { puuid: "me", gameName: "Rafa", tagLine: "EUW", region: "euw1" };
+const CFG = { puuid: "me", riotIdName: "Rafa", riotIdTag: "EUW", region: "euw1" };
 
 const ROWS = [
   { matchId: "EUW1_1", championId: 266, win: true, queueId: 420, durationSec: 1800 },
@@ -154,12 +162,14 @@ async function renderView(onClose = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  __testOnly_resetAiAnswers();
   // Reset both cache layers. Some Node versions expose no Web Storage.
   __testOnly_resetMatchCache();
   globalThis.localStorage?.clear();
   setPrefs();
   vi.mocked(recentMatches).mockResolvedValue(ROWS);
   vi.mocked(loadSettings).mockResolvedValue(CFG as never);
+  vi.mocked(getCurrentSummoner).mockResolvedValue({ puuid: "x", gameName: "Rafa", tagLine: "EUW" });
   vi.mocked(getMatchFull).mockResolvedValue(matchFull());
   vi.mocked(getMatchTimeline).mockResolvedValue(TIMELINE);
   vi.mocked(lcuRank).mockResolvedValue(RANK);
@@ -169,19 +179,217 @@ beforeEach(() => {
 });
 
 describe("CoachView — match list + loading", () => {
+  it.each(["two losses", "missing history", "one loss"])("E4 uses Flex history beyond the picker (%s)", async mode => {
+    const newest = { ...ROWS[1], gameEndTimestampMs: 200 };
+    const older = { ...newest, matchId: "EUW1_55", gameEndTimestampMs: 100 };
+    const spy = vi.spyOn(history, "loadLpHistory").mockReturnValue([
+      { tier: "SILVER", division: "I", lp: 15, t: 10 },
+      { tier: "SILVER", division: "II", lp: 83, t: 210 },
+    ]);
+    vi.mocked(recentMatches).mockImplementation(async (limit) => {
+      if (limit === 20) return [newest];
+      if (mode === "missing history") throw new Error("offline");
+      return mode === "two losses" ? [newest, older] : [newest];
+    });
+    vi.mocked(getMatchFull).mockResolvedValue(matchFull({ matchId: newest.matchId, queueId: 440 }));
+    try {
+      await renderView();
+      const hero = screen.getByTestId("match-hero");
+      if (mode === "one loss") expect(hero).toHaveTextContent("−32 LP");
+      else expect(hero).not.toHaveTextContent("−32 LP");
+      expect(recentMatches).toHaveBeenCalledWith(null, { queueId: 440, since: 10 });
+    } finally { spy.mockRestore(); }
+  });
+
+  it("shows Flex rank instead of SoloQ rank on a Flex review", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([ROWS[1]]);
+    vi.mocked(getMatchFull).mockResolvedValue(matchFull({ matchId: ROWS[1].matchId, queueId: 440 }));
+    vi.mocked(lcuFlexRank).mockResolvedValueOnce({ ...RANK, tier: "SILVER", division: "II", leaguePoints: 83 });
+    await renderView();
+    expect(screen.getByTestId("match-hero")).toHaveTextContent("Plata II, 83 LP");
+  });
+
+  it.each([[420, "B"], [440, "B"], [420, null], [440, null]])("the client on another account (queue %s, %s): its rank is nowhere, nor sent to the AI", async (queueId, gameName) => {
+    setPrefs({ aiCoachEnabled: true, aiProvider: "groq", groqApiKey: "inventada" });
+    vi.mocked(loadSettings).mockResolvedValue({ ...CFG, riotIdName: "A", riotIdTag: "QA" } as never);
+    vi.mocked(getCurrentSummoner).mockResolvedValue(gameName ? { puuid: "x", gameName, tagLine: "QA" } : null);
+    vi.mocked(getMatchFull).mockResolvedValue(matchFull({ queueId }));
+    vi.mocked(lcuFlexRank).mockResolvedValue({ ...RANK, leaguePoints: 83 });
+    const { container } = await renderView();
+    expect(container.ownerDocument.body).not.toHaveTextContent(/(42|83)\s*(LP|PL)/);
+    expect(vi.mocked(computeGpi).mock.calls.map((c) => c[2])).not.toContain("GOLD");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Analizar con AI/ })));
+    expect(aiCoachAnalysis).toHaveBeenCalledWith(expect.objectContaining({ rank: null }));
+    vi.mocked(getCurrentSummoner).mockResolvedValue(null);
+    vi.mocked(lcuFlexRank).mockReset().mockResolvedValue(null);
+  });
+
+  it.each([undefined, 110])("S10 only displays zero with an intervening confirmation (%s)", async (zeroConfirmedAt) => {
+    const floor = { t: 10, tier: "IRON", division: "IV", lp: 0, seasonId: 8 };
+    const points = vi.spyOn(history, "loadLpHistory").mockReturnValue([
+      { ...floor, zeroConfirmedAt },
+      { ...floor, t: 210, lp: 38 },
+    ]);
+    try {
+      vi.mocked(recentMatches).mockResolvedValue([
+        { ...ROWS[0], gameEndTimestampMs: 200 },
+        { ...ROWS[1], queueId: 420, gameEndTimestampMs: 100 },
+      ]);
+      vi.mocked(getMatchFull).mockImplementation(async (_, matchId) => {
+        const full = matchFull({ matchId });
+        full.participants[0].win = matchId === ROWS[0].matchId;
+        return full;
+      });
+      await renderView();
+      expect(screen.getByTestId("match-hero")).toHaveTextContent("Victoria+38 LP");
+      await act(async () => { fireEvent.click(screen.getByTitle("#9999 · SoloQ · 25min")); });
+      const hero = screen.getByTestId("match-hero");
+      expect(hero).toHaveTextContent("Derrota");
+      if (zeroConfirmedAt) expect(within(hero).getByText("0 LP")).toBeVisible();
+      else expect(hero).not.toHaveTextContent(/Derrota[+−]?\d+ LP/);
+    } finally {
+      points.mockRestore();
+    }
+  });
+
+  it("shows +38 only on the win after placement, never a loss for the reset", async () => {
+    const end = Date.now() - 3_600_000;
+    const points = vi.spyOn(history, "loadLpHistory").mockReturnValue([
+      { t: end - 3000, tier: "GOLD", division: "II", lp: 40 },
+      { t: end + 1000, tier: "IRON", division: "IV", lp: 0 },
+      { t: end + 3_000_000, tier: "IRON", division: "IV", lp: 38 },
+    ]);
+    try {
+      vi.mocked(recentMatches).mockResolvedValue([
+        { ...ROWS[0], gameEndTimestampMs: end + 2_900_000 },
+        { ...ROWS[1], queueId: 420, gameEndTimestampMs: end },
+      ]);
+      vi.mocked(getMatchFull).mockImplementation(async (_, matchId) => {
+        const full = matchFull({ matchId });
+        full.participants[0].win = matchId === ROWS[0].matchId;
+        return full;
+      });
+      await renderView();
+      expect(screen.getByTestId("match-hero")).toHaveTextContent(/Victoria\+38 LP/);
+      await act(async () => { fireEvent.click(screen.getByTitle("#9999 · SoloQ · 25min")); });
+      expect(screen.getByTestId("match-hero")).toHaveTextContent("Derrota");
+      expect(screen.getByTestId("match-hero")).not.toHaveTextContent(/[−+]\d+ LP/);
+    } finally {
+      points.mockRestore();
+    }
+  });
+
+  it("filters the games by queue without leaving the open review", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([ROWS[0], ROWS[1]]);
+    await renderView();
+    const pick = (name: string) => fireEvent.click(within(screen.getByRole("group", { name: "Filtrar por cola" })).getByRole("button", { name }));
+    pick("Flex");
+    expect(screen.getByTitle("#9999 · Flex · 25min")).toBeInTheDocument();
+    expect(screen.queryByTitle("Aatrox · SoloQ · 30min")).not.toBeInTheDocument();
+    pick("ARAM");
+    expect(screen.getByText("No hay partidas de esta cola entre las últimas guardadas.")).toBeInTheDocument();
+    pick("Todas");
+    expect(screen.getByTitle("Aatrox · SoloQ · 30min")).toBeInTheDocument();
+    expect(getMatchFull).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a client SoloQ replaced by Riot without opening the newer Flex", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([ROWS[1], ROWS[0]]);
+    render(<CoachView db={db} onClose={vi.fn()} initialMatch={{ ...ROWS[0], matchId: "LCU_1" }} />);
+    await act(async () => {});
+    expect(getMatchFull).toHaveBeenCalledWith(CFG, "EUW1_1");
+    expect(getMatchFull).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTitle("Aatrox · SoloQ · 30min")).toHaveLength(1);
+  });
+
+  it("opens the home SoloQ even outside the latest 20, keeping other queues available", async () => {
+    vi.mocked(recentMatches).mockResolvedValue([ROWS[1]]);
+    render(<CoachView db={db} onClose={vi.fn()} initialMatch={ROWS[0]} />);
+    await act(async () => {});
+    expect(getMatchFull).toHaveBeenCalledWith(CFG, ROWS[0].matchId);
+    expect(getMatchFull).not.toHaveBeenCalledWith(CFG, ROWS[1].matchId);
+    expect(screen.getByTitle("Aatrox · SoloQ · 30min").className).toContain("bg-accent/20");
+    expect(screen.getByTitle("#9999 · Flex · 25min")).toBeInTheDocument();
+  });
+
+  it("waits for B instead of reviewing A and announces only after B loads", async () => {
+    const [a, b] = ROWS;
+    vi.mocked(recentMatches).mockResolvedValueOnce([a]).mockResolvedValue([b, a]);
+    const pending = deferred<MatchFull>();
+    vi.mocked(getMatchFull).mockReturnValueOnce(pending.promise);
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={2} />);
+    await screen.findByTitle("Aatrox · SoloQ · 30min");
+    expect(screen.getByRole("status")).toHaveTextContent("Esperando datos");
+    expect(screen.getByRole("status").parentElement).not.toContainElement(screen.getByTitle("Aatrox · SoloQ · 30min"));
+    expect(getMatchFull).not.toHaveBeenCalled();
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(getMatchFull).toHaveBeenCalledWith(CFG, b.matchId);
+    expect(voiceCoach.speak).not.toHaveBeenCalled();
+    await act(async () => pending.resolve(matchFull({ matchId: b.matchId, queueId: 440, durationSec: 1500 })));
+    expect(screen.getByText(/Flex, 25:00/)).toBeVisible();
+    expect(voiceCoach.speak).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't announce the review while another game may be running", async () => {
+    vi.mocked(useAiGate).mockReturnValue("unknown");
+    const v = render(<CoachView db={db} onClose={vi.fn()} reviewGameId={1} />);
+    expect(await screen.findByText(/SoloQ, 30:00/)).toBeVisible();
+    expect(voiceCoach.speak).not.toHaveBeenCalled();
+    vi.mocked(useAiGate).mockReturnValue("open");
+    v.rerender(<CoachView db={db} onClose={vi.fn()} reviewGameId={1} />);
+    expect(voiceCoach.speak).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a manual A when B arrives during the automatic review", async () => {
+    const [a, b] = ROWS;
+    const x = { ...a, matchId: "EUW1_3", durationSec: 1200 };
+    vi.mocked(recentMatches).mockResolvedValueOnce([x, a]).mockResolvedValue([b, x, a]);
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={2} />);
+    fireEvent.click(await screen.findByTitle("Aatrox · SoloQ · 30min"));
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(screen.getByText(/SoloQ, 30:00/)).toBeVisible();
+    expect(getMatchFull).not.toHaveBeenCalledWith(CFG, b.matchId);
+    expect(voiceCoach.speak).not.toHaveBeenCalled();
+  });
+
+  it("reloads B when Riot's copy replaces the client copy that failed", async () => {
+    const [a, b] = ROWS;
+    vi.mocked(recentMatches).mockResolvedValueOnce([{ ...b, matchId: "LCU_2" }, a]).mockResolvedValue([b, a]);
+    vi.mocked(getMatchFull).mockRejectedValueOnce(new Error("Riot 404"))
+      .mockResolvedValue(matchFull({ matchId: b.matchId, queueId: 440, durationSec: 1500 }));
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={2} />);
+    expect(await screen.findByText("Error: Riot 404")).toBeInTheDocument();
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(screen.queryByText("Error: Riot 404")).toBeNull();
+    expect(screen.getByTitle("#9999 · Flex · 25min").className).toContain("bg-accent/20");
+    expect(screen.getByText(/Flex, 25:00/)).toBeVisible();
+  });
+
+  it("keeps a manual A when Riot's copy of a failed B arrives", async () => {
+    const [a, b] = ROWS;
+    vi.mocked(recentMatches).mockResolvedValueOnce([{ ...b, matchId: "LCU_2" }, a]).mockResolvedValue([b, a]);
+    vi.mocked(getMatchFull).mockRejectedValueOnce(new Error("Riot 404"));
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={2} />);
+    await screen.findByText("Error: Riot 404");
+    await act(async () => { fireEvent.click(screen.getByTitle("Aatrox · SoloQ · 30min")); });
+    await act(async () => { window.dispatchEvent(new Event("draftboard:matches-synced")); });
+    expect(screen.getByText(/SoloQ, 30:00/)).toBeVisible();
+    expect(getMatchFull).toHaveBeenLastCalledWith(CFG, a.matchId);
+  });
+
   it("lists recent matches and auto-loads the newest one", async () => {
     await renderView();
     expect(recentMatches).toHaveBeenCalledWith(20);
 
     const first = screen.getByTitle("Aatrox · SoloQ · 30min");
     expect(first).toHaveTextContent("Aatrox");
-    expect(first).toHaveTextContent("W · SoloQ");
+    expect(first).toHaveTextContent("V · SoloQ");
     expect(first.querySelector("img")).toHaveAttribute("src", "aatrox.png");
     expect(first.className).toContain("bg-accent/20");
 
     // Unknown champion falls back to "#id" with no icon.
     const second = screen.getByTitle("#9999 · Flex · 25min");
-    expect(second).toHaveTextContent("L · Flex");
+    expect(second).toHaveTextContent("D · Flex");
     expect(second.querySelector("img")).toBeNull();
 
     expect(getMatchFull).toHaveBeenCalledWith(CFG, "EUW1_1");
@@ -270,6 +478,23 @@ describe("CoachView — match list + loading", () => {
 });
 
 describe("CoachView — errors", () => {
+  it("explains an incomplete automatic report without announcing it or falling back to A", async () => {
+    vi.mocked(getMatchFull).mockResolvedValue(matchFull({ matchId: "EUW1_2", participants: [] }));
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={2} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/análisis/i);
+    expect(voiceCoach.speak).not.toHaveBeenCalled();
+    expect(getMatchFull).not.toHaveBeenCalledWith(CFG, "EUW1_1");
+  });
+
+  it("keeps the result visible when Riot cannot supply analysis", async () => {
+    vi.mocked(getMatchFull).mockRejectedValue(new Error("Riot 403"));
+    render(<CoachView db={db} onClose={vi.fn()} reviewGameId={1} />);
+    const message = await screen.findByRole("alert");
+    expect(message).toHaveTextContent("Aatrox");
+    expect(message).toHaveTextContent("Riot 403");
+    expect(voiceCoach.speak).not.toHaveBeenCalled();
+  });
+
   it("asks for a Riot ID when settings have no puuid", async () => {
     vi.mocked(loadSettings).mockResolvedValue({ ...CFG, puuid: "" } as never);
     await renderView();
@@ -378,6 +603,45 @@ describe("CoachView — AI Coach", () => {
     expect(
       screen.getByText("Pega tu API key (gemini) en Prefs. Groq es gratis.")
     ).toBeInTheDocument();
+  });
+
+  it("cannot be asked for during a game; a review already written can still be read", async () => {
+    setPrefs({ aiCoachEnabled: true, aiProvider: "anthropic", anthropicApiKey: "sk-ant" });
+    vi.mocked(useAiGate).mockReturnValue("game");
+    try {
+      const first = await renderView();
+      expect(aiButton()).toBeDisabled();
+      expect(screen.getByText(/La IA está apagada mientras juegas/)).toHaveAttribute("role", "status");
+      first.unmount();
+      vi.mocked(useAiGate).mockReturnValue("open");
+      const second = await renderView();
+      await act(async () => { fireEvent.click(aiButton()); });
+      expect(aiCoachAnalysis).toHaveBeenCalledTimes(1);
+      second.unmount();
+      vi.mocked(useAiGate).mockReturnValue("game");
+      await renderView();
+      expect(aiButton()).toBeEnabled();
+      await act(async () => { fireEvent.click(aiButton()); });
+      expect(screen.getByText("Juega más seguro en el carril.")).toBeInTheDocument();
+      expect(aiCoachAnalysis).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.mocked(useAiGate).mockReturnValue("open");
+    }
+  });
+
+  it("does not ask the AI again for a game already answered; retry does", async () => {
+    setPrefs({ aiCoachEnabled: true, aiProvider: "anthropic", anthropicApiKey: "sk-ant" });
+    vi.mocked(computeGpi).mockReturnValue(gpi({ laning: 30 }));
+    const { unmount } = await renderView();
+    await act(async () => { fireEvent.click(aiButton()); });
+    expect(aiCoachAnalysis).toHaveBeenCalledTimes(1);
+    unmount();
+    await renderView();
+    await act(async () => { fireEvent.click(aiButton()); });
+    expect(screen.getByText("Juega más seguro en el carril.")).toBeInTheDocument();
+    expect(aiCoachAnalysis).toHaveBeenCalledTimes(1);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Volver a analizar" })); });
+    expect(aiCoachAnalysis).toHaveBeenCalledTimes(2);
   });
 
   it("sends the match context to aiCoachAnalysis and renders the reply", async () => {
@@ -497,7 +761,7 @@ describe("CoachView — AI Coach", () => {
     expect(aiButton()).not.toBeDisabled();
   });
 
-  it("does nothing when the player is not in the match", async () => {
+  it("explains the missing player and does not offer AI for another player's report", async () => {
     setPrefs({ aiCoachEnabled: true, groqApiKey: "gsk" });
     vi.mocked(getMatchFull).mockResolvedValue(
       matchFull({
@@ -505,9 +769,8 @@ describe("CoachView — AI Coach", () => {
       } as Partial<MatchFull>)
     );
     await renderView();
-    await act(async () => {
-      fireEvent.click(aiButton());
-    });
+    expect(screen.getByRole("alert")).toHaveTextContent("El informe no contiene tus datos");
+    expect(screen.queryByRole("button", { name: /Analizar con AI|Analizando/ })).toBeNull();
     expect(aiCoachAnalysis).not.toHaveBeenCalled();
   });
 
@@ -529,6 +792,7 @@ describe("CoachView — AI Coach", () => {
     await act(async () => { fireEvent.click(aiButton()); });
     expect(aiCoachAnalysis).toHaveBeenCalledOnce();
     fireEvent.keyDown(window, { key: "Escape" });
+    vi.mocked(getMatchFull).mockResolvedValue(matchFull({ matchId: "EUW1_2", queueId: 440, durationSec: 1500 }));
     await act(async () => { fireEvent.click(screen.getByTitle("#9999 · Flex · 25min")); });
     await act(async () => { answer.resolve("old reply"); });
     expect(screen.queryByRole("button", { name: "Ver análisis" })).toBeNull();

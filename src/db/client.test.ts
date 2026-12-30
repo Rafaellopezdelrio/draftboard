@@ -1,32 +1,26 @@
 // @vitest-environment jsdom
 //
-// Verify db/client auto-recovery on DB corruption.
-//
-// What we're locking down:
-//   - First Database.load throw -> invoke('db_quarantine_corrupt')
-//     -> Database.load retry -> success -> recovery flag set
-//   - Quarantine failure (file locked, perms) -> rethrow ORIGINAL load
-//     error so the global ErrorScreen shows the real cause
-//   - Cached _db short-circuits re-entry (existing behaviour)
-//
-// Tauri APIs are mocked: @tauri-apps/plugin-sql at the harness level
-// (src/test/setup.ts) returns a happy stub. For these tests we override
-// Database.load with vi.mocked() to simulate failures.
+// The page never opens, updates or replaces the DB. Rust does it before any
+// window exists (tauri.conf.json "preload") and stops the app if it can't.
+// What we're locking down: a page that could open the DB again after a failed
+// update kept working, and writing, behind the "it stopped" message.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Database from "@tauri-apps/plugin-sql";
 import { invoke } from "@tauri-apps/api/core";
+import conf from "../../src-tauri/tauri.conf.json";
+import capability from "../../src-tauri/capabilities/default.json";
 
-// Mock invoke so db_quarantine_corrupt doesn't hit native code.
-vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(),
-}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
-const happyDb = { __isHappy: true } as unknown as Database;
+const select = vi.fn();
+const opened = { select } as unknown as Database;
 
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  vi.spyOn(Database, "get").mockReturnValue(opened);
+  vi.spyOn(Database, "load").mockResolvedValue(opened);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -35,61 +29,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("db/client corruption recovery", () => {
-  it("returns the DB directly when first load succeeds (happy path)", async () => {
-    vi.spyOn(Database, "load").mockResolvedValueOnce(happyDb);
-    const { getDb, didRecoverFromCorruption } = await import("./client");
-    const db = await getDb();
-    expect(db).toBe(happyDb);
+describe("db/client", () => {
+  it("uses the DB Rust opened, once, however many ask for it at the same time", async () => {
+    const { getDb } = await import("./client");
+    const all = await Promise.all(Array.from({ length: 50 }, () => getDb()));
+    expect(new Set(all)).toEqual(new Set([opened]));
+    expect(Database.get).toHaveBeenCalledTimes(1);
+    expect(Database.load).not.toHaveBeenCalled();
+  });
+
+  it("asks for the very DB that is opened before the first window", async () => {
+    const { getDb } = await import("./client");
+    await getDb();
+    const preload = (conf.plugins as { sql?: { preload?: string[] } }).sql?.preload ?? [];
+    expect(preload).toEqual([vi.mocked(Database.get).mock.calls[0]?.[0]]);
+  });
+
+  it("a DB that isn't open fails the query: nothing is opened or moved aside", async () => {
+    select.mockRejectedValue(new Error("database sqlite:lol-draft-advisor.db not loaded"));
+    const { getDb } = await import("./client");
+    const tries = await Promise.allSettled(
+      Array.from({ length: 20 }, async () => (await getDb()).select("SELECT 1"))
+    );
+    expect(tries.every((t) => t.status === "rejected")).toBe(true);
+    expect(Database.load).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
-    expect(didRecoverFromCorruption()).toBe(false);
   });
 
-  it("quarantines + retries when initial load throws, sets recovery flag", async () => {
-    const loadSpy = vi
-      .spyOn(Database, "load")
-      .mockRejectedValueOnce(new Error("file is encrypted or is not a database"))
-      .mockResolvedValueOnce(happyDb);
-    vi.mocked(invoke).mockResolvedValueOnce("/path/to/corrupt-12345.db");
-
-    const { getDb, didRecoverFromCorruption, consumeCorruptionRecovery } =
-      await import("./client");
-    const db = await getDb();
-    expect(db).toBe(happyDb);
-    expect(loadSpy).toHaveBeenCalledTimes(2);
-    expect(invoke).toHaveBeenCalledWith("db_quarantine_corrupt");
-    expect(didRecoverFromCorruption()).toBe(true);
-    consumeCorruptionRecovery();
-    expect(didRecoverFromCorruption()).toBe(false);
-  });
-
-  it("rethrows ORIGINAL load error when quarantine fails", async () => {
-    const original = new Error("file is encrypted or is not a database");
-    vi.spyOn(Database, "load").mockRejectedValueOnce(original);
-    vi.mocked(invoke).mockRejectedValueOnce(new Error("permission denied"));
-
-    const { getDb, didRecoverFromCorruption } = await import("./client");
-    await expect(getDb()).rejects.toBe(original);
-    expect(didRecoverFromCorruption()).toBe(false);
-  });
-
-  it("rethrows ORIGINAL when quarantine succeeds but retry load also fails", async () => {
-    const original = new Error("malformed DB");
-    vi.spyOn(Database, "load")
-      .mockRejectedValueOnce(original)
-      .mockRejectedValueOnce(new Error("still cant open"));
-    vi.mocked(invoke).mockResolvedValueOnce("/quarantine/path.db");
-
-    const { getDb } = await import("./client");
-    await expect(getDb()).rejects.toBe(original);
-  });
-
-  it("caches the DB connection across calls", async () => {
-    const loadSpy = vi.spyOn(Database, "load").mockResolvedValueOnce(happyDb);
-    const { getDb } = await import("./client");
-    const a = await getDb();
-    const b = await getDb();
-    expect(a).toBe(b);
-    expect(loadSpy).toHaveBeenCalledTimes(1);
+  it("the window has no permission to open a DB", () => {
+    expect(capability.permissions).not.toContain("sql:default"); // includes load
+    expect(capability.permissions).not.toContain("sql:allow-load");
+    expect(capability.permissions).toEqual(expect.arrayContaining(["sql:allow-select", "sql:allow-execute"]));
   });
 });

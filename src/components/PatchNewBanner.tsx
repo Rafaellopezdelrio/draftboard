@@ -15,7 +15,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Sparkles, X } from "lucide-react";
 import { usePrefsStore } from "../state/prefsStore";
-import { getLatestPatchSummary, type PatchChange } from "../services/patchNotes";
+import { useRetryTick } from "../hooks/useRetryTick";
+import { getLatestPatchSummary, type PatchChange, type PatchSummary } from "../services/patchNotes";
 import { displayPatch } from "../data/patchDisplay";
 import type { ChampionDb } from "../types/champion";
 import type { ChampionMasteryDto } from "../services/riotApi";
@@ -38,6 +39,9 @@ export function PatchNewBanner({ db, masteries, onOpenDetail }: Props) {
   const setPref = usePrefsStore((s) => s.set);
   const [summary, setSummary] = useState<AffectedSummary | null>(null);
   const [hasNotes, setHasNotes] = useState(false);
+  // The answer that couldn't be read, if the last one couldn't.
+  const [unread, setUnread] = useState<PatchSummary | null>(null);
+  const again = useRetryTick(unread, db.patch);
 
   // Compare on the MINOR patch (X.Y) not the build version (X.Y.Z). DDragon
   // ships incremental builds within a patch (16.10.1 → 16.10.2 → ...) that
@@ -53,6 +57,7 @@ export function PatchNewBanner({ db, masteries, onOpenDetail }: Props) {
     (async () => {
       const notes = await getLatestPatchSummary(db.patch);
       if (cancelled) return;
+      setUnread(notes?.unread ? notes : null);
       if (!notes || notes.changes.length === 0) {
         setSummary({ buffs: [], nerfs: [], reworks: [] });
         setHasNotes(false);
@@ -79,7 +84,7 @@ export function PatchNewBanner({ db, masteries, onOpenDetail }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [db, masteries, isNewPatch]);
+  }, [db, masteries, isNewPatch, again]);
 
   if (!isNewPatch) return null;
 
@@ -130,7 +135,7 @@ export function PatchNewBanner({ db, masteries, onOpenDetail }: Props) {
           ) : hasNotes ? (
             <span className="text-white/50">{t("patchBanner.noChange")}</span>
           ) : (
-            <span className="text-white/50">{t("patchBanner.notIndexed")}</span>
+            summary && <span className="text-white/50">{t(unread ? "patchBanner.unread" : "patchBanner.notIndexed")}</span>
           )}
         </p>
       </div>

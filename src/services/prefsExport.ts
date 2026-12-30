@@ -12,15 +12,16 @@
 //   - API keys (groqApiKey, geminiApiKey, anthropicApiKey) are
 //     REDACTED by default. The user has to explicitly opt into
 //     `includeSecrets: true` if they're exporting for their own backup.
-//   - On import, redacted keys (the literal string "***REDACTED***")
-//     are dropped instead of overwriting the user's current keys with
-//     placeholder garbage.
+//   - A file never sets where data goes, what the player agreed to, or a
+//     key: whoever wrote it could be someone else. See PROTECTED_KEYS. The
+//     restore of a whole DB follows the same rule (src-tauri/src/db_admin.rs).
 //
 // Schema versioning:
 //   - Every export carries `schemaVersion`. The importer rejects
 //     anything with a version it doesn't understand so we never apply
 //     a future-shape payload to an old build.
 
+import { i18n } from "../i18n";
 import { DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 
 /** Bump when the exported shape changes in a way that breaks older
@@ -28,8 +29,7 @@ import { DEFAULT_PREFS, type Preferences } from "../state/prefsStore";
 export const PREFS_EXPORT_SCHEMA_VERSION = 1;
 
 /** Sentinel value used in place of a real secret when exporting without
- * `includeSecrets`. The importer recognises this and drops the key
- * instead of clobbering the user's existing value. */
+ * `includeSecrets`. */
 export const REDACTED_PLACEHOLDER = "***REDACTED***";
 
 /** Keys whose values are secret-bearing. Listed explicitly so a new
@@ -41,13 +41,27 @@ const SECRET_KEYS: ReadonlyArray<keyof Preferences> = [
   "anthropicApiKey",
 ];
 
+/** Where data goes and what the player agreed to. Set by hand on each PC:
+ * never exported, never imported. */
+const CONSENT_KEYS: ReadonlyArray<keyof Preferences> = [
+  "riotProxyUrl",
+  "termsAcceptedAt",
+  "termsAcceptedVersion",
+  "telemetryEnabled",
+  // Which AI receives the chats, and whether it is asked by itself.
+  "aiProvider",
+  "aiCoachEnabled",
+];
+
+/** What an import leaves as it was, whatever the file says. */
+const PROTECTED_KEYS: ReadonlyArray<keyof Preferences> = [...CONSENT_KEYS, ...SECRET_KEYS];
+
 /** Keys that are NEVER exported regardless of opts. These are
  * session-local state (acceptance timestamps, last-shown versions,
  * overlay offsets) that would corrupt the new machine's state if
  * imported. */
 const NEVER_EXPORT: ReadonlyArray<keyof Preferences> = [
-  "termsAcceptedAt",
-  "termsAcceptedVersion",
+  ...CONSENT_KEYS,
   "lastChangelogVersionShown",
   "overlayOffsetX",
   "overlayOffsetY",
@@ -114,28 +128,28 @@ export function exportPrefsToJson(
 }
 
 export type ImportResult =
-  | { ok: true; applied: Partial<Preferences>; ignored: string[] }
+  | { ok: true; applied: Partial<Preferences>; ignored: string[]; protectedKeys: string[] }
   | { ok: false; error: string };
 
 /** Parse + validate + sanitise a JSON envelope. Returns the prefs
  * delta the caller should apply (e.g. via `set` calls), plus a list
- * of keys that were dropped (unknown keys, redacted secrets, type
- * mismatches). NEVER throws — all failure cases return ok:false. */
+ * of keys that were dropped (unknown keys, type mismatches) and those of
+ * PROTECTED_KEYS that the file tried to set. NEVER throws — all failure cases return ok:false. */
 export function importPrefs(jsonText: string): ImportResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
   } catch (e) {
-    return { ok: false, error: `JSON inválido: ${(e as Error).message}` };
+    return { ok: false, error: i18n.t("dataPrivacy.importError.json", { error: (e as Error).message }) };
   }
   if (!parsed || typeof parsed !== "object") {
-    return { ok: false, error: "El archivo no contiene un objeto JSON" };
+    return { ok: false, error: i18n.t("dataPrivacy.importError.object") };
   }
   const env = parsed as Partial<PrefsExportEnvelope>;
   if (env.app !== "draftboard") {
     return {
       ok: false,
-      error: "El archivo no parece de Draftboard (falta el campo 'app')",
+      error: i18n.t("dataPrivacy.importError.app"),
     };
   }
   if (
@@ -144,49 +158,48 @@ export function importPrefs(jsonText: string): ImportResult {
   ) {
     return {
       ok: false,
-      error: `Versión de esquema no soportada: ${env.schemaVersion}`,
+      error: i18n.t("dataPrivacy.importError.schema", { version: String(env.schemaVersion) }),
     };
   }
   if (!env.prefs || typeof env.prefs !== "object") {
-    return { ok: false, error: "El archivo no contiene 'prefs'" };
+    return { ok: false, error: i18n.t("dataPrivacy.importError.prefs") };
   }
 
   const applied: Partial<Preferences> = {};
   const ignored: string[] = [];
+  const protectedKeys: string[] = [];
+  const ignore = (key: string, why: string) => ignored.push(`${key} (${i18n.t(`dataPrivacy.importIgnored.${why}`)})`);
   const incoming = env.prefs as Record<string, unknown>;
 
   for (const [key, value] of Object.entries(incoming)) {
     // Reject keys that aren't part of the known shape — protects against
     // a malformed or future-schema payload silently poisoning the store.
-    if (!(key in DEFAULT_PREFS)) {
-      ignored.push(`${key} (desconocida)`);
+    // Own keys only: "__proto__" and the like are not preferences.
+    if (!Object.keys(DEFAULT_PREFS).includes(key)) {
+      ignore(key, "unknown");
       continue;
     }
     const typed = key as keyof Preferences;
-    if (NEVER_EXPORT.includes(typed)) {
-      ignored.push(`${key} (no importable)`);
+    if (PROTECTED_KEYS.includes(typed)) {
+      // An empty key is what a normal export has: nothing was tried.
+      if (value !== "") protectedKeys.push(key);
       continue;
     }
-    // Redacted secrets must NOT overwrite the user's current value.
-    if (
-      SECRET_KEYS.includes(typed) &&
-      typeof value === "string" &&
-      value === REDACTED_PLACEHOLDER
-    ) {
-      ignored.push(`${key} (redactada)`);
+    if (NEVER_EXPORT.includes(typed)) {
+      ignore(key, "notImportable");
       continue;
     }
     // Type-check against the default's type. We don't have full schema
     // metadata, so we compare typeof — sufficient to catch JSON-injection
     // of objects where we expect booleans/strings/numbers.
-    const expectedType = typeof DEFAULT_PREFS[typed];
-    if (typeof value !== expectedType && value !== null) {
-      ignored.push(`${key} (tipo incorrecto)`);
+    // (No importable preference can be null.)
+    if (value === null || typeof value !== typeof DEFAULT_PREFS[typed]) {
+      ignore(key, "wrongType");
       continue;
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (applied as any)[typed] = value;
   }
 
-  return { ok: true, applied, ignored };
+  return { ok: true, applied, ignored, protectedKeys };
 }

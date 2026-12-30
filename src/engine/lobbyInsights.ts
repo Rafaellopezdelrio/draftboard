@@ -41,27 +41,6 @@ function reliability(p: ScoutedPlayer): number {
   return rv + wrAdj;
 }
 
-// Smurf window: a ranked account below this level is a fresh account climbing.
-const SMURF_LEVEL = 80;
-// Either a small ranked sample or a strong win rate confirms "climbing fast",
-// so a genuine low-level returning player isn't over-flagged on level alone.
-const SMURF_GAMES = 60;
-const SMURF_WR = 0.58;
-
-/**
- * Smurf heuristic from LCU-only data (ToS-safe): a ranked account at a low
- * level = a new account climbing fast — the signal Porofessor surfaces. Pure
- * so the panel badge and any engine read share ONE definition instead of the
- * panel re-deriving its own inline version.
- */
-export function isSmurf(p: ScoutedPlayer): boolean {
-  if (!p.loaded || p.level <= 0 || p.level >= SMURF_LEVEL) return false;
-  if (!p.soloRank || p.soloRank === "IRON IV") return false;
-  // A losing record is a real new player, not a smurf climbing.
-  if (p.soloWinRate < 0.5) return false;
-  return p.soloGames < SMURF_GAMES || p.soloWinRate >= SMURF_WR;
-}
-
 // Language-neutral stat line used as a {{stat}} param inside localized
 // reasons (e.g. "GOLD II, 55% · 30g"). "unranked" stays as LoL jargon.
 function fmt(p: ScoutedPlayer): string {
@@ -223,7 +202,8 @@ export interface LiveCell {
 export function playerTags(p: ScoutedPlayer, live: LiveCell | undefined): Array<{ key: string; params?: Record<string, number>; bad: boolean }> {
   const out: Array<{ key: string; params?: Record<string, number>; bad: boolean }> = [];
   const champ = live?.championId || p.championId;
-  if (champ && p.champGames && !p.champGames[champ]) out.push({ key: "lobby.tags.firstTime", bad: true });
+  // No game seen at all (hidden or empty history) says nothing about the champion.
+  if (champ && p.champGames && Object.keys(p.champGames).length > 0 && !p.champGames[champ]) out.push({ key: "lobby.tags.firstTime", bad: true });
   const pos = live?.position.toUpperCase();
   if (p.mainRole && pos && pos !== p.mainRole) out.push({ key: "lobby.tags.offRole", bad: true });
   if (p.streak) out.push({ key: p.streak.win ? "lobby.tags.winStreak" : "lobby.tags.lossStreak", params: { n: p.streak.n }, bad: !p.streak.win });

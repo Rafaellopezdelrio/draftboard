@@ -53,7 +53,7 @@ describe("useLiveGame — loading-screen vs in-game gate", () => {
   it("loading screen (gameTime = -55) → inGame FALSE (the bug)", async () => {
     mockInvoke.mockResolvedValue({
       activePlayer: { currentGold: 500, level: 1, summonerName: "Me" },
-      allPlayers: [{ team: "ORDER" }],
+      allPlayers: [{ team: "ORDER", championName: "Lux", level: 1, scores: { kills: 0, deaths: 0, assists: 0, creepScore: 0 }, items: [] }],
       events: { Events: [] },
       gameData: { gameMode: "ARAM", gameTime: -55.4, mapNumber: 12 },
     });
@@ -262,6 +262,27 @@ describe("useLiveGame — main window singleton poller", () => {
     await advance(10000);
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(result.current.inGame).toBe(true);
+  });
+
+  it("drops the last snapshot on game end while hidden, even if a pending poll returns late", async () => {
+    let finish!: (value: ReturnType<typeof rawSnapshot>) => void;
+    mockInvoke.mockResolvedValueOnce(rawSnapshot(600))
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue(rawSnapshot(10));
+    const { useLiveGame, clearLiveGameAfterMatch } = await loadModule();
+    const { result } = renderHook(() => useLiveGame());
+    await advance(2000);
+    expect(result.current.inGame).toBe(true);
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    act(() => clearLiveGameAfterMatch());
+    expect(result.current.inGame).toBe(false);
+    finish(rawSnapshot(602));
+    await advance(10000);
+    expect(result.current.snapshot).toBeNull();
+    expect(mockInvoke).toHaveBeenCalledTimes(2);
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    await advance(10000);
+    expect(result.current.snapshot?.gameData.gameTime).toBe(10);
   });
 
   it("replays the current state to a late subscriber without a new fetch", async () => {

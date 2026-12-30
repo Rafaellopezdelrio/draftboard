@@ -15,7 +15,11 @@ import { getMatchFull, type MatchFull } from "./riotApi";
 import { __testOnly_resetMatchCache, cachedMatch, forgetMatches, getMatchFullCached, loadMatches, riotMatchId } from "./matchCache";
 
 const cfg = { apiKey: "", region: "euw1" as const, riotIdName: "", riotIdTag: "" };
-const full = (matchId: string) => ({ matchId, durationSec: 1, endTsMs: 1, queueId: 420, participants: [], teams: [] }) as MatchFull;
+const PLAYER = {
+  puuid: "p", participantId: 1, championId: 1, teamId: 100, win: true, kills: 0, deaths: 0, assists: 0, cs: 0, goldEarned: 0,
+  champLevel: 1, totalDamageDealtToChampions: 0, totalDamageTaken: 0, visionScore: 0, items: [],
+};
+const full = (matchId: string) => ({ matchId, durationSec: 1, endTsMs: 1, queueId: 420, participants: [PLAYER], teams: [] }) as unknown as MatchFull;
 
 beforeEach(() => {
   store.clear();

@@ -59,13 +59,13 @@ export function buildTipsPrompts(
     language === "en"
       ? `You are a pro League of Legends coach. Give EXACTLY 4 short, specific tips ` +
         `for playing this champion in this role on the current meta. Each tip: one ` +
-        `line, max 14 words, actionable (mechanic / timing / wave / trade / matchup / ` +
-        `power spike). No numbering, no fluff, no generic advice like "play safe". ` +
+        `line, max 14 words, specific (mechanic / timing / wave / trade / matchup / ` +
+        `power spike). State facts and give alternatives ('you can A or B'): never give orders or a single mandatory play. No numbering, no fluff, no generic advice like "play safe". ` +
         `One tip per line.`
       : `Eres un coach pro de League of Legends. Da EXACTAMENTE 4 tips CORTOS y ` +
         `específicos para jugar este campeón en este rol en el meta actual. Cada tip: ` +
-        `una línea, máximo 14 palabras, accionable (mecánica / timing / wave / trade / ` +
-        `matchup / power spike). Sin numeración, sin relleno, sin generalidades tipo ` +
+        `una línea, máximo 14 palabras, concreto (mecánica / timing / wave / trade / ` +
+        `matchup / power spike). Describe hechos y da alternativas ('puedes A o B'): nunca des órdenes ni una única jugada obligatoria. Sin numeración, sin relleno, sin generalidades tipo ` +
         `"juega seguro". Un tip por línea.`;
   const user =
     language === "en"

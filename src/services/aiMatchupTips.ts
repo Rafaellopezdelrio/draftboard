@@ -4,6 +4,7 @@
 import { getDb, isTauri } from "../db/client";
 import { plainStyle } from "./aiStyle";
 import { callAi, type AiProvider } from "./aiProvider";
+import { withoutOrders } from "../i18n/orders";
 import { isLaneOpponent } from "../data/matchupTips";
 import type { Role } from "../types/champion";
 
@@ -14,12 +15,13 @@ function isLaneMatchup(position: string, enemyPosition: string | null | undefine
   return isLaneOpponent(position as Role, enemyPosition as Role | null);
 }
 
-/** Value stored in the `position` column. Same-role matchups keep the bare
- *  role (old rows stay valid); anything else gets its own key so laning
- *  tips cached for off-lane enemies are never reused. */
-export function matchupCacheKey(position: string, enemyPosition?: string | null): string {
-  if (enemyPosition === undefined || enemyPosition === position) return position;
-  return `${position}|vs:${enemyPosition ?? "?"}`;
+/** Value stored in the `position` column. Off-lane enemies get their own key
+ *  so laning tips are never reused for them. The language too: switching it
+ *  used to show the tips written in the other one. "v2": rows from before the
+ *  "facts and options, never orders" prompt stay in the DB but aren't shown. */
+export function matchupCacheKey(position: string, enemyPosition?: string | null, language: "es" | "en" = "es"): string {
+  if (enemyPosition === undefined || enemyPosition === position) return `v2:${language}:${position}`;
+  return `v2:${language}:${position}|vs:${enemyPosition ?? "?"}`;
 }
 
 export interface AiMatchupTips {
@@ -36,10 +38,11 @@ export async function getCachedMatchupTips(
   championB: number,
   position: string,
   patch: string,
-  enemyPosition?: string | null
+  enemyPosition?: string | null,
+  language?: "es" | "en"
 ): Promise<AiMatchupTips | null> {
   if (!isTauri()) return null;
-  const key = matchupCacheKey(position, enemyPosition);
+  const key = matchupCacheKey(position, enemyPosition, language);
   const db = await getDb();
   const rows = await db.select<
     Array<{
@@ -104,48 +107,52 @@ export async function generateMatchupTips(
       input.championB,
       input.position,
       input.patch,
-      input.enemyPosition
+      input.enemyPosition,
+      input.language
     );
     if (cached) return cached.tipsText;
   }
-  const key = matchupCacheKey(input.position, input.enemyPosition);
+  const key = matchupCacheKey(input.position, input.enemyPosition, input.language);
 
   const en = input.language === "en";
   // Short on purpose: champ select is fast (Rafael, 07/12: "detallados pero
   // no un textaco"). One line per moment of the game.
-  const systemPrompt = `Eres un coach pro de League of Legends. Das consejos de matchup concretos, basados en mecánicas reales (habilidades, enfriamientos, niveles, objetos). NADA de generalidades. Cada línea, una o dos frases cortas: máximo 25 palabras. ${en ? "Respond in English." : "Responde en español de España: tú, nunca vos."} Nombres de habilidades, objetos y runas ${en ? "in English" : "en español, como en el cliente de LoL en España"}.
+  const systemPrompt = `Eres un coach pro de League of Legends. Das consejos de matchup concretos, basados en mecánicas reales (habilidades, enfriamientos, niveles, objetos). NADA de generalidades. Describe hechos y da alternativas ("puedes A o B"): nunca des órdenes ni una única jugada obligatoria. Cada línea, una o dos frases cortas: máximo 25 palabras. ${en ? "Respond in English." : "Responde en español de España: tú, nunca vos."} Nombres de habilidades, objetos y runas ${en ? "in English" : "en español, como en el cliente de LoL en España"}.
 
 ${plainStyle(en ? "en" : "es", { closingTip: false })}`;
 
   const L = en
-    ? { early: "Levels 1-3", six: "At 6", fights: "Teamfights", threat: "How they threaten you", play: "How to play it", item: "Item" }
-    : { early: "Niveles 1-3", six: "A nivel 6", fights: "Peleas", threat: "Cómo te amenaza", play: "Cómo jugarle", item: "Objeto" };
+    ? { early: "Levels 1-3", six: "At 6", fights: "Teamfights", threat: "How they threaten you", play: "Your options", item: "Item" }
+    : { early: "Niveles 1-3", six: "A nivel 6", fights: "Peleas", threat: "Cómo te amenaza", play: "Tus opciones", item: "Objeto" };
 
   const userPrompt = isLaneMatchup(input.position, input.enemyPosition)
     ? `Matchup: yo juego ${input.championAName} ${input.position}, enemigo es ${input.championBName} ${input.enemyPosition ?? input.position}. Parche ${input.patch}.
 
 Dame exactamente 3 líneas, con este formato:
-**${L.early}:** quién gana la línea al principio. Cómo tradear: qué habilidad esperar a que gaste, cuándo pegar y cuándo irte.
-**${L.six}:** qué cambia con las definitivas y qué respetar.
-**${L.fights}:** cómo jugarle cuando os juntáis todos y, si hace falta, un objeto contra él.
+**${L.early}:** quién suele ganar la línea al principio y por qué, y qué habilidad suya deja un hueco cuando la gasta.
+**${L.six}:** qué cambia con las definitivas y qué riesgo tiene cada uno.
+**${L.fights}:** qué opciones hay cuando os juntáis todos y, si viene al caso, qué objetos ayudan contra él.
 
 Nada de intro ni despedida.`
     : `Yo juego ${input.championAName} ${input.position}. ${input.championBName} es del equipo enemigo y juega ${input.enemyPosition ?? "un rol desconocido"}: NO es mi rival de línea, no me des consejos de línea contra él. Parche ${input.patch}.
 
 Dame exactamente 3 líneas, con este formato:
 **${L.threat}:** su forma de entrar o de hacer daño en peleas y escaramuzas, y su momento fuerte.
-**${L.play}:** qué hacer desde mi rol (emboscadas, rotaciones, peleas).
-**${L.item}:** un objeto contra él y por qué.
+**${L.play}:** qué opciones tengo desde mi rol (emboscadas, rotaciones, peleas).
+**${L.item}:** dos objetos posibles contra él y qué da cada uno.
 
 Nada de intro ni despedida.`;
 
-  const text = await callAi({
+  const answer = await callAi({
     provider: input.provider,
     apiKey: input.apiKey,
     systemPrompt,
     userPrompt,
     maxTokens: 400,
   });
+  // Shown in champ select and in game: whatever is still an order is left out.
+  const text = withoutOrders(answer, en ? "en" : "es");
+  if (!text) throw new Error("the AI only answered with orders");
 
   await saveMatchupTips({
     championA: input.championA,

@@ -41,3 +41,6 @@ Tauri-plugin-sql runs these in order on app start. Tracked in the
 | 10 | `010_match_vision_gold.sql` | Per-match vision score + gold earned (nullable) for leak analysis |
 | 11 | `011_match_account.sql` | Account (Riot puuid) per match: a smurf's games never mix with the main's |
 | 12 | `012_draft_team_mode.sql` | Team mode on/off + team style per draft (NULL = stored before v12) |
+| 13 | `013_draft_game.sql` | Game each draft ended in (0 = dodge) + account, so a game counts one draft only |
+| 14 | `014_match_per_account.sql` | One row per game and account (`matches` and `drafts` are copied): a game two accounts share stays in both histories. Drafts store their region |
+| 15 | `015_coach_per_account.sql` | Account per coach memory, chat and training plan (NULL = stored before, owner unknown) |

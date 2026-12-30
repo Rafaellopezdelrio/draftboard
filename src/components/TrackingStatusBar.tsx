@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { Wifi, WifiOff, Swords, Activity, Clock } from "lucide-react";
-import type { LcuStatus } from "../services/lcuService";
+import type { LcuChampSelectSession, LcuStatus } from "../services/lcuService";
 import type { GamePhase } from "../state/inGameDetection";
 import { useDraftStore } from "../state/draftStore";
 import { useLiveGame } from "../hooks/useLiveGame";
@@ -20,9 +20,10 @@ import { useLiveGame } from "../hooks/useLiveGame";
 interface Props {
   lcuStatus: LcuStatus;
   gamePhase: GamePhase | null;
+  actions?: LcuChampSelectSession["actions"];
 }
 
-export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
+export function TrackingStatusBar({ lcuStatus, gamePhase, actions }: Props) {
   const { t } = useTranslation();
   // Only the three slot arrays are read (for hasDraftData); shallow-select so
   // the always-mounted bar doesn't re-render on every unrelated store mutation
@@ -39,19 +40,17 @@ export function TrackingStatusBar({ lcuStatus, gamePhase }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  // Last LCU update timestamp comes from the draft store's last setPick
-  // mutation. We can't track it directly; instead we infer from whether
-  // we have a draft state and what phase the game is in.
-  const hasDraftData =
-    draftState.ally.some((s) => s.championKey) ||
-    draftState.enemy.some((s) => s.championKey) ||
-    draftState.bans.ally.length > 0 ||
-    draftState.bans.enemy.length > 0;
-
-  const banCount = draftState.bans.ally.length + draftState.bans.enemy.length;
-  const pickCount =
-    draftState.ally.filter((s) => s.championKey).length +
-    draftState.enemy.filter((s) => s.championKey).length;
+  // The board includes hovers and empty slots. Count locks when the client supplies actions.
+  const turns = actions?.flat() ?? [];
+  const locked = turns.filter((a) => a?.completed && a.championId > 0);
+  const banCount = turns.some((a) => a?.type === "ban")
+    ? locked.filter((a) => a.type === "ban").length
+    : draftState.bans.ally.filter(Boolean).length + draftState.bans.enemy.filter(Boolean).length;
+  const pickCount = turns.length
+    ? locked.filter((a) => a.type === "pick").length
+    : draftState.ally.filter((s) => s.championKey).length +
+      draftState.enemy.filter((s) => s.championKey).length;
+  const hasDraftData = turns.length > 0 || banCount + pickCount > 0;
 
   // Live game freshness — green if we have a snapshot fresher than 10s.
   // Yellow if stale (>10s), red if no snapshot when phase=InProgress.

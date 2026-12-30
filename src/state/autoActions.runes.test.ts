@@ -47,7 +47,7 @@ describe("pickAutoRunePage", () => {
       runes: [opggRunes(0.2, "Electrocute"), opggRunes(0.6, "Dark Harvest")],
     } as unknown as opgg.OpggBuild);
     const page = await pickAutoRunePage(db, "141", "JUNGLE");
-    expect(page?.name).toBe("Draftboard · Kayn JUNGLE");
+    expect(page?.name).toBe("Five Shift · Kayn JUNGLE");
     expect(page?.selectedPerkIds[0]).toBe(8128); // Dark Harvest, the 60% page
     expect(lolvvv.fetchLolvvvBuild).toHaveBeenCalled(); // asked first
   });
@@ -59,7 +59,7 @@ describe("pickAutoRunePage", () => {
       runePage: { primaryStyleId: 8000, subStyleId: 8300, selectedPerkIds: [8010, 9111, 9104, 8017, 8347, 8304, 5005, 5008, 5001], pickRate: 0.9 },
     } as unknown as lolvvv.LolvvvBuild);
     const page = await pickAutoRunePage(db, "141", "JUNGLE");
-    expect(page).toMatchObject({ name: "Draftboard · Kayn JUNGLE", primaryStyleId: 8000 });
+    expect(page).toMatchObject({ name: "Five Shift · Kayn JUNGLE", primaryStyleId: 8000 });
     expect(opgg.fetchOpggBuild).not.toHaveBeenCalled();
   });
 
@@ -70,7 +70,7 @@ describe("pickAutoRunePage", () => {
     const SHARDS = [5008, 5008, 5001];
     vi.mocked(agg.loadAggregatedRunes).mockResolvedValue({ primaryStyle: 8100, subStyle: 8300, perks: PERKS, shards: SHARDS } as never);
     const page = await pickAutoRunePage(db, "141", "JUNGLE");
-    expect(page).toEqual({ name: "Draftboard · Kayn JUNGLE", primaryStyleId: 8100, subStyleId: 8300, selectedPerkIds: [...PERKS, ...SHARDS] });
+    expect(page).toEqual({ name: "Five Shift · Kayn JUNGLE", primaryStyleId: 8100, subStyleId: 8300, selectedPerkIds: [...PERKS, ...SHARDS] });
   });
 
   it("returns null when no source has a page", async () => {
@@ -108,7 +108,7 @@ describe("queueRuneApply", () => {
     await a;
     await b;
     // Only Kayn reached the client; Annie's late page was dropped.
-    expect(vi.mocked(lcu.applyRunesResult).mock.calls.map((c) => c[0].name)).toEqual(["Draftboard · Kayn JUNGLE"]);
+    expect(vi.mocked(lcu.applyRunesResult).mock.calls.map((c) => c[0].name)).toEqual(["Five Shift · Kayn JUNGLE"]);
   });
 
   it("calls onFail when no source has a page, so a later lock can retry", async () => {

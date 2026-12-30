@@ -1,6 +1,47 @@
 {
+  "shift": {
+    "emptyRoom": {
+      "emptyTitle": "You don’t have a team yet",
+      "create": "Create a team",
+      "join": "Join a team",
+      "soon": "Coming soon",
+      "vacant": "Unassigned",
+      "emptyPlan": "Your team’s plan will appear here.",
+      "emptyMatches": "Games you play together will appear here."
+    },
+    "team": "Team",
+    "room": "Locker room",
+    "myTeam": "My team  /  5 vs 5",
+    "sampleTeam": "Sample team",
+    "record": "12 wins · 8 losses",
+    "prepare": "Prepare draft",
+    "five": "Starting five",
+    "analyze": "Scout opponent",
+    "games": "{{count}} games",
+    "activePlan": "Active plan",
+    "plan": "Lower river control",
+    "call": "Orianna pushes mid. Jarvan IV and Rakan enter river together. Give it up without bot priority.",
+    "board": "Playbook",
+    "openBoard": "Open playbook",
+    "recent": "Recent games",
+    "review": "Review",
+    "profileOptions": "More profile options",
+    "myProfile": "My profile",
+    "findPlayer": "Find player",
+    "game": "Game",
+    "liveSoon": "Available once the game loads",
+    "samples": "Sample data · All Team tabs are demos.",
+    "about": "About the demo",
+    "more": "More",
+    "demoOnly": "Preview only. This team feature is not available yet.",
+    "close": "Back to locker room",
+    "inGame": "Available outside champ select and games",
+    "manual": "Open manual draft",
+    "automatic": "Draft opens when champion select starts.",
+    "sampleSolo": "SoloQ · Sample data"
+  },
   "app": {
-    "title": "Draftboard",
+    "title": "Five Shift",
     "subtitle": "Pro-level LoL draft advisor"
   },
   "nav": {
@@ -43,33 +84,33 @@
     "subtitle": "tactical priority",
     "phaseTooltip": "When: {{phase}}",
     "rules": {
-      "enemyPokeSiege": "They hurt you from range. Ward, don't stand there taking hits in lane, and look for short fights before they wear you down.",
-      "enemyEngageFrontBack": "Stand behind your tanks. If they start the fight, they win it: wait until they use their way in.",
-      "enemyPickBurst": "They kill you in one go if you're alone. Don't ward without company and stay together from minute 14 to 30.",
-      "enemyScalingLate": "You're stronger now. Force objectives and fights before minute 25: if the game drags on, they win.",
-      "enemyEarlySkirmish": "They're very strong from minute 5 to 15. Play the early game carefully and wait for mid game.",
-      "enemySplit14": "One of them will push a side lane alone. Call it when they vanish and have your team fight 4 v 4 in the middle.",
-      "allyScalingLate": "Your team wins if the game goes long. Better to lose a bit of lane than die trying to win it. Farm until minute 25.",
-      "allyEngageHard": "Your team is good at starting fights. Call fights at objectives and don't waste that on small skirmishes.",
-      "allySplitPush": "Push the side lane away from the objective. If they send someone to stop you, your team fights with the edge.",
-      "dmgApVsAd": "Almost all their damage is magic. Your tank or support should buy magic resist early.",
-      "dmgAdVsAp": "Almost all their damage is physical. Your tank should buy armor, and you too if you're fragile.",
-      "trueDmg": "Several enemies deal true damage: health alone won't save you. Mix health, resistances and ways to escape.",
-      "myHypercarry": "{{name}} wins the game late. Ask your team to protect you and stay at the back in fights.",
-      "myLongRangeVsDive": "They'll jump on you: ward the river and buy Zhonya's or Guardian Angel (or Quicksilver Sash). Once they've used their way in, it's your moment.",
-      "defaultMixed": "Even teams. Play for objectives: dragons first, then Baron, and finish with the soul or the Elder Dragon.",
-      "roleJungleScaling": "Jungle: track their jungler and farm safely. Don't force ganks that slow your team down.",
-      "roleJungleEarly": "Jungle: they fight early. Stay near your lanes, defend them from their ganks and don't let them set the pace.",
-      "roleJungleDefault": "Jungle: you decide when the team goes to each objective. Go to each dragon when your lanes have their wave pushed.",
-      "roleSupportPick": "Support: your wards stop their ambushes. Light up the sides and the river before each objective.",
-      "roleSupportEngage": "Support: you can start fights. Do it at objectives, not in an empty lane.",
-      "roleSupportDefault": "Support: you win the map with vision. Buy a control ward every time you go back and clear theirs.",
-      "roleMidPoke": "Mid: push your waves to buy time and move to help when they push your tower.",
-      "roleMidDefault": "Mid: once your wave is pushed, go help other lanes or objectives. The map is where you matter most.",
-      "roleAdcDive": "Bot: where you stand is everything, they'll jump on you. Don't show yourself on the sides and keep your defensive spell for fights.",
-      "roleAdcDefault": "Bot: in every fight, find the spot where you can hit safely and hit from there.",
-      "roleTopDive": "Top: keep Teleport to join fights from the side. You matter more arriving that way than staying alone up top.",
-      "roleTopDefault": "Top: decide whether to push alone or join the team based on the objective. Call it before using Teleport for each dragon or Baron."
+      "enemyPokeSiege": "Their comp hurts from range. Wards, short fights or going in before health bars drop usually work.",
+      "enemyEngageFrontBack": "They have tanks and engage: if they start, they have the edge. Options: play behind your tanks or wait until their engage is used.",
+      "enemyPickBurst": "They kill anyone alone in one go, mostly from minute 14 to 30. Options: ward with company or move as a group.",
+      "enemyScalingLate": "You're stronger before minute 25; they get better if the game goes long. Options: contest early objectives or look for favorable fights.",
+      "enemyEarlySkirmish": "Their best stretch is minute 5 to 15. Options: reach mid game without giving much away or fight only with numbers.",
+      "enemySplit14": "One of them pushes a side lane well alone. Options: send someone to hold them or play the 4v4 in the middle.",
+      "allyScalingLate": "Your team gets better in a long game, mostly from minute 25. Giving up a bit of lane early costs less than dying.",
+      "allyEngageHard": "Your team starts fights well. It pays off most near objectives and less in random skirmishes.",
+      "allySplitPush": "You can push a side lane while the objective is on the other side: if they send someone, the rest fight with one more.",
+      "dmgApVsAd": "Almost all their damage is magic: magic resist gives you more value, mostly on tank and support.",
+      "dmgAdVsAp": "Almost all their damage is physical: armor gives you more value, mostly on the tank and squishies.",
+      "trueDmg": "Several enemies deal true damage: health alone won't be enough. Options: mix health, resistances or mobility.",
+      "myHypercarry": "{{name}} is strongest late. In fights they do more from the back with allies nearby protecting them.",
+      "myLongRangeVsDive": "They have ways to jump on you. Options: river vision, Zhonya's, Guardian Angel, Quicksilver Sash, or waiting until their engage is used.",
+      "defaultMixed": "Even teams. Objectives usually decide it: dragons, Baron, soul or Elder Dragon.",
+      "roleJungleScaling": "Jungle: your team improves over time. Options: farm and track their jungler, or help only when it's cheap.",
+      "roleJungleEarly": "Jungle: they fight early. Options: stay near your lanes, answer their ganks or trade on the other side.",
+      "roleJungleDefault": "Jungle: dragons go better when your lanes have their wave pushed.",
+      "roleSupportPick": "Support: against ambushes, vision on the sides and the river before each objective matters.",
+      "roleSupportEngage": "Support: your champion can start fights. It pays off more near objectives than in an empty lane.",
+      "roleSupportDefault": "Support: vision is where you matter most. One control ward per trip to base is typical.",
+      "roleMidPoke": "Mid: pushing the wave buys you time. Options: help another lane or stay and defend your tower.",
+      "roleMidDefault": "Mid: with your wave pushed you can help other lanes, go to an objective or stay in yours.",
+      "roleAdcDive": "Bot: they have ways to jump on you. Options: stay away from unwarded sides or keep your defensive spell.",
+      "roleAdcDefault": "Bot: in fights, your damage depends on finding a spot where you can hit safely.",
+      "roleTopDive": "Top: with Teleport you can join fights from the side or keep pushing top.",
+      "roleTopDefault": "Top: you can push alone or join the team depending on the objective."
     },
     "phase": {
       "early": "Early on",
@@ -183,30 +224,31 @@
   },
   "liveCoach": {
     "header": "Live coach",
-    "deathsCritical": "You're dying too much ({{k}}/{{d}}/{{a}}). Prioritize NOT dying over getting kills.",
-    "deathsWarn": "You die more than you contribute ({{k}}/{{d}}/{{a}}). Play safe and farm.",
-    "lowHp": "HP at {{hp}}%: retreat or recall, avoid trades.",
-    "laneBehind": "You're {{diff}} CS vs {{champ}}. Farm safe under tower and pick waves back up.",
-    "laneAhead": "You're +{{diff}} CS vs {{champ}}. Convert the lead: roam or take an objective.",
-    "lvlBehind": "−{{levels}} levels vs {{champ}}. Don't give up XP, stay in the wave.",
-    "csPace": "Low farm: {{cs}} CS in {{min}}min (~{{expected}} expected). Pick waves back up between plays.",
-    "objBaron": "Baron in {{eta}}s: place vision NOW and don't facecheck the pit.",
-    "objDragon": "Dragon in {{eta}}s: push your wave and ward the river.",
-    "soulDeny": "Enemy is 1 dragon from SOUL. Deny the next dragon at all costs.",
-    "soulTake": "1 dragon from SOUL. Force the next one with vision and wave priority.",
-    "baronEnemy": "Enemy has Baron ({{sec}}s). Don't fight in the open; defend under towers.",
-    "baronMine": "You have Baron ({{sec}}s). Push lanes with the wave and close the map.",
-    "spikeStrong": "Power spike ({{rating}}/10): force fights and objectives now.",
-    "spikeWeak": "Weak right now ({{rating}}/10): {{summary}}. Play safe until your spike.",
-    "recall": "You have {{gold}} unspent gold. Recall in the next wave window.",
-    "trinketOracle": "Swap your trinket to Oracle Lens on this trip to base. It is free.",
-    "trinketFarsight": "You are level 9: swap your trinket to the blue one, Farsight Alteration, on your next trip to base. It is free.",
-    "trinketSupport": "Your support item places wards now: swap your trinket to Oracle Lens on your next trip to base. It is free."
+    "deathsCritical": "You're {{k}}/{{d}}/{{a}}.",
+    "deathsWarn": "You're {{k}}/{{d}}/{{a}}.",
+    "lowHp": "HP at {{hp}}%.",
+    "laneBehind": "You're {{diff}} CS vs {{champ}}.",
+    "laneAhead": "You're +{{diff}} CS vs {{champ}}.",
+    "lvlBehind": "−{{levels}} levels vs {{champ}}.",
+    "csPace": "{{cs}} CS in {{min}}min.",
+    "objBaron": "Baron in {{eta}}s.",
+    "objDragon": "Dragon in {{eta}}s.",
+    "soulDeny": "The enemy is 1 dragon from soul.",
+    "soulTake": "You're 1 dragon from soul.",
+    "baronEnemy": "The enemy has Baron ({{sec}}s).",
+    "baronMine": "You have Baron ({{sec}}s)."
   },
   "liveBuild": {
-    "title": "What to buy now",
-    "ahead": "Your team is ahead ({{diff}} more kills): buy damage to close it out, defense can wait.",
-    "behind": "Your team is behind: buy something to survive before more damage.",
+    "tank": {
+      "crit": "{{name}} is {{k}}/{{d}}. This item reduces their crit damage. Alternative: {{alt}}, if rapid non-crit attacks take over.",
+      "several": "This item reduces crit damage from {{n}} enemies who are ahead. Alternative: {{alt}}, if rapid non-crit attacks take over.",
+      "attacks": "This item slows down rapid attacks from {{name}} ({{k}}/{{d}}). Alternative: {{alt}}, if crits become the main threat.",
+      "burst": "A charged shield helps absorb the first combo from {{name}}. Alternative: {{alt}}, if fights drag on and magic damage keeps coming.",
+      "sustained": "In long fights, repeated magic damage from {{name}} lets you stack resistance. Alternative: {{alt}}, if your shield is ready and the first combo decides the fight."
+    },
+    "title": "Item options",
+    "ahead": "Your team is ahead ({{diff}} more kills): with a lead damage usually pays off; defense is the careful option.",
+    "behind": "Your team is behind: a defensive item helps you survive; damage is the riskier option.",
     "fed": "{{name}} is {{k}}/{{d}} and deals {{type}} damage.",
     "team": {
       "ap": "From what they bought, almost all their damage is magic.",
@@ -222,11 +264,11 @@
     "buyPiece": "With your gold: {{item}} ({{price}}), part of {{target}}."
   },
   "runeAdvice": {
-    "apHeavy": "Heavy magic damage: runes no longer give magic resist; get it on your boots and second item.",
-    "adHeavy": "Heavy physical damage: with Resolve, take the rune against burst; armor comes from items.",
+    "apHeavy": "Heavy magic damage: runes no longer give magic resist; it comes from boots and items.",
+    "adHeavy": "Heavy physical damage: Resolve has a rune against burst; armor comes from items.",
     "poke": "Lots of poke: with Resolve, Second Wind; plus the health shard.",
     "ccHeavy": "Lots of crowd control: tenacity shard and, with Resolve, Unflinching.",
-    "balanced": "Balanced comp: keep your usual page.",
+    "balanced": "Balanced comp: your usual page fits.",
     "why": {
       "poke": "lots of poke",
       "ad": "heavy physical damage",
@@ -234,14 +276,14 @@
     }
   },
   "aram": {
-    "poke": "Poke: punish from range and farm damage before fighting; don't dive without your combo up.",
-    "marksman": "Position behind the frontline. With no recall, prioritize sustain (Shieldbow/ER) over glass-cannon.",
-    "fighter": "You're the frontline: soak the poke and look for the all-in when the enemy spends abilities.",
-    "tank": "Engage when they waste their poke. Buy resistances + anti-heal if they have healing.",
-    "assassin": "Wait for flanks; don't expose yourself to constant poke. One clean pick wins the teamfight.",
-    "support": "Maximize peel/shields and CC in teamfights — ward value doesn't exist here.",
-    "universalSustain": "No recall: use the Health Relic + poros to sustain. Push to pressure the tower.",
-    "universalTenacity": "Buy Tenacity (Mercurial/Sterak) vs heavy CC and anti-heal early if the enemy heals."
+    "poke": "Ranged damage: your champion wears them down before a fight and goes in better with the combo ready.",
+    "marksman": "Marksman: you do more behind the tanks. With no recall, healing items last longer; pure damage is riskier.",
+    "fighter": "Fighter: you hold the front line. The best moment to go in is usually after the enemy spends abilities.",
+    "tank": "Tank: you can start fights or protect your team. Resistances and anti-heal pay off depending on the enemy.",
+    "assassin": "Assassin: constant ranged damage hurts you. Coming from the side or waiting for a lone enemy are your options.",
+    "support": "Support: on this map shields, heals and crowd control matter; wards don't.",
+    "universalSustain": "There is no going back to base here: Health Relics are how you recover.",
+    "universalTenacity": "Tenacity (Mercury's, Sterak's) pays off against heavy crowd control, and anti-heal against teams that heal."
   },
   "build": {
     "header": "Build",
@@ -275,7 +317,7 @@
     "loadFailedHint": "Check the proxy is active in Prefs, or retry — it may be a one-off op.gg timeout.",
     "retry": "Retry",
     "aramTip": "ARAM tip",
-    "aramItemsNote": "The items below are from SoloQ — adapt toward sustain/poke.",
+    "aramItemsNote": "The items below are from SoloQ; in ARAM, healing and ranged ones usually do better.",
     "loadingOptimal": "Loading optimal build…",
     "finalItems": "Final items",
     "abilities": "Abilities",
@@ -335,9 +377,9 @@
     "perkFallback": "Perk {{id}}",
     "spellFallback": "Spell {{id}}",
     "applyPageLimit": "No free slot: delete one of your pages",
-    "toastPageLimitDetail": "All your rune page slots are in use. Delete or rename one in the client; Draftboard never deletes yours.",
+    "toastPageLimitDetail": "All your rune page slots are in use. Delete or rename one in the client; Five Shift never deletes yours.",
     "spellReason": {
-      "jungleSmite": "Jungle → Smite required",
+      "jungleSmite": "Jungle → Smite",
       "topSplitpush": "Top splitpusher → TP",
       "topTank": "Top tank/frontline → TP for roams and map presence",
       "topAssassin": "Assassin/burst → Ignite to snowball",
@@ -356,7 +398,7 @@
     },
     "vsOpponent": "Against {{name}}",
     "laneEdgeMine": "You have the lane edge",
-    "laneEdgeTheirs": "{{name}} has the lane edge: play safe",
+    "laneEdgeTheirs": "{{name}} has the lane edge",
     "matchupRunes": "Runes",
     "matchupFlex": "Different lane opponent?",
     "matchupTeamNote": "Games are won as a team: start and first item are for your lane; boots and the rest are for all five enemies.",
@@ -404,58 +446,50 @@
     "coldStreak": "cold streak",
     "threatPrefix": "Threat:",
     "note": {
-      "smurf": "Possible smurf (lvl {{level}}). Assume they dominate the matchup — play safe.",
-      "smurfWr": "Possible smurf (lvl {{level}}, {{wr}}% WR). Assume they dominate the matchup — play safe.",
-      "oneTrick": "{{champ}} OTP ({{pts}}k). Don't fight the early 1v1; ask for jungle.",
-      "hotStreak": "On a hot streak ({{wr}}%). Confident — punish their overextends.",
-      "offPool": "Off their champ pool. Pressure early before they settle in.",
-      "coldStreak": "Out of form. Snowball your lane, they may tilt.",
-      "coldStreakWr": "Out of form ({{wr}}%). Snowball your lane, they may tilt.",
-      "main": "Playing their main ({{champ}}). Respect their power picks.",
-      "standard": "Standard opponent. Execute your lane plan."
+      "oneTrick": "{{champ}} is their go-to champion ({{pts}}k mastery). Options: short trades, farm or look for a 2v1.",
+      "hotStreak": "On a hot streak: {{wr}}% recent wins.",
+      "offPool": "This champion isn't among the ones they usually play.",
+      "coldStreak": "They are on a run of losses.",
+      "coldStreakWr": "{{wr}}% recent wins.",
+      "main": "Playing their main ({{champ}}).",
+      "standard": "Nothing stands out in their data."
     },
     "summary": {
-      "safe": "No clear threats — execute your plan.",
-      "threats_one": "{{count}} threat: play safe and coordinate against them.",
-      "threats_other": "{{count}} threats: play safe and coordinate against them."
+      "safe": "No enemy stands out from their data.",
+      "threats_one": "{{count}} enemy stands out for form or champion.",
+      "threats_other": "{{count}} enemies stand out for form or champion."
     },
     "jungleNote": {
-      "smurf": "Possible smurf (lvl {{level}}). Don't gank them without a clear lead; play for other lanes.",
-      "smurfWr": "Possible smurf (lvl {{level}}, {{wr}}% WR). Don't gank them without a clear lead; play for other lanes.",
-      "oneTrick": "{{champ}} OTP ({{pts}}k). Strong in lane: don't gank early without help; cover your laner.",
-      "hotStreak": "On a hot streak ({{wr}}%). Overconfident: gank when they overextend.",
-      "offPool": "Off their champ pool. Gank early before they settle in.",
-      "coldStreak": "Out of form. Good gank target: an early death may tilt them.",
-      "coldStreakWr": "Out of form ({{wr}}%). Good gank target: an early death may tilt them.",
-      "main": "Playing their main ({{champ}}). Strong in lane: gank only with an advantage.",
-      "standard": "Standard opponent. Gank based on how their lane is going."
+      "oneTrick": "{{champ}} is their go-to champion ({{pts}}k mastery): strong in lane. Options: gank with the numbers or look at another lane.",
+      "hotStreak": "On a hot streak: {{wr}}% recent wins.",
+      "offPool": "This champion isn't among the ones they usually play.",
+      "coldStreak": "They are on a run of losses.",
+      "coldStreakWr": "{{wr}}% recent wins.",
+      "main": "Playing their main ({{champ}}): usually strong in lane.",
+      "standard": "Nothing stands out in their data."
     },
     "junglerNote": {
-      "smurf": "Enemy jungler: possible smurf (lvl {{level}}). Expect invades; don't fight in their jungle.",
-      "smurfWr": "Enemy jungler: possible smurf (lvl {{level}}, {{wr}}% WR). Expect invades; don't fight in their jungle.",
-      "oneTrick": "Enemy jungler: {{champ}} OTP ({{pts}}k). Track their path and protect your jungle.",
-      "hotStreak": "Enemy jungler on a hot streak ({{wr}}%). Ward your jungle: expect invades.",
-      "offPool": "Enemy jungler off their champ pool. You can invade them early.",
-      "coldStreak": "Enemy jungler out of form. Contest their camps and objectives.",
-      "coldStreakWr": "Enemy jungler out of form ({{wr}}%). Contest their camps and objectives.",
-      "main": "Enemy jungler on their main ({{champ}}). Respect their power spikes and track them.",
-      "standard": "Standard enemy jungler. Track their path and play the opposite side."
+      "oneTrick": "Enemy jungler: {{champ}} is their go-to champion ({{pts}}k mastery). Options: track their path or cover your jungle.",
+      "hotStreak": "Enemy jungler on a hot streak: {{wr}}% recent wins.",
+      "offPool": "Enemy jungler on a champion they don't usually play.",
+      "coldStreak": "Enemy jungler on a run of losses.",
+      "coldStreakWr": "Enemy jungler: {{wr}}% recent wins.",
+      "main": "Enemy jungler on their main ({{champ}}).",
+      "standard": "Enemy jungler: nothing stands out in their data."
     },
     "laneJunglerNote": {
-      "smurf": "Enemy jungler possible smurf (lvl {{level}}). Ward early and don't overextend until you know where they are.",
-      "smurfWr": "Enemy jungler possible smurf (lvl {{level}}, {{wr}}% WR). Ward early and don't overextend until you know where they are.",
-      "oneTrick": "Enemy jungler {{champ}} OTP ({{pts}}k). Ward early and don't overextend before you know where they are.",
-      "hotStreak": "Enemy jungler on a hot streak ({{wr}}%). Expect aggressive ganks: play with vision.",
-      "offPool": "Enemy jungler off their champ pool. Early ganks will be weaker: punish their mistakes.",
-      "coldStreak": "Enemy jungler out of form. Play aggressive, but keep an eye on the map.",
-      "coldStreakWr": "Enemy jungler out of form ({{wr}}%). Play aggressive, but keep an eye on the map.",
-      "main": "Enemy jungler on their main ({{champ}}). Respect their ganks and objective control.",
-      "standard": "Standard enemy jungler. Ward their path and call it when they go missing."
+      "oneTrick": "Enemy jungler: {{champ}} is their go-to champion ({{pts}}k mastery). Options: more early vision or play near your tower.",
+      "hotStreak": "Enemy jungler on a hot streak: {{wr}}% recent wins.",
+      "offPool": "Enemy jungler on a champion they don't usually play.",
+      "coldStreak": "Enemy jungler on a run of losses.",
+      "coldStreakWr": "Enemy jungler: {{wr}}% recent wins.",
+      "main": "Enemy jungler on their main ({{champ}}).",
+      "standard": "Enemy jungler: nothing stands out in their data."
     },
     "toastHot": "🔥 Enemy on a win streak ({{rank}})",
     "toastHotWith": "🔥 Enemy on a win streak ({{rank}}) on {{champ}}",
-    "voiceHot": "Careful, enemy on a win streak",
-    "voiceHotWith": "Careful, enemy on a win streak on {{champ}}",
+    "voiceHot": "An enemy is on a win streak",
+    "voiceHotWith": "An enemy is on a win streak on {{champ}}",
     "toastOneTrick": "🎯 One-trick: {{champ}} ({{k}}k points)"
   },
   "matchupTips": {
@@ -471,6 +505,14 @@
     "beatenBy": "Beaten by:"
   },
   "coach": {
+    "waiting": "Waiting for data",
+    "pendingMatch": "The game you just played is not in your match history yet.",
+    "unknownMatch": "The client did not identify your last game. Choose one from your match history.",
+    "historyFailed": "Could not read your match history.",
+    "analysisFailed": "Could not load the analysis for this game.",
+    "incomplete": "The report does not include your data for this game.",
+    "resultWin": "Victory",
+    "resultLoss": "Defeat",
     "noMatches": "No matches yet. Open LoL to sync your match history.",
     "trinket": {
       "neverTitle": "You never swapped your trinket",
@@ -786,6 +828,21 @@
     "soloChamps_one": "Solo queue (1 recent game):",
     "soloChamps_other": "Solo queue ({{count}} recent games):",
     "soloTitle": "What they play in solo queue",
+    "scout": {
+      "picks": "Frequent picks",
+      "player": "Player",
+      "champion": "Champion",
+      "games": "Games",
+      "wins": "Wins",
+      "usualRole": "Usual position",
+      "season": "Season",
+      "recent": "Recent",
+      "others": "Other champions",
+      "scope": "Games on the champion / total games sampled. WR is for that champion.",
+      "pending": "Loading…",
+      "empty": "No recent games",
+      "unavailable": "Data unavailable"
+    },
     "slot": "Player {{n}}",
     "pending": "Checking solo queue…",
     "unavailable": "Solo queue data unavailable",
@@ -798,18 +855,18 @@
       "lossStreak": "{{n}}-loss streak"
     },
     "statLine": "{{wr}}% · {{games}}g",
-    "carryReason": "{{stat}} — your win condition, play around them.",
-    "liabilitySmall": "{{stat}} — small sample / possible autofill, don't rely on them.",
-    "liabilityForm": "{{stat}} — out of form, don't rely on them.",
-    "topThreatReason": "{{stat}} — biggest enemy threat, respect their lane.",
-    "balanceAhead": "You outrank the enemy — press early, force your edge.",
-    "balanceBehind": "The enemy outranks you — play safe, group and play objectives.",
-    "balanceEven": "Teams even in rank — draft and execution decide.",
+    "carryReason": "{{stat}} — the ally with the best numbers.",
+    "liabilitySmall": "{{stat}} — small sample: it says little about how they play.",
+    "liabilityForm": "{{stat}} — fewer wins than usual this season.",
+    "topThreatReason": "{{stat}} — the enemy with the best numbers.",
+    "balanceAhead": "Your average rank is higher than theirs.",
+    "balanceBehind": "Their average rank is higher than yours.",
+    "balanceEven": "Teams are even in rank.",
     "dodgeTiers": "enemy ~+{{tiers}} tiers",
-    "dodgeThreat": "strong threat",
-    "dodgeLiability": "weak ally",
-    "dodgeText": "Uphill game ({{bits}}). Consider dodging: sometimes -LP is cheaper than a likely loss.",
-    "liabilityFewGames": "{{stat}} — few ranked games this season, unproven."
+    "dodgeThreat": "an enemy with very good numbers",
+    "dodgeLiability": "an ally with little data or fewer wins",
+    "dodgeText": "An uphill game on paper ({{bits}}). Leaving champ select costs LP and queue time; playing it is still an option.",
+    "liabilityFewGames": "{{stat}} — few ranked games this season: little data."
   },
   "sel": {
     "winChance": "Draft win chance",
@@ -818,6 +875,9 @@
     "you": "You",
     "hidden": "Hidden player",
     "picking": "picking",
+    "locked": "Locked in",
+    "hover": "Hover",
+    "bans": "Bans",
     "soloq": "Solo queue:",
     "soloqSeason": "Solo queue season: {{n}} games",
     "soloqRecent": "Solo queue last {{n}}:",
@@ -836,7 +896,7 @@
     "beats": "beats {{list}}",
     "vsLane": "{{wr}}% against {{name}}",
     "and": " and ",
-    "ban": "Ban:",
+    "ban": "Possible bans:",
     "coach": "Team coach",
     "plan": "Comp and plan",
     "us": "You",
@@ -849,7 +909,6 @@
     "missing": "Missing:",
     "covers": "{{who}} covers it with {{champ}}",
     "complete": "Nothing missing",
-    "smurf": "smurf?",
     "waiting": "Shows up once champions are picked."
   },
   "bt": {
@@ -867,8 +926,8 @@
     "vsRival": "Against your opponent:",
     "beatsYou": "Beats you:",
     "spikes": "Strong moments",
-    "theyScale": "{{name}} scales better: close before 30",
-    "youScale": "you outscale {{name}}: drag the game out",
+    "theyScale": "{{name}} scales better: your edge is usually before 30",
+    "youScale": "you outscale {{name}}: time is on your side",
     "spike": {
       "early": "levels 1-3",
       "mid": "level 6",
@@ -881,10 +940,6 @@
   "lt": {
     "now": "Now:",
     "gold": "Your gold: {{gold}}",
-    "buy": "Buy",
-    "towards": "towards {{item}}",
-    "toGo": "{{gold}} more for {{item}}: save up.",
-    "vsThem": "Against them:",
     "lanes": "Score by lane",
     "even": "even",
     "cs": "{{n}} minions",
@@ -893,9 +948,8 @@
     "tone": {
       "danger": "is ahead",
       "weak": "is behind",
-      "watch": "watch out"
-    },
-    "canBuy": "(you can afford it)"
+      "watch": "jungler"
+    }
   },
   "comp": {
     "title": "Composition",
@@ -923,7 +977,7 @@
     "noData": "Not enough data in {{role}} yet.",
     "tipPersonal": "Personal: {{reason}}. Banning it removes your worst direct matchup.",
     "tipGlobal": "Meta: {{reason}}. High threat nobody wants to face.",
-    "tipScout": "Scout: {{reason}}. Denies the rival's comfort pick.",
+    "tipScout": "Scout: {{reason}}. It is a comfort pick for the enemy.",
     "tipBlend": "Combined: {{reason}}. Global threat + personal pain.",
     "severity": "Severity: {{severity}}",
     "srcYou": "you",
@@ -977,27 +1031,24 @@
     "subtitleUpdated": "We've changed parts of the notice. Read it and accept again to continue.",
     "dataTitle": "Data we store",
     "dataAccountLabel": "Your LoL account",
-    "dataAccountDetail": "your player name, your Riot account identifier and your region. Read from the LoL client on your PC. To look up your rank and games they are sent to Draftboard's server, which asks Riot for you.",
+    "dataAccountDetail": "your player name, your Riot identifier and your region. Read from the LoL client on your PC.",
     "dataMatchesLabel": "Match history",
-    "dataMatchesDetail": "KDA, CS, builds and items. Stored only on your PC.",
+    "dataMatchesDetail": "KDA, CS, builds and items, and the details of the last 80 with the names of their 10 players. Stored on your PC.",
+    "dataChatsLabel": "Coach chats",
+    "dataChatsDetail": "your conversations, the Coach's notes and your improvement plans. Stored on your PC.",
     "dataPrefsLabel": "Preferences",
     "dataPrefsDetail": "roles, app settings and, if you add them, your own keys. All stored on your PC.",
-    "dataInstallLabel": "New install",
-    "dataInstallDetail": "when you accept for the first time, the app tells Draftboard's server once that there is a new install. Only the version and the day: no name, no account, and your IP is not stored. Updates don't report anything.",
-    "dataTelemetryLabel": "Error and usage reports (only if you tick the box below)",
-    "dataTelemetryDetail": "app errors, which screens you use each day and which features ran or failed (for example a champ select, whether the natural voice loaded or the AI answered), with a random number not linked to your account. No names, no chat, no champions and no matches. Only to the Draftboard server. You can turn it off in Preferences.",
-    "dataGdpr": "You can export or delete everything from “My data / privacy” (find it with Ctrl+K). GDPR-compliant (access, portability and erasure rights).",
+    "dataControl": "From “My data / privacy” (find it with Ctrl+K) you can save a copy of everything, delete the matches of the account in use and reset your preferences. Each chat is deleted from its history.",
     "sourcesTitle": "External data sources",
-    "sourcesPrefix": "Draftboard reads public data from:",
-    "sourcesSuffix": "and Groq's AI through Draftboard's server (no key needed), or Anthropic/Gemini if you add your own key.",
+    "sourcesPrefix": "Five Shift reads public data from:",
     "notEndorsedTitle": "Riot Games — not endorsed",
-    "notEndorsedBody": "Draftboard is not endorsed by Riot Games and doesn't reflect the views of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends and Riot Games are trademarks of Riot Games, Inc.",
+    "notEndorsedBody": "Five Shift is not endorsed by Riot Games and doesn't reflect the views of Riot Games or anyone officially involved in producing or managing League of Legends. League of Legends and Riot Games are trademarks of Riot Games, Inc.",
     "notEndorsedSafe": "We only use Riot's official interfaces. We don't read game memory, we don't play for you, and nothing the app does can get you banned.",
     "licensePrefix": "MIT license. Source code and full terms in",
     "licenseSuffix": "inside the package.",
     "agreeLabel": "I have read and accept the privacy notice, the data usage and the Riot Games disclaimer.",
-    "shareLabel": "Optional: send error reports and which screens and features I use, anonymously, to improve Draftboard.",
-    "autostartLabel": "Open Draftboard when the PC starts. It stays hidden by the clock and comes up by itself in champ select.",
+    "shareLabel": "Optional: send the telemetry above (errors, usage and the install notice), without your name or your account. If you don't tick it, it isn't sent.",
+    "autostartLabel": "Open Five Shift when the PC starts. It stays hidden by the clock and comes up by itself in champ select.",
     "acceptNew": "Accept & start",
     "acceptUpdated": "Accept the changes"
   },
@@ -1009,11 +1060,11 @@
     "ok": "OK",
     "okDetail": "Connection and server OK. Data up to date.",
     "degraded": "Partly updated",
-    "degradedDetail": "Some data couldn't be refreshed a moment ago. Saved data is used meanwhile.",
+    "degradedDetail": "Some data couldn't be refreshed a moment ago. Saved data is used meanwhile, if there is any.",
     "offline": "Offline",
     "offlineDetail": "Your PC has lost internet connection. The app still uses cached data.",
     "backendDown": "Server not responding",
-    "backendDownDetail": "Draftboard's server isn't responding. Some things won't work until it's back."
+    "backendDownDetail": "Five Shift's server isn't responding. Some things won't work until it's back."
   },
   "dataSync": {
     "running": "Updating data",
@@ -1021,7 +1072,7 @@
     "failed": "The data could not be updated"
   },
   "onboarding": {
-    "welcomeTitle": "Welcome to Draftboard",
+    "welcomeTitle": "Welcome to Five Shift",
     "helpYou": "I help you:",
     "help1": "🎯 Pick the best champion every champ select",
     "help2": "🚫 Ban what hurts you most in your lane",
@@ -1187,7 +1238,7 @@
     "footer": "Logs live in {{path}}. 5MB rotation, 7-day retention."
   },
   "liveView": {
-    "title": "Live game",
+    "title": "Live scoreboard",
     "refresh": "Refresh",
     "refreshShort": "refresh",
     "updated": "updated {{s}}s ago",
@@ -1226,8 +1277,8 @@
       "veteran": "Veteran"
     },
     "tagHelp": {
-      "main": "Their main champion: they know it inside out, don't count on mechanical mistakes.",
-      "newOnChamp": "They have barely played this champion: punish their mistakes early.",
+      "main": "Their main champion: the one they play the most.",
+      "newOnChamp": "They have barely played this champion.",
       "streak": "On a ranked win streak.",
       "winning": "Wins over 58% of their ranked games this season.",
       "veteran": "Has been in this league for a long time."
@@ -1288,10 +1339,10 @@
     "tier": "Tier List",
     "lookup": "Look up player (Riot ID)",
     "pro": "Pro Players (LCK / LEC / LCS)",
-    "coach": "Open Coach (post-game)",
+    "coach": "Post-game review",
     "lesson": "7-day improvement plan",
-    "live": "Live game",
-    "chat": "Talk to AI Coach",
+    "live": "Live scoreboard",
+    "chat": "Coach · Chat",
     "trends": "View trends",
     "profile": "Profile and games",
     "champions": "My champions",
@@ -1304,6 +1355,19 @@
     "about": "About / Version / Check for updates",
     "shortcuts": "Keyboard shortcuts (Ctrl+/)",
     "centerWindow": "Center main window"
+  },
+  "coachData": {
+    "archive": "Archive without account",
+    "archiveHint": "These are from before the app kept which account each thing belongs to. They're safe here, but they stay out of your history and search, and the AI doesn't read them.",
+    "read": "Read",
+    "hide": "Hide",
+    "mine": "It's mine",
+    "you": "You",
+    "coach": "Coach",
+    "assignTitle": "Move it to your account?",
+    "assignMsg": "“{{title}}” will move to {{account}} and show in its history. If it belongs to another account, cancel: this can't be undone.",
+    "assignConfirm": "Yes, move it",
+    "needAccount": "To move something to your account, connect it first in Settings."
   },
   "lessonPlan": {
     "title": "7-day improvement plan",
@@ -1361,7 +1425,15 @@
     "sendTip": "Send message (Enter)",
     "conversationLabel": "Conversation with the AI coach",
     "emptyTitle": "Ask me anything about your game",
+    "offTitle": "The chat is off during a game",
+    "offBody": "It comes back on its own when the game ends. Your conversation stays in History.",
+    "unsureTitle": "The chat is waiting: there is no telling whether you are in a game",
+    "unsureBody": "Open the LoL client. If it is already open, give it a few seconds. Your conversation stays in History.",
+    "offClose": "Close",
     "emptyBody": "I have access to your last 20 games, masteries and rank. I can analyze patterns, suggest picks, build an improvement plan.",
+    "soloBody": "I’ll use this SoloQ game. To discuss multiple games, open Coach from the menu.",
+    "soloStrength": "What did I do well in this game?",
+    "soloImprove": "What can I improve in my next SoloQ game?",
     "send": "Send"
   },
   "championGuide": {
@@ -1429,7 +1501,7 @@
     "kindLabel": "Message type",
     "kindSuggestion": "Suggestion",
     "kindBug": "Bug",
-    "attachLabel": "Attach technical data (Draftboard and Windows version)",
+    "attachLabel": "Attach technical data (Five Shift and Windows version)",
     "sentTitle": "Sent",
     "sentDetail": "It arrived. Thanks for the heads-up.",
     "failTitle": "Not sent",
@@ -1492,8 +1564,8 @@
   "tracking": {
     "clientOn": "Client open",
     "clientOff": "Client closed",
-    "lcuOn": "Draftboard sees the LoL client",
-    "lcuOff": "Draftboard can't see the LoL client. Open it so everything works.",
+    "lcuOn": "Five Shift sees the LoL client",
+    "lcuOff": "Five Shift can't see the LoL client. Open it so everything works.",
     "draftCount": "Bans: {{bans}} · Picks: {{picks}}",
     "draftEmpty": "No pick yet",
     "draftDetected": "Picks and bans read from the LoL client",
@@ -1509,7 +1581,11 @@
       "InProgress": "In game",
       "PreEndOfGame": "Game over",
       "EndOfGame": "Game over",
-      "WaitingForStats": "Waiting for the result"
+      "WaitingForStats": "Waiting for the result",
+      "Reconnect": "Reconnecting",
+      "FailedToLaunch": "The game didn't open",
+      "TerminatedInError": "The game was cut off",
+      "CheckedIntoTournament": "In a tournament"
     },
     "liveOn": "Minute {{min}}",
     "liveStaleShort": "Data stopped {{s}} s ago",
@@ -1522,8 +1598,8 @@
   },
   "firstRun": {
     "offline": "No internet connection",
-    "backendDown": "We can't reach the Draftboard server. Some data may not update; try again in a few minutes.",
-    "title": "Problems detected at startup",
+    "backendDown": "We can't reach the Five Shift server. Some data may not update; try again in a few minutes.",
+    "title": "Something isn't working right now",
     "lcuNote": "(The game isn't open; that's normal if you haven't opened it yet)",
     "openDiag": "See details"
   },
@@ -1533,7 +1609,7 @@
     "agoMin": "{{n}}min ago",
     "agoHr": "{{n}}h ago",
     "offline": "No internet connection",
-    "backendDown": "Draftboard server unavailable",
+    "backendDown": "Five Shift server unavailable",
     "limited": "Limited connection",
     "offlineDetail": "Showing cached data. We'll reconnect when you're back online.",
     "staleDetail": "Tier list, builds and pro-data may be out of date.",
@@ -1561,7 +1637,7 @@
   "settings": {
     "title": "Settings",
     "language": "Language",
-    "languageHint": "Language of the Draftboard interface",
+    "languageHint": "Language of the Five Shift interface",
     "updateChannel": "Update channel",
     "updateChannelHint": "Only the stable channel is available.",
     "savingConfig": "Saving config...",
@@ -1584,7 +1660,7 @@
     "autoModeTitle": "How it works",
     "autoModeBody": "Open the LoL client and the app recognises your account and games by itself. Nothing else to do.",
     "advancedOptions": "⚙️ Advanced options (no need to touch them)",
-    "advancedBody": "Only if you want to use your own Riot key instead of Draftboard's.",
+    "advancedBody": "Only if you want to use your own Riot key instead of Five Shift's.",
     "apiKeyLabel": "Your Riot key (optional)",
     "apiKeyHint": "Leave it empty if you're not sure. Riot's test keys expire every 24 hours.",
     "apiKeyWarningPrefix": "⚠️ Riot keys start with",
@@ -1602,11 +1678,11 @@
     "syncProMeta": "🏆 Update pro data",
     "syncProTooltip": "Downloads the latest pro league games",
     "syncMetaTooltip": "Downloads games from Master+ players to learn which champions work best",
-    "needKeyOrProxy": "Needs Draftboard's server (Preferences) or your own Riot key",
+    "needKeyOrProxy": "Needs Five Shift's server (Preferences) or your own Riot key",
     "syncMetaSoloq": "Update ranked data",
     "multiRegionTooltip": "Top 100 in Korea and top 100 in Europe (Challenger), ranked games only. Takes ~25 min",
     "multiRegion": "🌍 Update with the best players (~25 min)",
-    "needKeyOrProxyShort": "Needs Draftboard's server or your Riot key",
+    "needKeyOrProxyShort": "Needs Five Shift's server or your Riot key",
     "completeRiotId": "Fill in Riot ID + tag above",
     "saveSyncTooltip": "Validates your account and syncs your history",
     "saveAndSync": "Save and sync",
@@ -1618,7 +1694,7 @@
     "resync": "Download my games again",
     "resyncNoSource": "Nothing was deleted: I can't download your matches again right now. Open the LoL client or check your Riot ID and retry.",
     "resyncNothing": "Matches deleted, but none could be downloaded. Retry in a few minutes.",
-    "proxyActiveBody": "You don't need to enter any key: Draftboard comes with access.",
+    "proxyActiveBody": "You don't need to enter any key: Five Shift comes with access.",
     "moreActions": "More actions (update data)"
   },
   "preferences": {
@@ -1634,7 +1710,7 @@
     "confirmResetTitle": "Reset all preferences?",
     "confirmResetMsg": "This clears your toggles, API keys, meta prefs and theme. Your match history and personal data are NOT touched. This can't be undone.",
     "confirmResetLabel": "Reset",
-    "subtitle": "How Draftboard behaves. Changes save on their own.",
+    "subtitle": "How Five Shift behaves. Changes save on their own.",
     "general": "General",
     "sectionsNav": "Sections"
   },
@@ -1658,16 +1734,16 @@
       "title": "Startup",
       "toggle": "Start with Windows",
       "applying": "applying...",
-      "desc": "Launches Draftboard at login (minimized to the system tray)."
+      "desc": "Launches Five Shift at login (minimized to the system tray)."
     },
     "proxy": {
-      "title": "Draftboard server",
+      "title": "Five Shift server",
       "active": "active",
       "placeholder": "https://draftboard-riot-proxy.your-account.workers.dev",
-      "descActive": "You changed the server address. If you don't know what this is, press “Use Draftboard's server”.",
-      "descInactivePrefix": "Without a valid address the app can't query Riot. Press “Use Draftboard's server” to fix it. Guide to host your own: ",
+      "descActive": "You changed the server address. If you don't know what this is, press “Use Five Shift's server”.",
+      "descInactivePrefix": "Without a valid address the app can't query Riot. Press “Use Five Shift's server” to fix it. Guide to host your own: ",
       "descInactiveSuffix": ".",
-      "restoreDefault": "Use Draftboard's server"
+      "restoreDefault": "Use Five Shift's server"
     },
     "theme": {
       "title": "Brand color",
@@ -1691,7 +1767,7 @@
     "build": "Build",
     "buildEmpty": "Lock your champion to see build, runes and tips.",
     "live": "In game",
-    "liveEmpty": "Your game shows here once it starts: objectives, gold, what to buy and how each lane is going.",
+    "liveEmpty": "Your game shows here once it starts: objectives, gold and how each lane is going.",
     "choose": "What to pick",
     "rivals": "The enemies",
     "plan": "Comp and game plan"
@@ -1702,42 +1778,93 @@
     "backupDbTitle": "Save a database backup",
     "stored": {
       "title": "What do we store?",
-      "detail": "Everything in local SQLite. Your match data never leaves this PC.",
+      "detail": "Everything is stored on this PC. What leaves it is listed below.",
       "matches": "matches (KDA, CS, champion, queue)",
-      "identity": "Your PUUID and Riot ID (only to identify you to the Riot API)",
+      "chats": "Your Coach chats, its notes and your improvement plans. Delete each chat from its history",
+      "drafts": "Your champ selects: picks, bans and what the app suggested",
+      "fullMatches": "The details of your last 80 matches, with the names of their 10 players",
+      "identity": "Your LoL accounts: Riot ID, Riot identifier and region",
       "prefs": "App preferences (toggles)",
       "aggregations": "Master+ aggregations (anonymous, public data)",
-      "apiKeys": "API keys you enter (Riot/Anthropic) — never shared"
+      "apiKeys": "The keys you add (Riot, Groq, Anthropic or Gemini), encrypted for your Windows user"
     },
     "notStored": {
       "title": "What we DON'T store",
-      "chatLogs": "AI Coach chat logs (ephemeral, in memory)",
-      "otherPlayers": "Other players' info beyond the temporary scout"
+      "password": "Your Riot password. The app never asks for it"
     },
     "egress": {
       "title": "What DOES leave your PC",
-      "detail": "Only this, and you can turn it off:",
-      "crashReports": "Anonymous crash reports (Sentry), no personal data — opt-out in Settings",
-      "proxy": "Riot API calls via the Cloudflare proxy (only if you enable proxy mode)",
-      "aiProviders": "Your AI Coach messages go to the provider you pick (Groq/Anthropic/Gemini) when you use it"
+      "detail": "None of this leaves until you accept the legal notice. Every server sees your internet address (IP), as with any website.",
+      "needed": {
+        "title": "Needed for the app to work",
+        "detail": "Sent automatically; it can't be turned off.",
+        "account": "Your account: your player name (Riot ID), your Riot identifier and your region go to Five Shift's server, which asks Riot for your rank, your masteries and your matches",
+        "lobby": "Names of the players in your champ select: the ones the LoL client shows you (yours, your team's and the enemies') go automatically to Five Shift's server, which looks them up on Riot and op.gg. Names the game hides are not looked up",
+        "games": "Players in your matches: their Riot identifiers go to the same server to show their rank, their masteries and their latest matches",
+        "server": "Five Shift's server runs on Cloudflare. It remembers those answers for 24 hours at most, so it doesn't ask again, and doesn't keep them in its database. If you change its address in Preferences, all this goes to the one you set. If you leave it empty, it goes straight to Riot with your key",
+        "gameData": "Builds, tier lists, pro matches, patches and updates: requested from the same server. Images and game data: from Riot and CommunityDragon; more pro play data, from Leaguepedia. They carry no name of yours or of your lobby"
+      },
+      "optional": {
+        "title": "Optional: only if you use it",
+        "detail": "If you don't use it or turn it off, it isn't sent.",
+        "search": "Searching for players: the name you type, or the pro player you open, goes to Five Shift's server, which looks it up on Riot",
+        "ai": "AI (Coach, chat, guides and plans): what you write, that chat's conversation and whatever is needed from your matches: both teams' champions, results, rank, masteries and the Coach's notes. The app adds no player names. It goes to the AI you pick: Groq, through Five Shift's server even if you add your key; Anthropic and Gemini (Google), directly with your key",
+        "aiAuto": "Tips against your lane opponent: requested from that AI automatically, with only the two champions, the role and the patch. Turn them off in Preferences, under “AI analysis”",
+        "keys": "The keys you add: each one is only sent to its own service, never to Five Shift's server",
+        "voice": "Natural voice: downloaded automatically from jsDelivr and Hugging Face if the voice is on. What it says never leaves your PC",
+        "feedback": "Suggestions and bugs you write yourself: your text and, if you tick it, the app and Windows versions"
+      },
+      "telemetry": {
+        "title": "Telemetry: off unless you turn it on",
+        "detail": "If you say no, none of this is sent and the app works the same. Change it in Preferences.",
+        "errors": "Errors: the error message, where in the app it happened and the last steps (screens and downloads), with the version, the patch, the language and whether the client or a game was open. Keys, full addresses and your Windows user name are removed first",
+        "usage": "Usage: which screens and features you use each day, with a random number for this install. It isn't linked to your Riot account",
+        "install": "New install: one notice with the version, sent once, if you turn telemetry on when you accept for the first time",
+        "kept": "All of it goes only to Five Shift's server, which doesn't store your IP. Today it has no deletion date. Turning it off deletes the random number from your PC, but not what was already sent"
+      }
     },
     "backups": {
       "title": "Automatic backups",
-      "detail": "Rolling daily snapshot (last 5 days) created on every launch BEFORE any SQL migration.",
+      "detail": "Daily copy (last 5 days), plus verified copies taken before each update of your data, before restoring and before starting over. They include your chats.",
+      "kind": {
+        "update": "before updating",
+        "restore": "before restoring",
+        "reset": "before starting over",
+        "damage": "last one before the damage"
+      },
       "empty": "No snapshots yet. They'll appear after the next launch.",
       "restore": "Restore"
     },
     "actions": {
       "title": "Actions",
-      "exportAll": "Export all my data (JSON)",
+      "exportAll": "Export matches and preferences (JSON)",
       "backupDb": "Save a database backup (.db)",
       "restoreDb": "Restore from backup (.db)",
       "exportPrefsRedacted": "Export preferences only (keys redacted)",
       "exportPrefsKeys": "Export preferences WITH keys (don't share)",
-      "exportPrefsKeysTitle": "Includes your real API keys — for personal backup only, do NOT share",
+      "exportPrefsKeysTitle": "Includes your real keys, for you to keep. Do NOT share it. Importing doesn't load them: you paste them by hand",
       "importPrefs": "Import preferences from JSON",
       "clearMatches": "Delete all my saved matches",
       "resetPrefs": "Reset all preferences"
+    },
+    "importIgnored": {
+      "unknown": "unknown",
+      "notImportable": "can't be imported",
+      "wrongType": "wrong type"
+    },
+    "importError": {
+      "json": "Invalid JSON: {{error}}",
+      "object": "The file doesn't contain a JSON object",
+      "app": "This doesn't look like a Five Shift file (the 'app' field is missing)",
+      "schema": "Unsupported schema version: {{version}}",
+      "prefs": "The file has no 'prefs'"
+    },
+    "restoreRefused": {
+      "newer": "That copy is from a newer version of the app. Open it with that version. Your data is unchanged.",
+      "foreign": "That file isn't a copy made by this app. Your data is unchanged.",
+      "damaged": "That copy is damaged or changed after it was made. Your data is unchanged.",
+      "wal": "The latest changes of that copy are in another file next to it (its name ends in “-wal” or “-journal”) that can't be read whole. Restoring it would lose them, so nothing was done. Close the app it came from, copy all its files together again and retry. Your data is unchanged.",
+      "keys": "Windows couldn't encrypt a key that is still in the copy from your previous restore, and moving that copy to backups would leave the key readable. Nothing was restored and your data is unchanged. Close the app, open it again and retry."
     },
     "toast": {
       "backupSaved": "Backup saved",
@@ -1745,8 +1872,8 @@
       "backupError": "Backup failed",
       "pickBackup": "Select a backup file",
       "error": "Error",
-      "dbRestored": "Database restored",
-      "dbRestoredDetail": "{{kb}} KB. Restarting to apply.",
+      "dbRestored": "Backup ready to restore",
+      "dbRestoredDetail": "{{kb}} KB. It applies when the app restarts. Nothing changes until then.",
       "restartNow": "Restart now",
       "restoreError": "Could not restore",
       "exportPrefsTitle": "Export preferences",
@@ -1757,6 +1884,7 @@
       "invalidFile": "Invalid file",
       "imported": "Imported {{n}} preferences",
       "ignored": "{{n}} ignored: {{list}}",
+      "notImported": "The server, the AI, the keys and what you accepted are not imported: they stay as they were.",
       "importError": "Could not import"
     },
     "confirm": {
@@ -1764,7 +1892,7 @@
       "clearMatchesMsg": "You're about to delete {{n}} locally saved matches. This can't be undone. Your Riot account and the LoL client are not touched.",
       "clearMatchesConfirm": "Delete all",
       "restoreTitle": "Restore the database?",
-      "restoreMsg": "You're about to overwrite your current DB with the file:\n{{file}}\n\nWe keep a copy of the current DB as \".pre-restore\" in case you change your mind. You'll need to restart the app afterward.",
+      "restoreMsg": "You're about to overwrite your current DB with the file:\n{{file}}\n\nFirst we save a copy of the current DB, which you'll see in this list. You'll need to restart the app afterward.\n\nThe server, the legal notice, telemetry, the AI and the keys don't come from the backup: what you have on this PC stays. If you haven't chosen an AI here, the one in the backup comes back. A missing key only comes back if it was saved on this PC.\n\nTo go back to an older version of the app, don't restart this one: close it and open the old one. This one would update the data again.",
       "restoreConfirm": "Restore",
       "resetPrefsTitle": "Reset all preferences?",
       "resetPrefsMsg": "You'll lose ALL your local settings (toggles, AI keys, layout). Match data in SQLite is not touched. The app will restart to apply.",
@@ -1836,7 +1964,7 @@
       },
       "autoApplyItemSet": {
         "label": "Add a shopping list to the in-game shop",
-        "detail": "When you confirm your champion, adds a 'Draftboard' list (start, boots, core and situational). Your other lists stay."
+        "detail": "When you confirm your champion, adds a 'Five Shift' list (start, boots, core and situational). Your other lists stay."
       },
       "notifyOnEnemyHotStreak": {
         "label": "Warn when a rival is on a win streak"
@@ -1852,7 +1980,7 @@
       },
       "showInGameOverlay": {
         "label": "Window over the game (in testing)",
-        "detail": "A see-through window over the game with live tips (dragon, baron, deaths, health), score, objectives and timers. Only shows in real games. Still in testing: position and clicks are being tuned."
+        "detail": "A see-through window over the game with what is happening live (dragon, baron, deaths, health), score, objectives and timers. Only shows in real games. Still in testing: position and clicks are being tuned."
       },
       "compactMode": {
         "label": "Compact mode: everything closer together"
@@ -1862,8 +1990,8 @@
         "detail": "Only what to ban, pick and buy; the rest sits behind \"More details\". Off, you see the Selection, Build and In game tabs."
       },
       "telemetryEnabled": {
-        "label": "Send error reports and anonymous usage",
-        "detail": "App errors, which screens you use each day and which features ran or failed (voice, AI, data), with a random number not linked to your account. No names, no chat, no matches. Only to the Draftboard server."
+        "label": "Send error and usage reports (telemetry)",
+        "detail": "App errors, which screens you use each day and which features ran or failed (voice, AI, data), with a random number not linked to your Riot account. No player names and no chats. Only to Five Shift's server. The details are in “My data / privacy”."
       },
       "voiceCoachEnabled": {
         "label": "Voice announcements in champ select",
@@ -1871,7 +1999,7 @@
       },
       "aiCoachEnabled": {
         "label": "AI analysis",
-        "detail": "A written summary of your game and your trends. Already included, nothing to set up."
+        "detail": "A written summary of your game and your trends, and tips against your lane opponent requested automatically. Already included, nothing to set up."
       }
     },
     "presets": {
@@ -1900,9 +2028,11 @@
     "crashed": "Overlay crashed",
     "yourTeam": "Your team",
     "enemyTeam": "Enemy team",
+    "blueTeam": "Blue team",
+    "redTeam": "Red team",
     "allies": "Allies",
     "enemies": "Enemies",
-    "buyNow": "Buy now",
+    "buyNow": "Within reach",
     "toGo": "{{gold}} to go",
     "canBuy": "You can buy it now",
     "soulRace": "Drakes: your team {{mine}}, enemy {{theirs}}"
@@ -1913,7 +2043,7 @@
     "quit": "Quit"
   },
   "changelog": {
-    "title": "What's new in Draftboard"
+    "title": "What's new in Five Shift"
   },
   "draftCoach": {
     "tooltip": "The AI explains your pick + the matchup + how to play it",
@@ -1940,6 +2070,7 @@
     "dpmPaused": "(paused: awaiting dpm.lol's permission)"
   },
   "serviceErrors": {
+    "keyNotProtected": "Windows couldn't encrypt the key, so it was not saved. Try again.",
     "riotIdEmpty": "Riot ID is empty.",
     "riotIdTooLong": "Riot ID is too long (max 32 characters).",
     "riotIdInvalidChars": "Riot ID contains invalid characters.",
@@ -1963,8 +2094,15 @@
     "aiKeyNeeded": "You need a {{provider}} API key. Set it in Prefs.",
     "aiOffline": "Could not reach the AI. Check your internet or try again in a while.",
     "proxyRateLimit": "Too many requests, wait 1 min",
-    "proxyRiotDown": "Draftboard's server can't reach Riot right now. You don't need to do anything: try again in a while.",
-    "serverUnreachable": "Can't reach the Draftboard server. Check your internet and try again."
+    "proxyRiotDown": "Five Shift's server can't reach Riot right now. You don't need to do anything: try again in a while.",
+    "serverUnreachable": "Can't reach the Five Shift server. Check your internet and try again.",
+    "badAnswer": "The server answered with data that can't be read. Try again in a while.",
+    "aiBadAnswer": "The AI answered with something that can't be read. Try again in a while.",
+    "aiFailed": "The AI couldn't answer (error {{status}}). Try again in a while.",
+    "aiGame": "The AI is off while you play or watch a game. It comes back on its own when the game ends.",
+    "aiUnknown": "The AI is waiting: there is no telling whether you are in a game. Open the LoL client. If it is already open, give it a few seconds.",
+    "adviceGame": "Advice is off while you play or watch a game. It comes back on its own when the game ends.",
+    "adviceUnknown": "Advice is waiting: there is no telling whether you are in a game. Open the LoL client. If it is already open, give it a few seconds."
   },
   "engine": {
     "betterMetaTier": "Your team has the better meta tier",
@@ -1990,7 +2128,7 @@
     "namePlaceholder": "Summoner name",
     "tagTitle": "Riot ID tag — any value the player set (3-5 characters)",
     "search": "Search",
-    "needApiKey": "Looking up other players needs Draftboard's server (Preferences) or your own Riot key in ⚙.",
+    "needApiKey": "Looking up other players needs Five Shift's server (Preferences) or your own Riot key in ⚙.",
     "emptyPrompt": "Search any player by their Riot ID",
     "emptyHint": "Your Riot key is needed (in ⚙)",
     "unranked": "Unranked",
@@ -2011,7 +2149,7 @@
     "points": "{{n}}k points"
   },
   "about": {
-    "title": "About Draftboard",
+    "title": "About Five Shift",
     "viewChangelog": "See what's new",
     "checkUpdates": "Check for updates",
     "openLogs": "Open logs folder",
@@ -2048,19 +2186,19 @@
       "liveAvailable": "Live data available (you're in a game)",
       "liveNoGame": "Turns on by itself when you're in a game",
       "riotKeyMissing": "Not set (optional, only needed for scout and global meta)",
-      "riotKeyProxy": "Not needed: the Draftboard server provides it",
+      "riotKeyProxy": "Not needed: the Five Shift server provides it",
       "riotKeyValid": "Valid",
       "riotKeyInvalid": "Invalid or expired: {{detail}}",
       "aiConfigured": "Configured ({{provider}})",
       "aiMissing": "Not set (optional, {{provider}}). Groq is free.",
-      "aiProxy": "Not needed: free Groq through the Draftboard server",
+      "aiProxy": "Not needed: free Groq through the Five Shift server",
       "lcuConnected": "Connected: {{name}}",
       "lcuPuuid": "PUUID: {{puuid}}...",
       "lcuClosed": "Client closed. Open LoL to use all features.",
       "lcuNoActive": "No active LCU",
       "versionUnknown": "Unknown",
       "versionBrowser": "Browser mode (dev)",
-      "riotProxyDown": "Draftboard's server can't query Riot right now. Not your fault; it usually fixes itself."
+      "riotProxyDown": "Five Shift's server can't query Riot right now. Not your fault; it usually fixes itself."
     }
   },
   "errors": {
@@ -2087,6 +2225,7 @@
     "rework": "Rework:",
     "noChange": "Your mains didn't change this patch.",
     "notIndexed": "Official notes aren't indexed yet. Check back in a few hours.",
+    "unread": "The patch notes can't be read right now.",
     "viewChanges": "View changes",
     "dismiss": "Don't show again"
   },
@@ -2124,9 +2263,10 @@
     "days30": "30 days",
     "refreshing": "Refreshing…",
     "noData": "No meta data yet",
-    "syncPrefix": "Go to",
-    "syncMiddle": "and press",
-    "syncSuffix": "to download LCK/LEC/LCS/LPL aggregates.",
+    "noDataHint": "No list has arrived. Check your connection and load it again.",
+    "reload": "Reload list",
+    "reloadNoAnswer": "No new list arrived. Try again in a while.",
+    "openGuide": "Open guide",
     "colChampion": "Champion",
     "colRole": "Role",
     "colWinrate": "Winrate",
@@ -2135,10 +2275,15 @@
     "champOne": "champion",
     "champMany": "champions",
     "sortHint": "Sort: click a header",
-    "allRanksNote": "One list for all ranks together (op.gg): your rank's list did not arrive. Pick your rank to try again.",
+    "allRanksNote": "This is the Emerald+ list (op.gg): the one for your rank didn't arrive. Pick your rank to try again.",
+    "allRegions": "All regions",
     "staticNote": "No connection to op.gg: basic approximate list, the numbers are not real. Try again in a while.",
     "savedNoteHours": "No connection to op.gg: this is the list saved {{n}} h ago.",
     "savedNoteDays": "No connection to op.gg: this is the list saved {{n}} days ago.",
+    "fullLoading": "Loading each champion's secondary lanes too…",
+    "shortNote": "Short list: each champion's main lane only. The full one did not arrive; reload the list to try again.",
+    "missingNote": "Some lanes may be missing for these champions, op.gg did not answer: {{names}}.",
+    "fullOldNote": "The new full list did not arrive: the secondary lanes are the earlier ones. Reload the list to try again.",
     "fewGames": "few games",
     "fewGamesTip": "Only {{games}} games: its grade can change a lot.",
     "ranks": {
@@ -2161,6 +2306,14 @@
       "all": "All ranks"
     }
   },
+  "savedData": {
+    "ago": "Saved {{ago}}: a new one can't be read right now.",
+    "undated": "Saved, no date: a new one can't be read right now.",
+    "incomplete": "Not all the data could be read: something may be missing or from before. Try again in a while.",
+    "gamesUnread": "Their games can't be read right now.",
+    "rankUnread": "The rank can't be read right now.",
+    "panelHint": "The rest of the app keeps working."
+  },
   "viewBoundary": {
     "title": "Something broke in this view",
     "subtitle": "{{view}} · the rest of the app keeps working",
@@ -2175,7 +2328,7 @@
     "lastAt": "last at {{time}}",
     "firstSpawn": "1st spawn: {{min}}min",
     "respawn": "Respawn: {{min}}min",
-    "wardTip": "Ward the river 30s before spawn. Push side waves first.",
+    "wardTip": "The river is usually contested about 30s before it spawns.",
     "names": {
       "drake": "Dragon",
       "elder": "Elder Dragon",
@@ -2221,7 +2374,7 @@
     },
     "summary": {
       "Yasuo": "Weak until IE+PD, monster with 2 crit items",
-      "Yone": "Strong spike with IE; abuse him before",
+      "Yone": "Strong spike with IE; weaker before",
       "Zed": "Spikes at level 6, full pressure with first item",
       "Ahri": "Roams from 6, very versatile late",
       "Akali": "Spikes with first item complete, weak pre-6",
@@ -2231,7 +2384,7 @@
       "Garen": "Steady — always strong, no clear spike",
       "Nasus": "Hyperscaler off Q stacks. Survive and steamroll",
       "Vayne": "Hyperscaler ADC. Spikes with 3 items",
-      "Tryndamere": "Spikes at level 6 with ult, splitpush to the end",
+      "Tryndamere": "Spikes at level 6 with ult, splitpushes to the end",
       "MasterYi": "Useless without items, monster with 2-3",
       "Caitlyn": "Lane bully, early-mid spike",
       "Jinx": "Hyperscaler ADC. Spikes with 3 items",
@@ -2272,9 +2425,9 @@
       "Orianna": "Mid-late teamfight queen",
       "Lucian": "Lane bully + early-mid, falls off late",
       "Sivir": "Infinite wave clear, scales well",
-      "Draven": "Snowball ADC — win early or lose late",
+      "Draven": "Snowball ADC — wins early or falls off late",
       "Aatrox": "Strong lane from the start; with ult he wins most long fights",
-      "Akshan": "Hits hard early; look for roams from level 6",
+      "Akshan": "Hits hard early; moves well around the map from level 6",
       "Alistar": "His knock-up combo kills from level 2",
       "Ambessa": "Very strong from level 4 to 13; fades late",
       "Amumu": "Weak first clear; from 6 his ult wins teamfights",
@@ -2292,14 +2445,14 @@
       "Chogath": "Weak early; grows huge with ult stacks",
       "Corki": "Weak lane; with two items he pokes very hard",
       "DrMundo": "Weak early; with health items he is nearly unkillable",
-      "Ekko": "Strong from 6; with first item look for kills around the map",
+      "Ekko": "Strong from 6; with the first item he shines in plays around the map",
       "Elise": "Very strong early; has to win the game early",
       "Evelynn": "Almost useless before 6; then hunts unseen",
       "Fiddlesticks": "Weak early; from 6 his ult wins surprise fights",
       "Fizz": "Dodges and kills from 6; big spike on first item",
       "Galio": "Low early damage; his ult swings fights map-wide",
       "Gangplank": "Weak lane; with crit items his barrels wipe teams",
-      "Gnar": "Play around Mega form; a good ult wins fights",
+      "Gnar": "Depends on Mega form; a good ult wins fights",
       "Gragas": "Strong early; his ult makes plays at any time",
       "Heimerdinger": "Rules lane with turrets; weaker away from them",
       "Hwei": "Weak early; scales well and hits from very far",
@@ -2322,7 +2475,7 @@
       "KSante": "Holds lane; with two items he tanks and kills",
       "Leblanc": "Very strong lane and first item; weak late",
       "Lissandra": "Safe lane; her ult starts or saves fights",
-      "Locke": "Assassin: look for kills from 6, his ult executes",
+      "Locke": "Assassin: shines from 6, his ult executes",
       "Malphite": "Holds lane; his ult wins teamfights",
       "Malzahar": "Pushes easily; from 6 his ult secures kills",
       "Maokai": "Strong in early river fights; useful all game",
@@ -2364,7 +2517,7 @@
       "Swain": "Strong in close fights; his ult tanks several",
       "Sylas": "Weak levels 1-3; from 6 he steals ults and wins fights",
       "TahmKench": "Strong lane; protects his carry all game",
-      "Taliyah": "Fast map moves with her ult; roam from 6",
+      "Taliyah": "Fast around the map with her ult from 6",
       "Talon": "Roams hard from 6; weak late",
       "Taric": "Low damage; his ult wins teamfights",
       "Teemo": "Punishes in lane; his mushrooms control the map",
@@ -2411,19 +2564,19 @@
     },
     "onhit": {
       "name": "On-hit",
-      "desc": "Damage scales with every auto + on-hit effects. Shreds tanks. Keep your AA window up."
+      "desc": "Damage scales with every auto and on-hit effects. Shreds tanks. Works best attacking without pauses."
     },
     "tankFrontline": {
       "name": "Tank · Frontline",
-      "desc": "Soaks damage + engages. HP + resists maxed. Stay in front, protect the carries."
+      "desc": "Soaks damage and starts fights. HP and resists maxed. Usually in front, protecting the carries."
     },
     "bruiserDps": {
       "name": "Bruiser · DPS",
-      "desc": "Sustain in fights + steady damage. Extended brawls, look for favorable 1v1 trades."
+      "desc": "Sustain in fights and steady damage. Does well in long fights and favorable 1v1 trades."
     },
     "burstAp": {
       "name": "Burst AP",
-      "desc": "One-shot squishies with your ability combo. Aggressive positioning, retreat after the burst."
+      "desc": "One-shots squishies with an ability combo. Exposed after the burst."
     },
     "dpsAp": {
       "name": "DPS AP",
@@ -2435,7 +2588,7 @@
     },
     "lethalityHybrid": {
       "name": "Lethality · Hybrid",
-      "desc": "Penetration with utility. Anti-shield + lockdown. Pick off the enemy carry."
+      "desc": "Penetration with utility. Anti-shield and lockdown. Strong against a lone enemy carry."
     },
     "tankHybrid": {
       "name": "Tank · Hybrid",
@@ -2449,7 +2602,7 @@
   "autoRunes": {
     "title": "Auto runes",
     "noPage": "No rune page found for {{label}}.",
-    "pageLimit": "All your rune page slots are in use: delete or rename one in the client. Draftboard never deletes yours.",
+    "pageLimit": "All your rune page slots are in use: delete or rename one in the client. Five Shift never deletes yours.",
     "error": "The League client rejected the rune page."
   },
   "inGameAdapt": {
@@ -2471,8 +2624,8 @@
     "postGameReady": "Post-game analysis ready"
   },
   "notify": {
-    "banTurnBody": "Open Draftboard to see suggestions.",
-    "pickTurnBody": "Open Draftboard to see the best pick."
+    "banTurnBody": "There are several options to compare in the app.",
+    "pickTurnBody": "There are several options to compare in the app."
   },
   "proPlayers": {
     "loadAll": "Load all",
@@ -2498,8 +2651,8 @@
     "disconnectedDetail": "Reopen the client to resume tracking."
   },
   "simple": {
-    "banTitle": "Ban",
-    "pickTitle": "Pick",
+    "banTitle": "Options to ban",
+    "pickTitle": "Options to pick",
     "buyTitle": "Buy",
     "needRole": "Pick your position above for sharper advice.",
     "banEmpty": "No clear bans yet. Play a few games and the app learns who beats you.",
@@ -2519,7 +2672,7 @@
       "personal": "You lose a lot against them: {{lost}} of {{games}} games.",
       "global": "Very strong right now: wins {{wr}}%.",
       "openRole": "The enemy still needs {{role}}, and this is among the strongest there: wins {{wr}}%.",
-      "scout": "An enemy plays it a lot. Take it away."
+      "scout": "An enemy plays it a lot."
     },
     "why": {
       "perfectPick": "a perfect fit",
@@ -2554,9 +2707,9 @@
       "peel": "Your team lacks someone to protect the damage dealers"
     },
     "gapHint": {
-      "engage": "If you still have to pick, take a champion who goes in first",
-      "frontline": "If you still have to pick, take a tough champion",
-      "peel": "If you still have to pick, take one who stops divers"
+      "engage": "One option: a champion who goes in first",
+      "frontline": "One option: a tough champion",
+      "peel": "One option: one who stops divers"
     },
     "dmg": {
       "adTitle": "They deal almost all physical damage",
@@ -2594,33 +2747,33 @@
     },
     "planTitle": "How you win",
     "plan": {
-      "enemyPokeSiege": "They chip your health from far away. Go for short, quick fights before your health drops.",
-      "enemyEngageFrontBack": "They have tanks in front. Stay behind yours and don't fight right after they jump in.",
-      "enemyPickBurst": "They kill anyone alone fast. Don't place wards alone; stay together from minute 14 to 30.",
-      "enemyScalingLate": "They get stronger late. Force dragons and fights before minute 25.",
-      "enemyEarlySkirmish": "They're very strong early. Play the first minutes calmly and don't take risks.",
-      "enemySplit14": "One of them pushes a side lane alone. Call it when they vanish and fight 4 vs 4 in the middle.",
-      "allyScalingLate": "Your team gets stronger late. Being a bit behind is fine: farm and don't die.",
-      "allyEngageHard": "Your team is good at starting fights. Use it near dragon or Baron, not in random fights.",
+      "enemyPokeSiege": "They chip health from far away. Short, quick fights suit you better than long ones.",
+      "enemyEngageFrontBack": "They have tanks in front and engage well. You can play behind yours or wait until their engage is used.",
+      "enemyPickBurst": "They kill anyone alone fast, mostly from minute 14 to 30. It's harder against a group.",
+      "enemyScalingLate": "They are stronger late; you are stronger before minute 25.",
+      "enemyEarlySkirmish": "They're very strong early. Your moment comes later.",
+      "enemySplit14": "One of them pushes a side lane well alone. You can send someone or play 4 vs 4 in the middle.",
+      "allyScalingLate": "Your team gets stronger late. Being a bit behind early is normal.",
+      "allyEngageHard": "Your team is good at starting fights. It pays off more near dragon or Baron than in random fights.",
       "allySplitPush": "One of yours can push a side lane alone while the rest hold the middle.",
-      "dmgApVsAd": "They deal mostly magic damage. Your tank and support should buy magic resist.",
-      "dmgAdVsAp": "They deal mostly physical damage. Buy armor if you die fast.",
-      "trueDmg": "Several enemies deal damage that ignores defense. Mix health, defense and ways to escape.",
-      "myHypercarry": "{{name}} is very strong late. Ask your team to protect you and stay behind in fights.",
-      "myLongRangeVsDive": "They jump on ranged damage dealers. Ward the river and keep your escape ready.",
-      "defaultMixed": "Even teams. Take dragons, then Baron to close the game.",
-      "roleJungleScaling": "As jungler: track their jungler and farm safely; your team wins late.",
-      "roleJungleEarly": "As jungler: they fight early; stay near your lanes and help them.",
-      "roleJungleDefault": "As jungler: you decide when to take dragon; go when your lanes can help.",
-      "roleSupportPick": "As support: ward the sides and river before every dragon or Baron.",
-      "roleSupportEngage": "As support: you start fights; look for them near dragon or Baron.",
-      "roleSupportDefault": "As support: you win the map with vision; buy a control ward every time you go back.",
-      "roleMidPoke": "Mid: push your lane and go help others when they come to your tower.",
-      "roleMidDefault": "Mid: after pushing your lane, go help other lanes or take objectives.",
-      "roleAdcDive": "As marksman: always stand behind; they jump on you. Keep your spell for escaping.",
-      "roleAdcDefault": "As marksman: in every fight find a safe spot to hit from.",
-      "roleTopDive": "Top: save Teleport to reach fights from the side.",
-      "roleTopDefault": "Top: push alone or join the team depending on the objective; call it first."
+      "dmgApVsAd": "They deal mostly magic damage: magic resist is worth more, mostly on tank and support.",
+      "dmgAdVsAp": "They deal mostly physical damage: armor is worth more.",
+      "trueDmg": "Several enemies deal damage that ignores defense. A mix of health, defense or ways to escape helps.",
+      "myHypercarry": "{{name}} is very strong late. They do more from the back with allies nearby.",
+      "myLongRangeVsDive": "They jump on ranged damage dealers. River vision and having your escape available help.",
+      "defaultMixed": "Even teams. Dragons and Baron usually decide the game.",
+      "roleJungleScaling": "As jungler: your team gets stronger over time. You can farm or help when it's cheap.",
+      "roleJungleEarly": "As jungler: they fight early. You can stay near your lanes or trade on the other side.",
+      "roleJungleDefault": "As jungler: dragon goes better when your lanes can help.",
+      "roleSupportPick": "As support: vision on the sides and river matters a lot before dragon or Baron.",
+      "roleSupportEngage": "As support: your champion can start fights; it pays off more near dragon or Baron.",
+      "roleSupportDefault": "As support: vision is where you matter most; one control ward per trip to base is typical.",
+      "roleMidPoke": "Mid: with your lane pushed you can help others or stay and defend your tower.",
+      "roleMidDefault": "Mid: with your lane pushed you can help others, go to an objective or stay in yours.",
+      "roleAdcDive": "As marksman: they jump on you. From the back and with your spell ready you have more room.",
+      "roleAdcDefault": "As marksman: your damage depends on finding a safe spot to hit from.",
+      "roleTopDive": "Top: with Teleport you can reach fights from the side or keep pushing.",
+      "roleTopDefault": "Top: you can push alone or join the team depending on the objective."
     },
     "tour": {
       "title": "How this screen works",
@@ -2657,43 +2810,38 @@
     "nowStep": "Right now",
     "minute": "minute {{time}}",
     "loading": "Loading the game…",
-    "loadingHint": "Once it starts, this shows what to do at each moment.",
-    "calm": "All good. Keep earning gold and watch the map.",
+    "loadingHint": "Once it starts, this shows how the game is going.",
+    "calm": "All good: nothing stands out right now.",
     "timerNow": "Now!",
-    "buyTitle": "Next up",
-    "buyNone": "Nothing special against them yet: keep your usual build.",
+    "goldTitle": "Your gold",
     "gold": "You have {{gold}} gold.",
-    "goldShop": "You have {{gold}} gold: go back to base when you can.",
-    "rivalsTitle": "Watch out for",
+    "rivalsTitle": "Enemies who stand out",
     "rivalsEmpty": "Nobody stands out yet.",
     "rival": {
-      "danger": "They are {{k}}/{{d}}. Don't fight them alone.",
-      "watch": "Their jungler ({{k}}/{{d}}). Check the map before moving up.",
-      "weak": "They are {{k}}/{{d}}. A good target."
+      "danger": "They are {{k}}/{{d}}.",
+      "watch": "Their jungler is {{k}}/{{d}}.",
+      "weak": "They are {{k}}/{{d}}."
     },
     "tag": {
-      "danger": "Danger",
-      "watch": "Careful",
-      "weak": "Weak"
+      "danger": "Ahead",
+      "watch": "Jungler",
+      "weak": "Behind"
     },
-    "voiceNote": "The voice warns you about what matters. This screen is for a quick look.",
+    "voiceNote": "The voice tells you what matters. This screen is for a quick look.",
     "coach": {
-      "deathsCritical": "You are dying too much ({{k}}/{{d}}/{{a}}). Not dying comes first now.",
-      "deathsWarn": "You die more than you help ({{k}}/{{d}}/{{a}}). Play further back and earn gold.",
-      "lowHp": "You are low on health ({{hp}}%). Back off or return to base.",
-      "laneBehind": "{{champ}} is {{diff}} minions ahead. Stay near your tower and lose no more.",
-      "laneAhead": "You are {{diff}} minions ahead of {{champ}}. Use it: help another lane or take an objective.",
-      "lvlBehind": "{{champ}} is {{levels}} levels ahead. Don't leave your lane now.",
-      "csPace": "Few minions so far: {{cs}} in {{min}} minutes (about {{expected}} is normal).",
-      "objBaron": "Baron in {{eta}} seconds. Place vision now and don't walk in blind.",
-      "objDragon": "Dragon in {{eta}} seconds. Push your lane and place vision in the river.",
-      "soulDeny": "The enemy is one dragon from the soul. Don't let them have the next one.",
-      "soulTake": "You are one dragon from the soul. Go for the next one together.",
-      "baronEnemy": "The enemy has Baron ({{sec}} s). Don't fight far from your towers.",
-      "baronMine": "You have Baron ({{sec}} s). Push the lanes together.",
-      "spikeStrong": "You are strong right now. Look for fights and objectives.",
-      "spikeWeak": "You are weak right now. Play safe a bit longer.",
-      "recall": "You have {{gold}} unspent gold. Go back to base once your lane is pushed."
+      "deathsCritical": "You are {{k}}/{{d}}/{{a}}.",
+      "deathsWarn": "You are {{k}}/{{d}}/{{a}}.",
+      "lowHp": "You are low on health ({{hp}}%).",
+      "laneBehind": "You are {{diff}} minions against {{champ}}.",
+      "laneAhead": "You are {{diff}} minions ahead of {{champ}}.",
+      "lvlBehind": "{{champ}} is {{levels}} levels ahead.",
+      "csPace": "You have {{cs}} minions in {{min}} minutes.",
+      "objBaron": "Baron in {{eta}} seconds.",
+      "objDragon": "Dragon in {{eta}} seconds.",
+      "soulDeny": "The enemy is one dragon from the soul.",
+      "soulTake": "You are one dragon from the soul.",
+      "baronEnemy": "The enemy has Baron ({{sec}} s).",
+      "baronMine": "You have Baron ({{sec}} s)."
     },
     "lanesTitle": "How each lane is doing",
     "lanesHint": "Rough guess from items and minions",
@@ -2707,21 +2855,7 @@
     "laneEven": "Even",
     "laneAhead": "+{{k}}k gold",
     "laneBehind": "−{{k}}k gold",
-    "buy": {
-      "gwAd": "{{healers}} enemies heal a lot: this item cuts their healing.",
-      "gwAp": "{{healers}} enemies heal a lot: this item cuts their healing.",
-      "gwTank": "{{healers}} enemies heal a lot: this item cuts their healing.",
-      "armpenCrit": "They have a lot of armor: this item cuts through it.",
-      "armpenBruiser": "They are very tanky: this item cuts through their armor and slows them.",
-      "magpen": "They have a lot of magic defence: this item cuts through it.",
-      "sorcs": "Boots that make your magic hurt them more.",
-      "antiCrit": "{{crits}} enemies deal critical hits: this item reduces that damage.",
-      "antiShield": "{{shielders}} enemies have shields: this item breaks them."
-    },
-    "objectivesTitle": "Objectives",
-    "more": {
-      "build": "Build vs your lane opponent"
-    }
+    "objectivesTitle": "Objectives"
   },
   "championStats": {
     "title": "My champions",
@@ -2762,9 +2896,9 @@
   },
   "simpleHome": {
     "manualDraft": "Manual draft",
-    "lastStep": "Your last game",
+    "lastStep": "Your latest SoloQ",
     "loading": "Loading your games…",
-    "noGames": "No games saved yet. Play one with the app open and the summary shows up here.",
+    "noGames": "No ranked Solo/Duo games saved yet.",
     "wonWith": "Win with {{name}}",
     "lostWith": "Loss with {{name}}",
     "minutes": "{{n}} minutes",
@@ -2801,7 +2935,7 @@
     "autoTitle": "I'll handle it",
     "autoIntro": "The app switches screens by itself:",
     "autoDraft": "Champion select → what to ban, pick and buy.",
-    "autoGame": "In game → what to do now.",
+    "autoGame": "In game → how it is going, no advice.",
     "autoAfter": "After the game → what to improve.",
     "tiers": {
       "IRON": "Iron",
@@ -2828,7 +2962,8 @@
     },
     "historyTitle": "Match history",
     "noQueueGames": "No games from this queue among the latest stored.",
-    "perfTitle": "Performance",
+    "perfTitle": "Recent performance",
+    "emptyPool": "No champions with eligible games in this queue yet.",
     "stats": {
       "kda": "KDA",
       "csMin": "CS per minute",
@@ -2845,6 +2980,8 @@
     "lpDays_one": "in {{count}} day",
     "lpDays_other": "in {{count}} days",
     "lastLp": "LP from the last games",
+    "lpNone": "No reliable LP figure: Riot doesn't give it per game, and a reading right before or after this one is missing.",
+    "lpNoneDay": "No reliable LP figure: a reading before or after that day's games is missing.",
     "scoreHelp": "0 to 10 score against the average player of your rank and role (5 = average). Counts CS, vision, deaths and KDA from Summoner's Rift games with a role.",
     "recordPct": "{{wins}}W {{losses}}L, {{pct}}%",
     "vsRank": "vs {{rank}}",
@@ -2875,28 +3012,70 @@
   },
   "systemToast": {
     "fetchFailedTitle": "Couldn't get fresh data",
-    "fetchFailedDetail": "Using saved data. You don't need to do anything.",
+    "fetchFailedDetail": "Using saved data, if there is any. You don't need to do anything.",
     "staleTitle": "Showing cached data",
     "staleDetailMin": "Couldn’t refresh (from {{n}} min ago). Retrying in the background.",
     "staleDetailHours": "Couldn’t refresh (from {{n}} h ago). Retrying in the background.",
     "refreshedTitle": "Data updated",
-    "refreshedDetail": "Refresh complete.",
-    "recoveredTitle": "Data reset",
-    "recoveredDetail": "Your database was damaged and has been set aside. The app starts with empty data so you can keep using it."
+    "refreshedDetail": "Refresh complete."
+  },
+  "recovery": {
+    "noticeTitle": "Your data was damaged and the app has started empty",
+    "found": "It happened on {{date}}.",
+    "noticeBody": "Nothing was deleted: the damaged file is still on this PC, and so are any backups there were. You decide whether to go back to a backup or carry on from scratch.",
+    "open": "See what I can recover",
+    "close": "Close notice",
+    "cancelledTitle": "The backup you chose was not restored",
+    "cancelledWhy": {
+      "keys": "Windows couldn't encrypt a key that is still in an old copy, and moving that copy would leave the key readable. Close the app, open it again and choose the backup once more.",
+      "newer": "It's from a newer version of the app. Restore it from that version.",
+      "foreign": "The prepared file isn't a backup made by this app.",
+      "damaged": "The prepared backup is damaged. Choose another one.",
+      "other": "The app couldn't apply it safely. Choose it again."
+    },
+    "cancelledSafe": "Your data is unchanged and the file you chose was not touched.",
+    "chooseAgain": "Choose again",
+    "doubtfulTitle_one": "{{count}} game is stored twice with different data",
+    "doubtfulTitle_other": "{{count}} games are stored twice with different data",
+    "doubtfulBody": "It happens when the Riot key changes: the champion or the result don't match, and the app can't tell which one is right. Nothing was merged or deleted. Your history counts the one in your current account; the other one is kept apart. You don't have to do anything.",
+    "bareKeysTitle": "Windows couldn't encrypt a saved key",
+    "bareKeysBody": "It's from an old version and is still not encrypted on this PC. Backups are made without it. The app will try again every time it opens. If this notice comes back, delete the key in Settings and save it again.",
+    "noticeLater": "This notice stays until you close it. After that, find it in Settings, Preferences, “Backups and recovery”.",
+    "sectionTitle": "Backups and recovery",
+    "sectionDetail": "Go back to a backup of your data: matches, chats, plans and preferences. Nothing is restored until you confirm it.",
+    "sectionDamaged": "On {{date}} the app found your data damaged and started empty. See what was kept and what you can do.",
+    "sectionButton": "Open backups and recovery",
+    "whatHappened": "On {{date}} the app found your data damaged. It set it aside and started with an empty database.",
+    "keptTitle": "What was kept",
+    "keptFile": "The damaged file from {{date}}, whole and just as it was ({{kb}} KB):",
+    "keptFileSealed": "The damaged file from {{date}}, whole but encrypted, because it had a key in sight ({{kb}} KB). It only opens with your Windows user:",
+    "keptCopies_one": "{{count}} backup from before the damage, in the list below. It's from {{date}}.",
+    "keptCopies_other": "{{count}} backups from before the damage, in the list below. The newest is from {{date}}.",
+    "keptNone": "The app has no backup from before the damage.",
+    "notKept": "Anything you did after the last backup is only in the damaged file. The app can't read or repair it.",
+    "notKeptAny": "What you had is only in the damaged file. The app can't read or repair it.",
+    "optionsTitle": "What you can do",
+    "optRestore": "Go back to a backup: press “Restore” in the list. It asks you to confirm, first saves what you have now, and applies when the app restarts.",
+    "optFile": "Use a backup you saved yourself: further down, “Restore from backup (.db)”.",
+    "optNothing": "Carry on from scratch: you don't have to do anything. Neither the damaged file nor the “last one before the damage” backup is deleted on its own. The other daily backups are, after 5 days.",
+    "optNothingNoCopy": "Carry on from scratch: you don't have to do anything. The damaged file isn't deleted on its own.",
+    "after": "after the damage",
+    "matches_one": "{{count}} match",
+    "matches_other": "{{count}} matches"
   },
   "teamMode": {
     "title": "Team mode",
-    "waiting": "Once the first of your team picks, I'll tell you what you are going for.",
+    "waiting": "Once the first of your team picks, this shows what your comp looks like.",
     "plan": "From your champions, your best fit is: {{style}}. If the draft goes another way, the app follows it.",
-    "going": "You are going for: {{style}}",
+    "going": "Your comp points to: {{style}}",
     "changed": "The draft takes you to {{style}} (your champions pointed to {{planned}}).",
-    "gap": "You still need {{kinds}}.",
+    "gap": "You don't have {{kinds}}.",
     "banTag": "Ban",
-    "takeTag": "Take it",
-    "ban": "{{champion}}: {{rival}} plays it a lot ({{games}} g · {{wr}}%)",
-    "take": "{{champion}} for {{by}}: fits your comp and denies {{rival}} ({{games}} g · {{wr}}%)",
+    "takeTag": "Option",
+    "ban": "{{champion}}: {{rival}} plays it a lot ({{games}} g · {{wr}}%); banning it is an option",
+    "take": "{{champion}} for {{by}}: fits your comp and {{rival}} plays it too ({{games}} g · {{wr}}%)",
     "who": "{{player}}: {{champion}} ({{kind}})",
-    "todo": "What to do: {{what}}",
+    "todo": "How it usually wins: {{what}}",
     "and": " and ",
     "styles": {
       "engage": {
@@ -2968,6 +3147,7 @@
     "lpSince_other": "LP since {{date}} · {{count}} changes",
     "peak": "Peak",
     "lpEmpty": "Riot doesn't keep your past LP, so we record it ourselves from today. After your next ranked game the chart shows up here.",
+    "lpNewSeason": "A new season has started. Your earlier history is still saved; the chart starts over after your next ranked game.",
     "perfTitle": "Performance",
     "perfLast_one": "Last game",
     "perfLast_other": "Last {{count}} games",

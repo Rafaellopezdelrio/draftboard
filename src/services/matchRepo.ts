@@ -1,5 +1,6 @@
 import { getDb, isTauri } from "../db/client";
 import { forgetMatches, riotMatchId } from "./matchCache";
+import { forgetLastMasteries } from "./lastMasteries";
 import { choosePosition } from "./positionFix";
 import type { MatchSummary } from "./riotApi";
 import { loadSettings } from "./settingsRepo";
@@ -18,15 +19,7 @@ async function accountFilter(params: unknown[], column = "account"): Promise<str
   return ` AND ${column} = $${params.length}`;
 }
 
-/** Games stored before games carried an account belong to the account saved
- * at that time. Idempotent; only touches rows without an account. */
-export async function claimUnownedMatches(account: string): Promise<void> {
-  if (!isTauri() || !account) return;
-  const db = await getDb();
-  await db.execute("UPDATE matches SET account = $1 WHERE account IS NULL", [account]);
-}
-
-/** Deletes the current account's stored games (a full re-download follows);
+/** Deletes the current account's stored games and kept masteries (a full re-download follows);
  * other accounts' games are kept. */
 export async function clearAllMatches(): Promise<void> {
   if (!isTauri()) return;
@@ -36,24 +29,23 @@ export async function clearAllMatches(): Promise<void> {
   const where = params.length ? " WHERE account = $1" : " WHERE account IS NULL";
   const rows = await db.select<{ match_id: string }[]>("SELECT match_id FROM matches" + where, params);
   await db.execute("DELETE FROM matches" + where, params);
+  if (cfg?.puuid) forgetLastMasteries(cfg.puuid);
   forgetMatches(rows.map(({ match_id }) => cfg?.region ? riotMatchId(cfg, match_id) : match_id));
 }
 
-export async function existingMatchIds(): Promise<Set<string>> {
-  if (!isTauri()) return new Set();
-  const db = await getDb();
-  const rows = await db.select<Array<{ match_id: string }>>(
-    "SELECT match_id FROM matches"
-  );
-  return new Set(rows.map((r) => r.match_id));
+/** Ids stored for this account. Per account: a game shared with another account
+ * of this PC is stored once for each. */
+export async function existingMatchIds(account: string | null): Promise<Set<string>> {
+  return new Set((await storedMatchEnds(account)).keys());
 }
 
-/** End time of every stored game, by match id. */
-export async function storedMatchEnds(): Promise<Map<string, number>> {
+/** End time of every game stored for this account, by match id. */
+export async function storedMatchEnds(account: string | null): Promise<Map<string, number>> {
   if (!isTauri()) return new Map();
   const db = await getDb();
   const rows = await db.select<Array<{ match_id: string; end_ts_ms: number }>>(
-    "SELECT match_id, end_ts_ms FROM matches"
+    "SELECT match_id, end_ts_ms FROM matches WHERE account IS $1",
+    [account]
   );
   return new Map(rows.map((r) => [r.match_id, Number(r.end_ts_ms)]));
 }
@@ -63,38 +55,62 @@ export function gameIdOf(matchId: string): string {
   return matchId.slice(matchId.lastIndexOf("_") + 1);
 }
 
+const isLcu = (m: string) => `${m}.match_id LIKE 'LCU|_%' ESCAPE '|'`;
+export const gameSql = (m: string) => `CAST(substr(${m}.match_id, instr(${m}.match_id, '_') + 1) AS INTEGER)`;
+/** Platform of a stored game ("EUW1"); NULL for client games stored before v14. */
+export const regionSql = (m: string) =>
+  `(CASE WHEN ${isLcu(m)} THEN ${m}.region ELSE upper(substr(${m}.match_id, 1, instr(${m}.match_id, '_') - 1)) END)`;
+
+/** Both sources date a game minutes apart, more when the client doesn't know how
+ * long it was. The bound also lets SQLite use the (account, end) index. */
+export const SAME_GAME_MS = 2 * 60 * 60 * 1000;
+/** The client's copy `l` of a game that is also stored from Riot. Numbers repeat
+ * across regions and accounts, so both must agree; when the client game's
+ * region isn't known, the champion must. */
+export const lcuTwinSql = (l: string) =>
+  `(${isLcu(l)} AND EXISTS (
+     SELECT 1 FROM matches r
+     WHERE r.account IS ${l}.account AND NOT ${isLcu("r")} AND ${gameSql("r")} = ${gameSql(l)}
+       AND r.end_ts_ms BETWEEN ${l}.end_ts_ms - ${SAME_GAME_MS} AND ${l}.end_ts_ms + ${SAME_GAME_MS}
+       AND (${regionSql("r")} = ${l}.region OR (${l}.region IS NULL AND r.champion_id = ${l}.champion_id))))`;
+
 /**
  * The same game can be stored twice: once from the LCU ("LCU_<id>") and once
  * from the Riot API ("<PLATFORM>_<id>"). Drops every LCU row that has a Riot
- * twin (the Riot row is authoritative) and re-points drafts linked to it.
- * Idempotent, so it also cleans up duplicates stored by older versions.
+ * twin (the Riot row is authoritative); linkDrafts, run after every sync, moves
+ * its draft. Idempotent, so it also cleans up duplicates of older versions.
  */
 export async function dropLcuTwins(): Promise<void> {
   if (!isTauri()) return;
   const db = await getDb();
-  const twinOf = (lcuCol: string) =>
-    `SELECT r.match_id FROM matches r
-       WHERE r.match_id NOT LIKE 'LCU|_%' ESCAPE '|'
-         AND substr(r.match_id, instr(r.match_id, '_') + 1) = substr(${lcuCol}, 5)
-       LIMIT 1`;
-  await db.execute(
-    `UPDATE drafts SET match_id = (${twinOf("drafts.match_id")})
-     WHERE match_id LIKE 'LCU|_%' ESCAPE '|' AND EXISTS (${twinOf("drafts.match_id")})`
-  );
-  await db.execute(
-    `DELETE FROM matches
-     WHERE match_id LIKE 'LCU|_%' ESCAPE '|' AND EXISTS (${twinOf("matches.match_id")})`
-  );
+  await db.execute(`DELETE FROM matches WHERE ${lcuTwinSql("matches")}`);
 }
 
-/** `account`: Riot puuid of the player the game belongs to (null when unknown). */
-export async function saveMatch(m: MatchSummary, account: string | null = null): Promise<void> {
+/** Is this game from the client already stored for the account, from either
+ * source? Same rule as the twins. */
+export async function isStoredGame(m: MatchSummary, account: string | null, region: string | null): Promise<boolean> {
+  if (!isTauri()) return false;
+  const db = await getDb();
+  const rows = await db.select<unknown[]>(
+    `SELECT 1 FROM matches s
+     WHERE s.account IS $1 AND ${gameSql("s")} = CAST($2 AS INTEGER)
+       AND s.end_ts_ms BETWEEN $5 - ${SAME_GAME_MS} AND $5 + ${SAME_GAME_MS}
+       AND (${regionSql("s")} = $3 OR ((${regionSql("s")} IS NULL OR $3 IS NULL) AND s.champion_id = $4))
+     LIMIT 1`,
+    [account, gameIdOf(m.matchId), region?.toUpperCase() ?? null, m.championId, m.gameEndTimestampMs]
+  );
+  return rows.length > 0;
+}
+
+/** `account`: Riot puuid of the player the game belongs to (null when unknown).
+ * `region`: where it was played; only kept for the client's games. */
+export async function saveMatch(m: MatchSummary, account: string | null = null, region: string | null = null): Promise<void> {
   if (!isTauri()) return;
   const db = await getDb();
   await db.execute(
     `INSERT OR REPLACE INTO matches
-     (match_id, champion_id, win, kills, deaths, assists, cs, duration_sec, end_ts_ms, queue_id, position, opponent_champion_id, vision_score, gold_earned, account)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+     (match_id, champion_id, win, kills, deaths, assists, cs, duration_sec, end_ts_ms, queue_id, position, opponent_champion_id, vision_score, gold_earned, account, region)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
     [
       m.matchId,
       m.championId,
@@ -111,6 +127,7 @@ export async function saveMatch(m: MatchSummary, account: string | null = null):
       m.visionScore ?? null,
       m.goldEarned ?? null,
       account,
+      m.matchId.startsWith("LCU_") ? region?.toUpperCase() ?? null : null,
     ]
   );
 }
@@ -118,8 +135,8 @@ export async function saveMatch(m: MatchSummary, account: string | null = null):
 export type MatchRow = MatchSummary;
 
 export async function recentMatches(
-  limit = 50,
-  filters?: { position?: string; queueId?: number }
+  limit: number | null = 50,
+  filters?: { position?: string; queueId?: number; since?: number; excludeRemakes?: boolean }
 ): Promise<MatchRow[]> {
   if (!isTauri()) return [];
   const db = await getDb();
@@ -133,8 +150,18 @@ export async function recentMatches(
     params.push(filters.queueId);
     sql += ` AND queue_id = $${params.length}`;
   }
-  params.push(limit);
-  sql += ` ORDER BY end_ts_ms DESC LIMIT $${params.length}`;
+  if (filters?.since !== undefined) {
+    params.push(filters.since);
+    sql += ` AND end_ts_ms >= $${params.length}`;
+  }
+  if (filters?.excludeRemakes) {
+    sql += ` AND NOT (duration_sec > 0 AND duration_sec < ${REMAKE_SEC})`;
+  }
+  sql += " ORDER BY end_ts_ms DESC";
+  if (limit !== null) {
+    params.push(limit);
+    sql += ` LIMIT $${params.length}`;
+  }
   const rows = await db.select<
     Array<{
       match_id: string;

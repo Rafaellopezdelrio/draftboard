@@ -87,7 +87,7 @@ export function ConfirmDialog({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p id="confirm-message" className="text-sm text-white/75 leading-relaxed">
+        <p id="confirm-message" className="text-sm text-white/75 leading-relaxed whitespace-pre-line">
           {message}
         </p>
         <div className="flex gap-2 pt-2">

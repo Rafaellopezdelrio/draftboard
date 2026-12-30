@@ -18,13 +18,21 @@ import type { LessonPlan } from "../services/lessonPlanRepo";
 import type { PlaystyleProfile } from "../engine/playstyleEngine";
 import { usePrefsStore, DEFAULT_PREFS } from "../state/prefsStore";
 import i18n from "i18next";
+import { useAiGate } from "../services/aiGate";
 
 vi.mock("../services/lessonPlanRepo", () => ({
   recentLessonPlans: vi.fn(),
   saveLessonPlan: vi.fn(),
   markLessonPlanCompleted: vi.fn(),
+  archivedLessonPlans: vi.fn(),
+  assignLessonPlan: vi.fn(),
+}));
+vi.mock("../services/settingsRepo", async (orig) => ({
+  ...(await orig<typeof import("../services/settingsRepo")>()),
+  loadSettings: async () => ({ region: "euw1", puuid: "acc-1", riotIdName: "Yo", riotIdTag: "EUW" }),
 }));
 vi.mock("../services/aiCoach", () => ({ aiLessonPlan: vi.fn() }));
+vi.mock("../services/currentAccount", () => ({ currentAccount: async () => "acc-1" }));
 vi.mock("../services/matchRepo", () => ({ recentMatches: vi.fn() }));
 vi.mock("../engine/playstyleEngine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../engine/playstyleEngine")>();
@@ -39,6 +47,8 @@ import {
   recentLessonPlans,
   saveLessonPlan,
   markLessonPlanCompleted,
+  archivedLessonPlans,
+  assignLessonPlan,
 } from "../services/lessonPlanRepo";
 import { aiLessonPlan } from "../services/aiCoach";
 import { recentMatches } from "../services/matchRepo";
@@ -109,6 +119,8 @@ beforeEach(() => {
   vi.mocked(recentLessonPlans).mockResolvedValue([]);
   vi.mocked(saveLessonPlan).mockResolvedValue(1);
   vi.mocked(markLessonPlanCompleted).mockResolvedValue(undefined as never);
+  vi.mocked(archivedLessonPlans).mockResolvedValue([]);
+  vi.mocked(assignLessonPlan).mockResolvedValue(true);
   vi.mocked(buildPlaystyleProfile).mockReturnValue({
     archetype: "aggressive",
   } as PlaystyleProfile);
@@ -165,6 +177,17 @@ describe("LessonPlanView — intro & API key gating", () => {
     expect(
       screen.getByText("Necesitas API key (anthropic) en Prefs. Groq es gratis.")
     ).toBeInTheDocument();
+  });
+
+  it("cannot be asked for during a game, and says why", async () => {
+    vi.mocked(useAiGate).mockReturnValue("game");
+    try {
+      await setup();
+      expect(generateBtn()).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("La IA está apagada mientras juegas");
+    } finally {
+      vi.mocked(useAiGate).mockReturnValue("open");
+    }
   });
 
   it("uses the gemini key when gemini is the provider", async () => {
@@ -273,6 +296,7 @@ describe("LessonPlanView — generation", () => {
       archetype: "aggressive",
       planText: "Día 1: farmear",
       completed: false,
+      account: "acc-1",
     });
     expect(screen.getByText("Día 1: farmear")).toBeInTheDocument();
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
@@ -573,5 +597,28 @@ describe("LessonPlanView — closing", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LessonPlanView — plans from before accounts were kept", () => {
+  it("are only in the archive, can't be marked, and move only after confirming", async () => {
+    vi.mocked(archivedLessonPlans).mockResolvedValue([
+      { id: 9, createdTsMs: Date.now(), weakestArea: null, archetype: null, planText: "Plan de antes", completed: false },
+    ]);
+    await setup();
+    expect(generateBtn()).toBeInTheDocument();
+    fireEvent.click(historyTab());
+    expect(screen.queryByText("Plan de antes")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Archivo sin cuenta/ }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Leer" })); });
+    expect(screen.getByText("Plan de antes")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Marcar/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Es mío" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Yo#EUW");
+    expect(assignLessonPlan).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sí, pasarlo" })); });
+    expect(assignLessonPlan).toHaveBeenCalledWith(9, "acc-1");
   });
 });

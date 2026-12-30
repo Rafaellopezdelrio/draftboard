@@ -9,6 +9,9 @@ export interface LcuSummoner {
   displayName?: string;
   summonerLevel?: number;
   region?: string;
+  /** Which login of the client this is: another number, someone else may have
+   * been in meanwhile, even with the same name before and after (`Logins`, lcu.rs). */
+  session?: number;
 }
 
 export async function getCurrentSummoner(): Promise<LcuSummoner | null> {

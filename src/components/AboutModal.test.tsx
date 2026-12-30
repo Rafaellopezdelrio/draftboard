@@ -74,7 +74,7 @@ const versionValue = () => screen.getByText("Versión").nextElementSibling?.text
 describe("AboutModal — version", () => {
   it("shows the version reported by Tauri plus build and platform rows", async () => {
     await renderModal();
-    expect(screen.getByRole("dialog", { name: "Acerca de Draftboard" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Acerca de Five Shift" })).toBeInTheDocument();
     expect(versionValue()).toBe("1.2.3");
     expect(screen.getByText("release")).toBeInTheDocument();
     expect(screen.getByText("Windows / Tauri 2")).toBeInTheDocument();
