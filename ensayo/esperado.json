@@ -1,0 +1,53 @@
+{
+    "instaladores":  [
+                         {
+                             "archivo":  "Draftboard_0.6.27_x64-setup.exe",
+                             "huella":  "43ED3948656BE00A7BBE1569352F1250FA4F2DD1D512D4E929E9F6332DFE87DA"
+                         },
+                         {
+                             "archivo":  "Draftboard_0.7.0_x64-setup.exe",
+                             "huella":  "F7CABDE6DCE0E64103EBAEA853B28307F1F2D1F1045E21E8EF463C469420392F"
+                         },
+                         {
+                             "archivo":  "Draftboard_0.6.27_x64_es-ES.msi",
+                             "huella":  "372ADFE37EE6C561B312F527909A0E55BE011B9D0D45380E33B5CC7028028857"
+                         }
+                     ],
+    "programa0627":  "4836FB228BEF9B0C17B68B8903FE2DE2F33A6F3522AF164A1158F47476CA5877",
+    "programa070":  "F64992ED91902CF697E7FF228DAE8BCDFE2DB077B37D176F814460C2E84D523E",
+    "cuantos":  {
+                    "matches":  40,
+                    "drafts":  12,
+                    "ai_memory":  3,
+                    "chat_conversations":  2,
+                    "chat_messages":  4,
+                    "lesson_plans":  1
+                },
+    "base":  "CFE4B61856790A83A843BE8142F8447174900C133ED4DC1A8BC184EAB741B454",
+    "ajustesNuevos":  [
+                          "autoApplyRunes",
+                          "autoApplySpells"
+                      ],
+    "duenos":  [
+                   "draft 1 de - - - -\u003e EUW1_9000 de prueba-cuenta-a",
+                   "draft 2 de - - - -\u003e EUW1_9001 de prueba-cuenta-a",
+                   "draft 3 de - - - -\u003e EUW1_9002 de prueba-cuenta-a",
+                   "draft 4 de - - - -\u003e EUW1_9003 de prueba-cuenta-a",
+                   "draft 5 de - - - -\u003e EUW1_9004 de prueba-cuenta-a",
+                   "draft 6 de - - - -\u003e EUW1_9005 de prueba-cuenta-a",
+                   "draft 7 de - - - -\u003e EUW1_9006 de prueba-cuenta-a",
+                   "draft 8 de - - - -\u003e EUW1_9007 de prueba-cuenta-a",
+                   "draft 9 de - - - -\u003e EUW1_9008 de prueba-cuenta-a",
+                   "draft 10 de - - - -\u003e EUW1_9009 de prueba-cuenta-a",
+                   "draft 11 de - - - -\u003e EUW1_9010 de prueba-cuenta-a",
+                   "draft 12 de - - - -\u003e EUW1_9011 de prueba-cuenta-a",
+                   "partidas de prueba-cuenta-a -: 30",
+                   "partidas de prueba-cuenta-b -: 10",
+                   "memoria 1 de -",
+                   "memoria 2 de -",
+                   "memoria 3 de -",
+                   "chat 1 de -",
+                   "chat 2 de -",
+                   "plan 1 de -"
+               ]
+}
