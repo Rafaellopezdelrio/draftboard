@@ -32,6 +32,7 @@ LangString webview2InstallSuccess ${LANG_ENGLISH} "WebView2 installed successful
 LangString DraftboardModeTop ${LANG_ENGLISH} "Install ${VISIBLENAME} only for you, or for everyone who uses this computer. Click Next to continue."
 LangString DraftboardModeAllUsers ${LANG_ENGLISH} "Install for everyone on this computer"
 LangString DraftboardModeCurrentUser ${LANG_ENGLISH} "Install only for me"
+LangString DraftboardOldStillThere ${LANG_ENGLISH} "The previous version of ${PRODUCTNAME} is still installed, and it has to be removed before installing ${VISIBLENAME}.$\n$\nNothing was installed and your data is where it was. Try again and agree to remove the previous version."
 LangString DraftboardInstalledForAll ${LANG_ENGLISH} "${VISIBLENAME} is already installed on this computer for everyone. Updating it needs an administrator account.$\n$\nNothing was changed: you can keep using the version you have."
 
 ; This file is read after the pages: the first place where a hook can still add these.

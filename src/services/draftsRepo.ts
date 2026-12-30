@@ -143,7 +143,9 @@ const CLOCK_SLACK_MS = 60 * 1000;
  * A draft that knows its game (game_id) only goes with that one. The rest
  * (older versions, app closed at the start) go by champion, account and time:
  * the last lock before the start, and the first game after the lock. One marked
- * by setDraftDoubt gets none.
+ * by setDraftDoubt gets none. A draft of nobody known that fits games of two
+ * accounts is marked the same way: with one history deleted, the other account
+ * would take it.
  */
 export async function linkDrafts(): Promise<void> {
   if (!isTauri()) return;
@@ -161,7 +163,9 @@ export async function linkDrafts(): Promise<void> {
        SELECT d.id AS draft_id, d.ts_ms, g.id AS row_id, g.match_id AS found,
               ROW_NUMBER() OVER (PARTITION BY d.id ORDER BY g.start, g.id) AS nth,
               MIN(ifnull(g.account, '')) OVER (PARTITION BY d.id) = MAX(ifnull(g.account, '')) OVER (PARTITION BY d.id)
-                AND (d.game_id IS NULL OR COUNT(*) OVER (PARTITION BY d.id) = 1) AS clear
+                AND (d.game_id IS NULL OR COUNT(*) OVER (PARTITION BY d.id) = 1) AS clear,
+              d.account IS NULL AND d.game_id IS NULL
+                AND MIN(g.account) OVER (PARTITION BY d.id) <> MAX(g.account) OVER (PARTITION BY d.id) AS doubt
        FROM drafts d JOIN g ON d.picked_key = g.champion
          AND (d.account IS NULL OR d.account = g.account) AND ${agrees("d")}
        WHERE d.match_row IS NOT ${DOUBTFUL} AND CASE WHEN d.game_id IS NOT NULL
@@ -176,7 +180,8 @@ export async function linkDrafts(): Promise<void> {
        FROM fits WHERE nth = 1 AND clear
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id
-     FROM (SELECT d.id, b.found, b.row_id FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1) r
+     FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM fits WHERE doubt) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id
+           FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1) r
      WHERE drafts.id = r.id AND drafts.match_row IS NOT ${DOUBTFUL} AND (drafts.match_id IS NOT r.found OR drafts.match_row IS NOT r.row_id)`,
     [CLOCK_SLACK_MS, MAX_WAIT_MS, LONG_WAIT_MS]
   );

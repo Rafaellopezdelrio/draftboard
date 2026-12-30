@@ -236,6 +236,8 @@ pub fn run() {
         )
         .manage(LcuState::default())
         .setup(|app| {
+            // The SQL plugin above has already updated the DB.
+            db_admin::start_is_over();
             lcu::spawn_watcher(app.handle().clone());
 
             // System tray with show/hide/quit

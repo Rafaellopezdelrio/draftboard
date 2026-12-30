@@ -55,7 +55,17 @@ Var AppInstalled
 ; app is already there for everyone, that would leave a second copy sharing the
 ; same data: stop before copying. Someone who already has their own copy can
 ; still update it.
+; Older versions could be installed with an MSI. Tauri's installer removes it
+; first, but goes on if the player says no or that fails, and both would stay
+; installed: stop before copying, with the MSI as it was.
 !macro NSIS_HOOK_PREINSTALL
+  Call FindWixInstall
+  ${If} $R6 != ""
+    SetOutPath $TEMP
+    RMDir "$INSTDIR"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(DraftboardOldStillThere)" /SD IDOK
+    Abort
+  ${EndIf}
   ${If} $MultiUser.InstallMode == "CurrentUser"
     ReadRegStr $0 HKLM "${UNINSTKEY}" "UninstallString"
     ReadRegStr $1 HKCU "${UNINSTKEY}" "UninstallString"

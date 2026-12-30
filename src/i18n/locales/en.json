@@ -1832,6 +1832,7 @@
         "reset": "before starting over",
         "damage": "last one before the damage"
       },
+      "dataVersion": "data v{{version}}",
       "empty": "No snapshots yet. They'll appear after the next launch.",
       "restore": "Restore"
     },

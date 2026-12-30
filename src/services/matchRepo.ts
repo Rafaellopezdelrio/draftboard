@@ -28,6 +28,12 @@ export async function clearAllMatches(): Promise<void> {
   const params = cfg?.puuid ? [cfg.puuid] : [];
   const where = params.length ? " WHERE account = $1" : " WHERE account IS NULL";
   const rows = await db.select<{ match_id: string }[]>("SELECT match_id FROM matches" + where, params);
+  // The game was all that said whose these drafts are: without it, linkDrafts could give them to another account.
+  if (cfg?.puuid)
+    await db.execute(
+      "UPDATE drafts SET account = $1 WHERE account IS NULL AND match_row IN (SELECT id FROM matches WHERE account = $1)",
+      params
+    );
   await db.execute("DELETE FROM matches" + where, params);
   if (cfg?.puuid) forgetLastMasteries(cfg.puuid);
   forgetMatches(rows.map(({ match_id }) => cfg?.region ? riotMatchId(cfg, match_id) : match_id));

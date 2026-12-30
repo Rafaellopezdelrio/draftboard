@@ -35,6 +35,8 @@ export interface AutoBackupEntry {
   kind?: "auto" | "update" | "restore" | "reset" | "damage";
   /** Matches stored in it. Null when it can't be read. */
   matches?: number | null;
+  /** Data version of a verified copy: an older app can't open a newer one. */
+  version?: number | null;
   /** File size on disk. */
   sizeBytes: number;
   /** UNIX epoch seconds. Used for "X days ago" relative labels. */

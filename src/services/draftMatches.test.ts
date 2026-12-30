@@ -432,6 +432,37 @@ describe("whose game it is", () => {
     expect(await followed()).toEqual([0, 0]);
   });
 
+  it("nor does it end up with the other account's when one history is deleted", async () => {
+    await draft(0);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    play(1, 2, true);
+    await viaRiot(1);
+    as("friend");
+    play(2, 3, false);
+    await viaRiot(2);
+    as("main");
+    await clearAllMatches();
+    as("friend");
+    expect(await followed()).toEqual([0, 0]);
+    expect(rows()).toEqual([[1, null]]);
+  });
+
+  it("an old draft linked to a deleted game stays with that account", async () => {
+    await draft(0);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL");
+    play(1, 2, true);
+    await viaRiot(1);
+    await clearAllMatches();
+    as("friend");
+    play(2, 3, false);
+    await viaRiot(2);
+    expect(rows()).toEqual([[1, null]]);
+    as("main");
+    await viaRiot(1); // downloaded again
+    expect(rows()).toEqual([[1, "EUW1_1"]]);
+    expect(await followed()).toEqual([1, 1]);
+  });
+
   it("an old draft with only a number that exists in two regions gets no result", async () => {
     await drafts.setDraftGame(await draft(0), 1);
     play(1, 2, true);

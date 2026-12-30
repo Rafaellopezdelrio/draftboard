@@ -197,6 +197,7 @@ pub async fn db_list_auto_backups(app: tauri::AppHandle) -> Result<Vec<serde_jso
             serde_json::json!({
                 "path": path.to_string_lossy(),
                 "matches": match_count(&path),
+                "version": copy_version(&path),
                 "dateLabel": date_label,
                 "kind": kind,
                 "sizeBytes": size,
@@ -214,6 +215,14 @@ fn match_count(copy: &std::path::Path) -> Option<i64> {
         .ok()
 }
 
+/// Data version of a verified copy, from its manifest: after an update that was
+/// cut there may be several, and 0.6.27 can only open v12 or older.
+fn copy_version(copy: &std::path::Path) -> Option<i64> {
+    serde_json::from_slice::<serde_json::Value>(&std::fs::read(manifest_path(copy)).ok()?).ok()?
+        ["version"]
+        .as_i64()
+}
+
 /// Everything the DB needs before the app may open it. Must finish before any
 /// window exists; the SQL plugin opens and updates the DB right after. An Err
 /// means the DB could not be copied before an update or a `--reset`, is damaged
@@ -228,6 +237,12 @@ pub fn prepare_db(
         .path()
         .app_data_dir()
         .map_err(|e| format!("resolve app data dir: {e}"))?;
+    #[cfg(windows)]
+    {
+        std::fs::create_dir_all(&app_data).map_err(|e| format!("app data dir: {e}"))?;
+        let mine = only_one_at_a_time(&app_data)?;
+        *STARTING.lock().unwrap_or_else(|e| e.into_inner()) = Some(mine);
+    }
     preboot_db_integrity_check_and_quarantine(&app_data, migrations)?;
     let encrypt = || protect_kept_files(&app_data, crate::dpapi::dpapi_protect);
     // After the check above, which has already moved a corrupt DB aside.
@@ -1039,7 +1054,6 @@ fn preboot_db_integrity_check_and_quarantine(
 ) -> Result<(), String> {
     use std::fs;
     fs::create_dir_all(app_data).map_err(|e| format!("app data dir: {e}"))?;
-    let _only = only_one_at_a_time(app_data)?;
     let db_path = app_data.join(DB_FILE);
     secure_wal_without_db(app_data)?;
     // A restore requested in the previous session is swapped in here, while
@@ -1133,12 +1147,23 @@ fn cannot_tell(e: &rusqlite::Error) -> bool {
                 | OutOfMemory
                 | DiskFull
                 | FileLockingProtocolFailed
+                | SystemIoFailure
         )
     )
 }
 
-/// Two windows of the app starting together must not both move the same files.
-/// Windows deletes the file as soon as this start is done with it.
+/// Held from `prepare_db` until the SQL plugin has updated the DB.
+#[cfg(windows)]
+static STARTING: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new(None);
+
+/// The DB is ready: another window may start now.
+pub fn start_is_over() {
+    #[cfg(windows)]
+    drop(STARTING.lock().unwrap_or_else(|e| e.into_inner()).take());
+}
+
+/// Two windows of the app starting together must not both move, copy or update
+/// the same files. Windows deletes the file as soon as this start is done with it.
 #[cfg(windows)]
 fn only_one_at_a_time(app_data: &std::path::Path) -> Result<std::fs::File, String> {
     use std::os::windows::fs::OpenOptionsExt;
@@ -1159,11 +1184,6 @@ fn only_one_at_a_time(app_data: &std::path::Path) -> Result<std::fs::File, Strin
         }
         tries += 1;
     }
-}
-
-#[cfg(not(windows))]
-fn only_one_at_a_time(_app_data: &std::path::Path) -> Result<(), String> {
-    Ok(())
 }
 
 fn has_bytes(path: &std::path::Path) -> bool {
@@ -1304,9 +1324,15 @@ fn secure_wal_without_db(app_data: &std::path::Path) -> Result<(), String> {
     if live
         .try_exists()
         .map_err(|e| format!("can't read the DB: {e}"))?
-        || !has_bytes(&sidecar(&live, "-wal"))
     {
         return Ok(());
+    }
+    match std::fs::metadata(sidecar(&live, "-wal")) {
+        Ok(m) if m.len() > 0 => {}
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("can't read the last changes: {e}"));
+        }
+        _ => return Ok(()),
     }
     let marker = std::fs::read(app_data.join(RECOVERY_MARKER))
         .ok()
@@ -1554,10 +1580,13 @@ fn snapshot_db(source: &std::path::Path, target: &std::path::Path) -> Result<u64
 /// The live DB is NOT touched — the SQL plugin keeps it open for the whole
 /// session, and overwriting it under those connections (with their `-wal`
 /// still around) mixes old and restored pages.
-fn stage_restore(
+/// `before` runs with the copy checked and not yet pending: if it fails or the
+/// app is cut there, the next start restores nothing.
+fn stage_restore_after(
     app_data: &std::path::Path,
     source: &std::path::Path,
     migrations: &[(i64, &str)],
+    before: impl FnOnce() -> Result<(), String>,
 ) -> Result<u64, String> {
     use std::fs;
     // Now, with a window to say so in, and not when it is about to be applied.
@@ -1586,6 +1615,7 @@ fn stage_restore(
                 })
                 .map_err(|e| format!("copy failed: {e}"))
         })
+        .and_then(|()| before())
         .and_then(|()| fs::rename(&tmp, &pending).map_err(|e| format!("copy failed: {e}")))
         .and_then(|()| fs::metadata(&pending).map_err(|e| format!("can't stat copy: {e}")));
     if staged.is_err() {
@@ -1628,12 +1658,17 @@ fn copy_with_wal(source: &std::path::Path, target: &std::path::Path) -> Result<(
         }
     };
     // One of the app's verified copies must still be the file that was checked.
-    if let Ok(text) = fs::read_to_string(manifest_path(source)) {
-        let expected = serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|m| m["sha256"].as_str().map(String::from));
-        if expected.is_some_and(|e| e != hash) {
-            return Err(DAMAGED.to_string());
+    // One whose manifest can't be read can't be shown to be it.
+    match fs::read(manifest_path(source)) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        read => {
+            let checked = read
+                .ok()
+                .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+                .is_some_and(|m| m["sha256"] == hash.as_str());
+            if !checked {
+                return Err(DAMAGED.to_string());
+            }
         }
     }
     if wal.is_empty() {
@@ -1958,22 +1993,25 @@ pub async fn db_restore_from(app: tauri::AppHandle, source_path: String) -> Resu
         .get()
         .map(Vec::as_slice)
         .unwrap_or(&[]);
-    let bytes = stage_restore(&app_data, std::path::Path::new(&source_path), sources)?;
-    // What was created since that copy stays in a verified one of its own,
-    // whichever version of the app applies the restore. No copy, no restore.
+    stage_restore_after(
+        &app_data,
+        std::path::Path::new(&source_path),
+        sources,
+        || copy_before_restore(&app_data),
+    )
+}
+
+/// What was created since the copy being restored stays in a verified one of its
+/// own, whichever version of the app applies the restore. No copy, no restore.
+fn copy_before_restore(app_data: &std::path::Path) -> Result<(), String> {
     let live = app_data.join(DB_FILE);
-    if live.exists() {
-        rusqlite::Connection::open(&live)
-            .and_then(|c| migration_state(&c, &[]))
-            .map_err(|e| format!("read current DB: {e}"))
-            .and_then(|(version, _)| {
-                verified_backup(&app_data, &format!("before-restore-v{version}-"), version)
-            })
-            .inspect_err(|_| {
-                let _ = fs::remove_file(app_data.join(PENDING_RESTORE_FILE));
-            })?;
+    if !live.exists() {
+        return Ok(());
     }
-    Ok(bytes)
+    let (version, _) = rusqlite::Connection::open(&live)
+        .and_then(|c| migration_state(&c, &[]))
+        .map_err(|e| format!("read current DB: {e}"))?;
+    verified_backup(app_data, &format!("before-restore-v{version}-"), version).map(|_| ())
 }
 
 #[cfg(test)]
@@ -2959,6 +2997,81 @@ mod tests {
             rows_of(&first),
             vec!["only-in-wal".to_string(), "later".to_string()]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn stage_restore(
+        app_data: &std::path::Path,
+        source: &std::path::Path,
+        migrations: &[(i64, &str)],
+    ) -> Result<u64, String> {
+        stage_restore_after(app_data, source, migrations, || Ok(()))
+    }
+
+    #[test]
+    fn a_restore_is_not_pending_until_the_current_data_has_its_copy() {
+        let dir = temp_dir("restore-order");
+        drop(live_db_at(&dir, 2));
+        let copy = backup_before_migration(&dir, M)
+            .expect("backup")
+            .expect("copy");
+        let pending = dir.join(PENDING_RESTORE_FILE);
+        // Cut or failed while copying the current data: nothing to restore next time.
+        let failed = stage_restore_after(&dir, &copy, M, || {
+            assert!(!pending.exists());
+            Err("disk full".to_string())
+        });
+        assert_eq!(failed, Err("disk full".to_string()));
+        assert!(!pending.exists());
+        assert!(!dir.join(format!("{PENDING_RESTORE_FILE}.tmp")).exists());
+        stage_restore_after(&dir, &copy, M, || copy_before_restore(&dir)).expect("stage");
+        assert!(pending.exists());
+        let kept = files_starting(&dir.join("backups"), "before-restore-v2-");
+        assert_eq!(kept.len(), 2); // the copy and its manifest
+        assert_eq!(copy_version(&kept[0]), Some(2));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_verified_copy_whose_manifest_is_broken_is_not_restored() {
+        let dir = temp_dir("broken-manifest");
+        drop(live_db_at(&dir, 2));
+        let copy = backup_before_migration(&dir, M)
+            .expect("backup")
+            .expect("copy");
+        for broken in ["", "{", "{}", r#"{"sha256": null}"#] {
+            std::fs::write(manifest_path(&copy), broken).expect("break it");
+            assert_eq!(stage_restore(&dir, &copy, M), Err(DAMAGED.to_string()));
+        }
+        // A file of the player's own never had one.
+        std::fs::remove_file(manifest_path(&copy)).expect("remove");
+        stage_restore(&dir, &copy, M).expect("stage");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_disk_that_fails_to_read_is_not_a_damaged_db() {
+        let failure = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+        assert!(cannot_tell(&failure(rusqlite::ffi::SQLITE_IOERR_READ)));
+        assert!(!cannot_tell(&failure(rusqlite::ffi::SQLITE_CORRUPT)));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_second_window_waits_until_the_first_has_updated_the_db() {
+        let dir = temp_dir("two-windows");
+        *STARTING.lock().expect("lock") = Some(only_one_at_a_time(&dir).expect("first"));
+        let (told, second) = std::sync::mpsc::channel();
+        let there = dir.clone();
+        let waiting = std::thread::spawn(move || {
+            let _mine = only_one_at_a_time(&there).expect("second");
+            told.send(()).expect("told");
+        });
+        let wait = std::time::Duration::from_millis(400);
+        assert!(second.recv_timeout(wait).is_err());
+        start_is_over();
+        waiting.join().expect("second window");
+        assert!(second.try_recv().is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

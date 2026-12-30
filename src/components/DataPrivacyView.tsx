@@ -385,6 +385,7 @@ export function DataPrivacyView({ onClose, atRecovery = false }: Props) {
                       <p className="text-white/60 text-[11px]">
                         {typeof b.matches === "number" && `${t("recovery.matches", { count: b.matches })} · `}
                         {(b.sizeBytes / 1024).toFixed(1)} KB
+                        {typeof b.version === "number" && ` · ${t("dataPrivacy.backups.dataVersion", { version: b.version })}`}
                       </p>
                     </div>
                     <button

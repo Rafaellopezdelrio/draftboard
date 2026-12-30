@@ -32,4 +32,5 @@ LangString webview2InstallSuccess ${LANG_SPANISH} "WebView2 fue instalado con é
 LangString DraftboardModeTop ${LANG_SPANISH} "Elige si instalar ${VISIBLENAME} solo para ti o para todas las personas que usan este ordenador. Pulsa Siguiente para continuar."
 LangString DraftboardModeAllUsers ${LANG_SPANISH} "Instalación para todos los usuarios de este ordenador"
 LangString DraftboardModeCurrentUser ${LANG_SPANISH} "Instalación solo para mí"
+LangString DraftboardOldStillThere ${LANG_SPANISH} "La versión anterior de ${PRODUCTNAME} sigue instalada, y hay que quitarla antes de poner ${VISIBLENAME}.$\n$\nNo se ha instalado nada y tus datos siguen en su sitio. Inténtalo otra vez y acepta quitar la versión anterior."
 LangString DraftboardInstalledForAll ${LANG_SPANISH} "${VISIBLENAME} ya está instalado en este ordenador para todos los usuarios. Para actualizarlo hace falta una cuenta de administrador.$\n$\nNo se ha cambiado nada: puedes seguir usando la versión que ya tienes."

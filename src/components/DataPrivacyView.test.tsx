@@ -511,7 +511,7 @@ describe("DataPrivacyView — after damaged data", () => {
   const damaged = [{ path: "C:\\data\\corrupt-1766500000.db", foundSecs: FOUND, sizeBytes: 65536 }];
   const COPIES: AutoBackupEntry[] = [
     { path: "a", dateLabel: "2025-12-24", kind: "auto", matches: 0, sizeBytes: 1024, modifiedSecs: FOUND + 90_000 },
-    { path: "b", dateLabel: "2025-12-23", kind: "damage", matches: 181, sizeBytes: 4096, modifiedSecs: FOUND - 3600 },
+    { path: "b", dateLabel: "2025-12-23", kind: "damage", matches: 181, version: 12, sizeBytes: 4096, modifiedSecs: FOUND - 3600 },
     { path: "c", dateLabel: "2025-12-22", kind: "auto", matches: 1, sizeBytes: 4096, modifiedSecs: FOUND - 90_000 },
   ];
 
@@ -523,7 +523,7 @@ describe("DataPrivacyView — after damaged data", () => {
       /solo está en el archivo dañado/,
       /Volver a una copia: pulsa «Restaurar»/,
       /Seguir desde cero/,
-    ], [/· posterior al daño0 partidas · 1\.0 KB/, /última antes del daño181 partidas/, /1 partida ·/], "Restaurar"],
+    ], [/· posterior al daño0 partidas · 1\.0 KB/, /última antes del daño181 partidas · 4\.0 KB · datos v12/, /1 partida ·/], "Restaurar"],
     ["en", "Automatic backups", [
       /December 23, 2025.*found your data damaged/,
       /corrupt-1766500000\.db/,
@@ -531,7 +531,7 @@ describe("DataPrivacyView — after damaged data", () => {
       /only in the damaged file/,
       /Go back to a backup: press “Restore”/,
       /Carry on from scratch/,
-    ], [/· after the damage0 matches · 1\.0 KB/, /last one before the damage181 matches/, /1 match ·/], "Restore"],
+    ], [/· after the damage0 matches · 1\.0 KB/, /last one before the damage181 matches · 4\.0 KB · data v12/, /1 match ·/], "Restore"],
   ])("tells what was kept and what can be done, and does nothing by itself (%s)", async (lang, title, facts, rows, button) => {
     await act(async () => { await setUiLocale(lang as UiLocale); });
     try {

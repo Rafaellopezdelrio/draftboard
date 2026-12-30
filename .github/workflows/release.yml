@@ -70,6 +70,8 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: Five Shift ${{ github.ref_name }}
+          # Published by hand once the signed installer has been checked.
+          draft: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
