@@ -115,7 +115,7 @@ jobs:
         run: cd src-tauri && cargo fmt --check
 
       - name: Unit tests
-        # The one left out encrypts with Windows itself (DPAPI): it can only pass there.
+        # The one left out encrypts with Windows itself (DPAPI): rust-windows runs it.
         run: cd src-tauri && cargo test --release -- --skip the_previous_safety_copy_is_not_archived_with_a_bare_key
 
       # Dependency vulnerability scan against the RustSec advisory DB. The
@@ -128,3 +128,21 @@ jobs:
         run: |
           cargo install cargo-audit --locked
           cd src-tauri && cargo audit
+
+  # The app only ships for Windows, and the tests about its file locks and its
+  # encryption don't exist or can't pass on Linux: here all of them run.
+  rust-windows:
+    name: Rust (all tests, Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: "src-tauri"
+
+      - name: Empty frontend folder
+        run: mkdir dist
+
+      - name: Unit tests
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
