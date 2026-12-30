@@ -463,6 +463,19 @@ describe("whose game it is", () => {
     expect(await followed()).toEqual([1, 1]);
   });
 
+  it("an old draft already linked to one account's game never goes to the other's", async () => {
+    await draft(0);
+    play(1, 40, true); // too long after the lock for the link of now, not for 0.6.27's
+    await viaRiot(1);
+    sql.exec("UPDATE drafts SET account = NULL, region = NULL, match_id = 'EUW1_1', match_row = NULL");
+    as("friend");
+    play(2, 3, false);
+    await viaRiot(2);
+    expect(rows()).toEqual([[1, null]]);
+    await drafts.linkDrafts();
+    expect(rows()).toEqual([[1, null]]);
+    expect(await followed()).toEqual([0, 0]);
+  });
   it("an old draft with only a number that exists in two regions gets no result", async () => {
     await drafts.setDraftGame(await draft(0), 1);
     play(1, 2, true);

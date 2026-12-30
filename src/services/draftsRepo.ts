@@ -145,7 +145,8 @@ const CLOCK_SLACK_MS = 60 * 1000;
  * the last lock before the start, and the first game after the lock. One marked
  * by setDraftDoubt gets none. A draft of nobody known that fits games of two
  * accounts is marked the same way: with one history deleted, the other account
- * would take it.
+ * would take it. So is one that an older version linked to an account's game
+ * and that no longer goes with any game of that account.
  */
 export async function linkDrafts(): Promise<void> {
   if (!isTauri()) return;
@@ -160,7 +161,7 @@ export async function linkDrafts(): Promise<void> {
               m.end_ts_ms - m.duration_sec * 1000 AS start
        FROM matches m WHERE NOT ${lcuTwinSql("m")}
      ), fits AS (
-       SELECT d.id AS draft_id, d.ts_ms, g.id AS row_id, g.match_id AS found,
+       SELECT d.id AS draft_id, d.ts_ms, g.id AS row_id, g.match_id AS found, g.account,
               ROW_NUMBER() OVER (PARTITION BY d.id ORDER BY g.start, g.id) AS nth,
               MIN(ifnull(g.account, '')) OVER (PARTITION BY d.id) = MAX(ifnull(g.account, '')) OVER (PARTITION BY d.id)
                 AND (d.game_id IS NULL OR COUNT(*) OVER (PARTITION BY d.id) = 1) AS clear,
@@ -176,12 +177,18 @@ export async function linkDrafts(): Promise<void> {
                              AND (k.account IS NULL OR g.account IS NULL OR k.account = g.account))
          END
      ), best AS (
-       SELECT draft_id, row_id, found, ROW_NUMBER() OVER (PARTITION BY row_id ORDER BY ts_ms DESC, draft_id DESC) AS nth
+       SELECT draft_id, row_id, found, account, ROW_NUMBER() OVER (PARTITION BY row_id ORDER BY ts_ms DESC, draft_id DESC) AS nth
        FROM fits WHERE nth = 1 AND clear
+     ), doubts AS (
+       SELECT draft_id FROM fits WHERE doubt
+       UNION SELECT d.id FROM drafts d JOIN matches o ON o.match_id = d.match_id AND o.account IS NOT NULL
+         LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1
+       WHERE d.account IS NULL AND d.game_id IS NULL
+       GROUP BY d.id HAVING NOT ifnull(max(o.account = b.account), 0)
      )
      UPDATE drafts SET match_id = r.found, match_row = r.row_id
-     FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM fits WHERE doubt) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id
-           FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1) r
+     FROM (SELECT d.id, b.found, CASE WHEN d.id IN (SELECT draft_id FROM doubts) THEN ${DOUBTFUL} ELSE b.row_id END AS row_id
+           FROM drafts d LEFT JOIN best b ON b.draft_id = d.id AND b.nth = 1 AND d.id NOT IN (SELECT draft_id FROM doubts)) r
      WHERE drafts.id = r.id AND drafts.match_row IS NOT ${DOUBTFUL} AND (drafts.match_id IS NOT r.found OR drafts.match_row IS NOT r.row_id)`,
     [CLOCK_SLACK_MS, MAX_WAIT_MS, LONG_WAIT_MS]
   );
