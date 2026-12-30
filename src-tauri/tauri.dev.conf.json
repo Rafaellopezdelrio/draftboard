@@ -3,7 +3,11 @@
   "productName": "Five Shift DEV",
   "identifier": "com.fiveshift.dev",
   "bundle": {
-    "active": false
+    "active": false,
+    "icon": [
+      "icons/dev/icon.png",
+      "icons/dev/icon.ico"
+    ]
   },
   "plugins": {
     "updater": {

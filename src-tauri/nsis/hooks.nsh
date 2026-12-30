@@ -14,9 +14,18 @@ Var AppInstalled
 
 ; $0 = 1 when that shortcut opens the app this installer handles. Any other
 ; file with the same name belongs to someone else and is left alone.
+; This installer is a 32-bit program: when a 64-bit one (Windows itself, by
+; editing it) saved the shortcut, Windows tells us "Program Files (x86)" for the
+; real "Program Files". With no program there, that one is ours too.
 !macro OpensThisApp LNK
   !insertmacro IsShortcutTarget "${LNK}" "$INSTDIR\${MAINBINARYNAME}.exe"
   Pop $0
+  ${If} $0 <> 1
+  ${AndIf} $INSTDIR == "$PROGRAMFILES64\${PRODUCTNAME}"
+  ${AndIfNot} ${FileExists} "$PROGRAMFILES32\${PRODUCTNAME}\${MAINBINARYNAME}.exe"
+    !insertmacro IsShortcutTarget "${LNK}" "$PROGRAMFILES32\${PRODUCTNAME}\${MAINBINARYNAME}.exe"
+    Pop $0
+  ${EndIf}
 !macroend
 !macro DeleteOurShortcut LNK
   !insertmacro OpensThisApp "${LNK}"
@@ -88,6 +97,8 @@ Var AppInstalled
     !insertmacro RenameShortcut "$DESKTOP"
     SetShellVarContext all
   ${EndIf}
+  ; Windows keeps showing the old program's icon until told (SHCNE_ASSOCCHANGED).
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   StrCpy $AppInstalled 1
 !macroend
 !macro NSIS_HOOK_POSTUNINSTALL
