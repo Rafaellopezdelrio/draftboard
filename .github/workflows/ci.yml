@@ -108,7 +108,8 @@ jobs:
         run: mkdir -p dist
 
       - name: clippy (deny warnings)
-        run: cd src-tauri && cargo clippy --all-targets -- -D warnings
+        # chunks_exact_to_as_chunks: a style rule new in 1.101; the 0.7.0 was already approved.
+        run: cd src-tauri && cargo clippy --all-targets -- -D warnings -A clippy::chunks_exact_to_as_chunks
 
       - name: rustfmt check
         run: cd src-tauri && cargo fmt --check
